@@ -34,7 +34,7 @@ export type ClassificationInput = {
 export type Classification = {
   category: ComplianceCategory;
   triggers: CategoryTrigger[];
-  /** The vendor PEP lookup is only needed above category A or when a PEP signal exists. */
+  /** The paid vendor PEP lookup is only needed in category C or when a PEP signal exists (internal hit or self-declaration). */
   pepVendorRequired: (internalPepHit: boolean, selfDeclaredYes: boolean) => boolean;
 };
 
@@ -61,7 +61,7 @@ export function classifyTransaction(input: ClassificationInput): Classification 
   return {
     category,
     triggers,
-    pepVendorRequired: (internalPepHit, selfDeclaredYes) => category !== "A" || internalPepHit || selfDeclaredYes,
+    pepVendorRequired: (internalPepHit, selfDeclaredYes) => category === "C" || internalPepHit || selfDeclaredYes,
   };
 }
 
@@ -122,7 +122,7 @@ export function releaseBlockers(input: GateInput): string[] {
   if (!input.selfDeclaration) reasons.push("Customer PEP self-declaration is not on record.");
   else if (hasUnresolvedMatch(input.selfDeclaration)) reasons.push("Customer declared PEP status; admin review is required.");
 
-  // The vendor lookup is only mandatory above category A (or on a PEP signal), but if one was
+  // The vendor lookup is only mandatory in category C (or on a PEP signal), but if one was
   // run, its result always counts.
   const vendor = input.pepVendor;
   if (input.pepVendorRequired && (!vendor || vendor.outcome === "failed")) {

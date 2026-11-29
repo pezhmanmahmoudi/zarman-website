@@ -53,7 +53,11 @@ export function namescanConfigured(): boolean {
 }
 
 function endpoint(): string {
-  return (process.env.NAMESCAN_API_URL || DEFAULT_ENDPOINT).replace(/\/$/, "");
+  // An older NAMESCAN_API_URL (set in July 2026 for a guessed v3 endpoint) is ignored unless it
+  // points at a v3.1 person-scan endpoint on api.namescan.io.
+  const configured = process.env.NAMESCAN_API_URL?.trim().replace(/\/$/, "");
+  if (configured && /^https:\/\/api\.namescan\.io\/v3\.1\/person-scans\/(emerald|sapphire)$/i.test(configured)) return configured;
+  return DEFAULT_ENDPOINT;
 }
 
 /** "emerald" or "sapphire", read from the endpoint path. */
@@ -126,6 +130,17 @@ function readPerson(entry: unknown): NameScanPerson {
 }
 
 export async function runNameScan(subject: NameScanSubject): Promise<NameScanResult> {
+  const result = await callNameScan(subject);
+  if (!result.ok) {
+    const detail = typeof result.raw === "string" ? result.raw.slice(0, 300) : JSON.stringify(result.raw ?? null).slice(0, 300);
+    let where = endpoint();
+    try { const u = new URL(where); where = `${u.host}${u.pathname}`; } catch { /* keep as is */ }
+    console.error(`[compliance] NameScan call to ${where} failed: ${result.error} ${detail}`);
+  }
+  return result;
+}
+
+async function callNameScan(subject: NameScanSubject): Promise<NameScanResult> {
   const apiKey = process.env.NAMESCAN_API_KEY;
   if (!apiKey) return { ok: false, error: "NameScan is not configured. Set NAMESCAN_API_KEY in the server environment.", raw: null };
 
