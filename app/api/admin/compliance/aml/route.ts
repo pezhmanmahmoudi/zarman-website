@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerActionClient } from "@/lib/supabase-server";
+import { namescanScreeningMatches } from "@/lib/compliance/namescan";
 import { runManualAmlCheck } from "@/lib/compliance/manual";
 import { generateAmlPdf } from "@/lib/compliance/pdf";
 import { getCustomerVerificationConsent } from "@/lib/compliance/customer-consent";
@@ -113,10 +114,7 @@ export async function POST(req: NextRequest) {
     const vendorOutcome = amlResult.outcome === "FAILED" ? "failed" : amlResult.outcome === "CLEAR" ? "clear" : "potential_match";
     await insertScreening(db, {
       requestId: null, profileId: userId, party: "customer", kind: "combined", method: "vendor_namescan", subjectName: fullName, subjectDob: profile.dob ?? null,
-      outcome: vendorOutcome, matches: vendorOutcome === "potential_match" ? [{
-        source: "pep", reference: amlResult.referenceId ?? "namescan", listedName: fullName, matchedName: fullName, entryType: "NameScan result", percent: 0, strength: "possible", dob: "unknown", listedDob: null,
-        details: { Matches: String(amlResult.matchCount), "Possible matches": String(amlResult.possibleMatchCount), Lists: amlResult.listsScreened.join(", "), Note: "Review the downloaded NameScan report." },
-      }] : [], vendorReference: amlResult.referenceId, vendorResponse: amlResult.rawResponse, note: amlResult.errorMessage ?? null, performedBy: user.id,
+      outcome: vendorOutcome, matches: vendorOutcome === "potential_match" ? namescanScreeningMatches(amlResult, fullName) : [], vendorReference: amlResult.referenceId, vendorResponse: amlResult.rawResponse, note: amlResult.errorMessage ?? null, performedBy: user.id,
     });
   } catch { /* Screening log is supplementary to the profile fields and audit log. */ }
 

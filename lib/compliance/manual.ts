@@ -3,6 +3,8 @@
 // Returns full raw vendor payloads for PDF generation.
 // No data is persisted here — that is the caller's responsibility.
 
+import { namescanProduct, runNameScan, type NameScanPerson, type NameScanResult } from "@/lib/compliance/namescan";
+
 const VENDOR_TIMEOUT_MS = 25_000;
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -27,6 +29,8 @@ export type ManualAmlResult = {
   listsScreened: string[];
   rawResponse: unknown;
   errorMessage?: string;
+  /** Profiles NameScan matched (NameScan checks only). */
+  persons?: NameScanPerson[];
 };
 
 // ── Shared helpers ─────────────────────────────────────────────────────────────
@@ -41,13 +45,6 @@ export function isAustralia(country: unknown): boolean {
 
 function isDvsCapableDoc(documentType: string | null): boolean {
   return documentType === "driver_license" || documentType === "passport";
-}
-
-/** Convert YYYY-MM-DD → DD/MM/YYYY for NameScan v3 */
-function toNamescanDate(iso: string | null | undefined): string | undefined {
-  if (!iso) return undefined;
-  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : iso;
 }
 
 function rapidIdBaseUrl(): string {
@@ -236,6 +233,8 @@ export async function runManualDvsCheck(profile: ProfileForDvs): Promise<ManualD
 }
 
 // ── NameScan AML ───────────────────────────────────────────────────────────────
+// The HTTP call lives in lib/compliance/namescan.ts. Country of residence is not sent there,
+// and any hit is "REVIEW REQUIRED" for an admin, never an automatic rejection.
 
 type ProfileForAml = {
   id: string;
@@ -249,99 +248,35 @@ type ProfileForAml = {
   postcode?: string | null;
 };
 
-// Sapphire v3.1 scans all its lists automatically (no selectedLists param).
-// This label is used for display in the PDF only.
-const AML_LISTS = ["All NameScan Sapphire Lists (PEP, Sanctions, SIP, RCA, POI)"] as const;
+function amlLists(): string[] {
+  return namescanProduct() === "sapphire"
+    ? ["NameScan Sapphire (PEP, sanctions, SIP, RCA, POI)"]
+    : ["NameScan Emerald (PEP and sanctions)"];
+}
+
+function toManualAml(result: NameScanResult): ManualAmlResult {
+  if (!result.ok) {
+    return {
+      outcome: "FAILED", matchCount: 0, possibleMatchCount: 0, referenceId: null,
+      listsScreened: amlLists(), rawResponse: result.raw ?? { error: result.error }, errorMessage: result.error, persons: [],
+    };
+  }
+  // Direct = 100% name match; everything else NameScan returned is a possible match.
+  const direct = result.persons.filter(p => (p.matchRate ?? 0) >= 100).length;
+  const total = Math.max(result.numberOfMatches, result.persons.length);
+  return {
+    outcome: total > 0 ? "REVIEW REQUIRED" : "CLEAR",
+    matchCount: direct,
+    possibleMatchCount: total - direct,
+    referenceId: result.scanId,
+    listsScreened: amlLists(),
+    rawResponse: result.raw,
+    persons: result.persons,
+  };
+}
 
 export async function runManualAmlCheck(profile: ProfileForAml): Promise<ManualAmlResult> {
-  const endpoint = process.env.NAMESCAN_API_URL;
-  const apiKey   = process.env.NAMESCAN_API_KEY;
-
-  if (!endpoint || !apiKey) {
-    return {
-      outcome: "FAILED",
-      matchCount: 0,
-      possibleMatchCount: 0,
-      referenceId: null,
-      listsScreened: [],
-      rawResponse: { error: "NameScan not configured." },
-      errorMessage: "Set NAMESCAN_API_URL and NAMESCAN_API_KEY in server environment variables.",
-    };
-  }
-
-  const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
-  const address  = [profile.address, profile.city, profile.state, profile.postcode].filter(Boolean).join(", ");
-
-  const requestBody = {
-    firstName:  profile.first_name  ?? undefined,
-    lastName:   profile.last_name   ?? undefined,
-    dob:        toNamescanDate(profile.dob),
-    country:    profile.country     ?? undefined,
-  };
-
-  try {
-    const result = await fetchWithTimeout(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "api-key": apiKey },
-      body: JSON.stringify(requestBody),
-    });
-
-    if (!result.ok) {
-      return {
-        outcome: "FAILED",
-        matchCount: 0,
-        possibleMatchCount: 0,
-        referenceId: null,
-        listsScreened: [...AML_LISTS],
-        rawResponse: result.body,
-        errorMessage: `NameScan returned HTTP ${result.status}.`,
-      };
-    }
-
-    const r = result.body as {
-      status?: string;
-      result?: string;
-      hasMatches?: boolean;
-      matches?: unknown[];
-      possibleMatches?: unknown[];
-      numberOfMatches?: number;
-      numberOfPepMatches?: number;
-      reference?: string;
-      id?: string;
-      scanId?: string;
-    };
-
-    const matches         = Array.isArray(r.matches) ? r.matches : [];
-    const possibleMatches = Array.isArray(r.possibleMatches) ? r.possibleMatches : [];
-    // NameScan v3 uses numberOfMatches instead of matches array in some responses
-    const totalMatches    = matches.length + possibleMatches.length
-      + (r.numberOfMatches ?? 0) + (r.numberOfPepMatches ?? 0);
-    const status          = String(r.status ?? r.result ?? "").trim().toLowerCase();
-    const hasHits         = r.hasMatches === true || totalMatches > 0;
-    const reviewStatuses  = ["match", "possible_match", "review", "hit"];
-
-    let outcome: ManualAmlOutcome = "CLEAR";
-    if (hasHits || reviewStatuses.includes(status)) outcome = "REVIEW REQUIRED";
-
-    return {
-      outcome,
-      matchCount: matches.length + (r.numberOfMatches ?? 0),
-      possibleMatchCount: possibleMatches.length + (r.numberOfPepMatches ?? 0),
-      referenceId: r.scanId ?? r.reference ?? r.id ?? null,
-      listsScreened: [...AML_LISTS],
-      rawResponse: result.body,
-    };
-  } catch (err) {
-    return {
-      outcome: "FAILED",
-      matchCount: 0,
-      possibleMatchCount: 0,
-      referenceId: null,
-      listsScreened: [],
-      rawResponse: { error: String(err) },
-      errorMessage: err instanceof Error ? err.message : "Unknown error calling NameScan.",
-    };
-  }
+  return toManualAml(await runNameScan({ firstName: profile.first_name, lastName: profile.last_name, dob: profile.dob }));
 }
 
 // ── Recipient AML check (NameScan) ──────────────────────────────────────────
@@ -372,98 +307,8 @@ function composeRecipientAddress(recipient: RecipientForAml): string {
 }
 
 export async function runRecipientAmlCheck(recipient: RecipientForAml): Promise<ManualAmlResult> {
-  const endpoint = process.env.NAMESCAN_API_URL;
-  const apiKey   = process.env.NAMESCAN_API_KEY;
-
-  if (!endpoint || !apiKey) {
-    return {
-      outcome: "FAILED",
-      matchCount: 0,
-      possibleMatchCount: 0,
-      referenceId: null,
-      listsScreened: [],
-      rawResponse: { error: "NameScan not configured." },
-      errorMessage: "Set NAMESCAN_API_URL and NAMESCAN_API_KEY in server environment variables.",
-    };
-  }
-
-  // Resolve the best available name depending on recipient direction.
-  // If we can split the name, send firstname + lastname.
-  // Otherwise fall back to originalname (NameScan v3 full-name field).
-  const resolvedName    = (recipient.full_name ?? recipient.account_name ?? "").trim();
-  const resolvedAddress = composeRecipientAddress(recipient);
-  const nameParts       = resolvedName.split(" ").filter(Boolean);
-
-  const requestBody = nameParts.length >= 2
-    ? {
-        firstName:  nameParts[0],
-        lastName:   nameParts.slice(1).join(" "),
-      }
-    : {
-        originalName: resolvedName || undefined,
-      };
-
-  try {
-    const result = await fetchWithTimeout(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "api-key": apiKey },
-      body: JSON.stringify(requestBody),
-    });
-
-    if (!result.ok) {
-      return {
-        outcome: "FAILED",
-        matchCount: 0,
-        possibleMatchCount: 0,
-        referenceId: null,
-        listsScreened: [...AML_LISTS],
-        rawResponse: result.body,
-        errorMessage: `NameScan returned HTTP ${result.status}.`,
-      };
-    }
-
-    const r = result.body as {
-      status?: string;
-      result?: string;
-      hasMatches?: boolean;
-      matches?: unknown[];
-      possibleMatches?: unknown[];
-      numberOfMatches?: number;
-      numberOfPepMatches?: number;
-      reference?: string;
-      id?: string;
-      scanId?: string;
-    };
-
-    const matches         = Array.isArray(r.matches) ? r.matches : [];
-    const possibleMatches = Array.isArray(r.possibleMatches) ? r.possibleMatches : [];
-    const totalMatches    = matches.length + possibleMatches.length
-      + (r.numberOfMatches ?? 0) + (r.numberOfPepMatches ?? 0);
-    const status          = String(r.status ?? r.result ?? "").trim().toLowerCase();
-    const hasHits         = r.hasMatches === true || totalMatches > 0;
-    const reviewStatuses  = ["match", "possible_match", "review", "hit"];
-
-    const outcome: ManualAmlOutcome = hasHits || reviewStatuses.includes(status) ? "REVIEW REQUIRED" : "CLEAR";
-
-    return {
-      outcome,
-      matchCount: matches.length + (r.numberOfMatches ?? 0),
-      possibleMatchCount: possibleMatches.length + (r.numberOfPepMatches ?? 0),
-      referenceId: r.scanId ?? r.reference ?? r.id ?? null,
-      listsScreened: [...AML_LISTS],
-      rawResponse: result.body,
-    };
-  } catch (err) {
-    return {
-      outcome: "FAILED",
-      matchCount: 0,
-      possibleMatchCount: 0,
-      referenceId: null,
-      listsScreened: [],
-      rawResponse: { error: String(err) },
-      errorMessage: err instanceof Error ? err.message : "Unknown error calling NameScan for recipient.",
-    };
-  }
+  const fullName = (recipient.full_name ?? recipient.account_name ?? "").trim();
+  return toManualAml(await runNameScan({ fullName }));
 }
 
 // ── Recipient RapidID AML check (AU recipients only) ───────────────────────
