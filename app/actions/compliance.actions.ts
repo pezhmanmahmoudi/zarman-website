@@ -7,6 +7,7 @@
 import { requireAdmin } from "@/app/actions/admin.actions";
 import { ensureCustomerCompliance, ensureRecipientsCompliance, ensureRequestCompliance, insertScreening, beneficiaryDisplayName, customerDisplayName, type RecipientCompliance } from "@/lib/compliance/request-compliance";
 import { complianceDb, getListStatus, isComplianceUnavailable, type ComplianceDb } from "@/lib/compliance/screening";
+import { namescanScreeningMatches } from "@/lib/compliance/namescan";
 import { runManualAmlCheck, runRecipientAmlCheck, type ManualAmlResult } from "@/lib/compliance/manual";
 import { getCustomerVerificationConsent } from "@/lib/compliance/customer-consent";
 import type { CustomerComplianceView, ListStatus, RequestComplianceView, ScreeningParty, ScreeningRecord } from "@/lib/compliance/types";
@@ -117,10 +118,7 @@ export async function runRequestVendorScreening(input: { requestId: string; part
     const outcome = vendorOutcome(result);
     await insertScreening(db, {
       requestId, profileId: request.user_id, party: input.party, kind: "combined", method: "vendor_namescan", subjectName, subjectDob, outcome,
-      topScore: null, matches: outcome === "potential_match" ? [{
-        source: "pep", reference: result.referenceId ?? "namescan", listedName: subjectName, matchedName: subjectName, entryType: "NameScan result", percent: 0, strength: "possible", dob: "unknown", listedDob: null,
-        details: { Matches: String(result.matchCount), "Possible matches": String(result.possibleMatchCount), Lists: result.listsScreened.join(", "), Note: "Open the NameScan portal with the reference to review the profile." },
-      }] : [], vendorReference: result.referenceId, vendorResponse: result.rawResponse, note: result.errorMessage ?? null, performedBy: admin.id,
+      topScore: null, matches: outcome === "potential_match" ? namescanScreeningMatches(result, subjectName) : [], vendorReference: result.referenceId, vendorResponse: result.rawResponse, note: result.errorMessage ?? null, performedBy: admin.id,
     });
     await audit(db, admin, "ADMIN_VENDOR_SCREENING", "exchange_request", requestId, { party: input.party, outcome, referenceId: result.referenceId, matchCount: result.matchCount, possibleMatchCount: result.possibleMatchCount });
     return ensureRequestCompliance(db, requestId, admin.id);
