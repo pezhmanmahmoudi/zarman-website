@@ -58,6 +58,13 @@ function rapidIdToken(): string {
   return process.env.RAPIDID_API_TOKEN ?? process.env.RAPIDID_DVS_API_TOKEN ?? "";
 }
 
+/** Writes vendor failures to the server log (Vercel runtime logs) without secrets, so a "Failed" chip can be traced. */
+function logVendorFailure(url: string, detail: string) {
+  let where = url;
+  try { const u = new URL(url); where = `${u.host}${u.pathname}`; } catch { /* keep as is */ }
+  console.error(`[compliance] vendor call to ${where} failed: ${detail}`);
+}
+
 async function fetchWithTimeout(url: string, init: RequestInit): Promise<{ ok: boolean; status: number; body: unknown; rawText: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), VENDOR_TIMEOUT_MS);
@@ -74,7 +81,11 @@ async function fetchWithTimeout(url: string, init: RequestInit): Promise<{ ok: b
     let body: unknown = rawText;
     try { body = JSON.parse(rawText); } catch { /* keep raw text as body */ }
 
+    if (!response.ok) logVendorFailure(url, `HTTP ${response.status}: ${rawText.slice(0, 300)}`);
     return { ok: response.ok, status: response.status, body, rawText };
+  } catch (error) {
+    logVendorFailure(url, error instanceof Error ? error.message : String(error));
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -121,6 +132,7 @@ export async function runManualDvsCheck(profile: ProfileForDvs): Promise<ManualD
 
   const token = rapidIdToken();
   if (!token) {
+    console.error("[compliance] RapidID DVS not run: RAPIDID_API_TOKEN is not set.");
     return {
       outcome: "FAILED",
       checkType: docType === "driver_license" ? "Driver Licence Verification" : "Passport Verification",
