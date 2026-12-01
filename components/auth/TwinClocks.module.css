@@ -13,7 +13,9 @@
 .name { font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #6b7385; }
 
 .time {
-  font-size: 64px; line-height: 0.9; font-weight: 700; letter-spacing: -0.055em;
+  /* Scales down on small laptops (≈1024 px) so hours and minutes stay on one line. */
+  font-size: clamp(44px, 4.6vw, 64px); line-height: 0.9; font-weight: 700; letter-spacing: -0.055em;
+  white-space: nowrap;
   color: #0b1020;
   font-variant-numeric: tabular-nums;
 }
