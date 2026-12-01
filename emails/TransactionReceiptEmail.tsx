@@ -94,8 +94,8 @@ export function renderTransactionReceiptHtml(props: TransactionReceiptProps): st
   <!-- ▌HEADER ▐ -->
   <tr>
     <td bgcolor="#ffffff" style="background:#ffffff;padding:40px 44px 30px;text-align:center;">
-      <img src="https://www.zarman.com.au/images/logo-email.png" alt="Zarman Exchange"
-           width="136" height="140" style="display:block;margin:0 auto 28px;width:136px;max-width:100%;height:auto;border:0;"/>
+      <img src="https://www.zarman.com.au/images/icon-512.png" alt="Zarman Exchange"
+           width="136" height="136" style="display:block;margin:0 auto 28px;width:136px;max-width:100%;height:auto;border:0;"/>
       <div style="color:#64748b;font-family:${F};font-size:12px;font-weight:400;
                   line-height:1.6;margin-bottom:14px;">+61 497 851 631&nbsp;&nbsp;&middot;&nbsp;&nbsp;@zarmanex</div>
       <a href="https://zarman.com.au"

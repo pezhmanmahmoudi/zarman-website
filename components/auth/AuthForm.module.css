@@ -1,0 +1,172 @@
+/* Everything inside the glass card, shared by login and sign-up. */
+
+.shake { animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+.view { display: flex; flex-direction: column; gap: 20px; padding: 6px; animation: viewIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.form { display: flex; flex-direction: column; gap: 16px; }
+
+.head { display: flex; flex-direction: column; gap: 6px; }
+.title { margin: 0; font-size: 25px; line-height: 1.2; font-weight: 700; letter-spacing: -0.025em; color: #0b1020; }
+.sub { margin: 0; font-size: 15px; line-height: 1.5; color: #5b6475; overflow-wrap: anywhere; }
+.sub strong { color: #0b1020; font-weight: 600; }
+
+.back {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
+  margin: -4px 0 0 -8px; padding: 5px 10px 5px 6px; border: 0; border-radius: 999px; background: none;
+  font-family: inherit; font-size: 13.5px; font-weight: 600; color: #5b6475; cursor: pointer; text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.back:hover { background: rgba(11, 16, 32, 0.05); color: #0b1020; }
+
+.stack { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+
+.error {
+  margin: 0; padding: 11px 14px; border-radius: 14px;
+  background: #fff4f4; border: 1px solid #f7cdcd; color: #a41f1f;
+  font-size: 14px; font-weight: 600; line-height: 1.45;
+}
+
+.note {
+  display: flex; align-items: flex-start; gap: 10px;
+  margin: 0; padding: 12px 14px; border-radius: 14px;
+  background: rgba(79, 70, 229, 0.06); border: 1px solid rgba(79, 70, 229, 0.12);
+  font-size: 13.5px; line-height: 1.5; color: #343b4f;
+}
+.note svg { flex-shrink: 0; margin-top: 1px; color: #4f46e5; }
+
+.switch { margin: 4px 0 0; text-align: center; font-size: 14px; color: #5b6475; }
+.switch a { color: #0b1020; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(11, 16, 32, 0.25); }
+.switch a:hover { text-decoration-color: #0b1020; }
+
+/* ── Floating-label fields ───────────────────────────────── */
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.phone { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 10px; }
+
+.float { position: relative; }
+.float input,
+.float select {
+  width: 100%; height: 58px; padding: 22px 16px 6px;
+  border-radius: 16px; border: 1px solid #e3e6ee; background: rgba(245, 246, 250, 0.9);
+  font-family: var(--font-en-stack); font-size: 16px; color: #0b1020;
+  direction: ltr; text-align: left; outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+.float select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer; }
+.float input:hover, .float select:hover { border-color: #d3d8e2; }
+.float input:focus, .float select:focus { background: #fff; border-color: #4f46e5; box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12); }
+.float label {
+  position: absolute; left: 17px; top: 50%; transform: translateY(-50%);
+  max-width: calc(100% - 30px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 16px; color: #7a8394; pointer-events: none;
+  transition: top 0.16s ease, font-size 0.16s ease, color 0.16s ease;
+}
+.float input:focus + label,
+.float input:not(:placeholder-shown) + label,
+.float .pinned { top: 17px; font-size: 12px; font-weight: 600; color: #5b6475; }
+.float input:focus + label,
+.float select:focus + label { color: #4f46e5; }
+.chevron { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: #7a8394; pointer-events: none; }
+/* The country list shows full names; the field itself shows just the code. */
+.selectField select { color: transparent; }
+.selectField option { color: #0b1020; }
+.selectValue { position: absolute; left: 17px; bottom: 9px; font-size: 16px; line-height: 1.5; color: #0b1020; pointer-events: none; font-variant-numeric: tabular-nums; }
+.optional { position: absolute; right: 14px; top: 17px; transform: translateY(-50%); font-size: 11.5px; font-weight: 500; color: #9aa2b1; pointer-events: none; }
+
+.invalid input,
+.invalid select { border-color: #eaa9a9; background: #fff8f8; }
+.invalid input:focus { border-color: #d14343; box-shadow: 0 0 0 4px rgba(209, 67, 67, 0.12); }
+.fieldError { margin: 0 4px; font-size: 13px; font-weight: 600; line-height: 1.4; color: #b42323; }
+
+.withAction input { padding-right: 54px; }
+.eye {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px;
+  background: none; color: #6b7385; cursor: pointer;
+}
+.eye:hover { background: rgba(11, 16, 32, 0.05); color: #0b1020; }
+
+/* Password rules: tick as each one is met */
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; margin: 2px 4px 0; padding: 0; list-style: none; }
+.rules li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.35; color: #7a8394; transition: color 0.2s ease; }
+.rules li span {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1px solid #d3d8e2; background: #fff; color: transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+.rules .met { color: #0b1020; }
+.rules .met span { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+
+/* Agreements */
+.checks { display: flex; flex-direction: column; gap: 10px; margin: 2px 0 0; }
+.check { position: relative; display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; color: #3a4252; cursor: pointer; }
+.check input { position: absolute; left: 0; top: 0; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: pointer; }
+.checkBox {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 20px; height: 20px; border-radius: 6px;
+  border: 1.5px solid #c9cfda; background: #fff; color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.check input:checked + .checkBox { background: #141a33; border-color: #141a33; color: #fff; }
+.check input:focus-visible + .checkBox { box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.18); border-color: #4f46e5; }
+.check a { color: #0b1020; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(11, 16, 32, 0.25); }
+.check a:hover { text-decoration-color: #0b1020; }
+.checksInvalid .checkBox { border-color: #e08f8f; }
+
+.rowBetween { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -2px 0 4px; }
+
+.link, .quiet {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-family: inherit; font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.link { color: #4f46e5; }
+.quiet { color: #4a5263; }
+.link:hover, .quiet:hover { text-decoration: underline; text-underline-offset: 3px; }
+.link:disabled { color: #9aa2b1; cursor: default; text-decoration: none; }
+.center { align-self: center; }
+
+/* ── Code entry ──────────────────────────────────────────── */
+.code { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 0 2px; }
+.codeNote { margin: 0; min-height: 20px; font-size: 13.5px; color: #7a8394; text-align: center; }
+.codeNoteError { color: #b42323; font-weight: 600; }
+.resend { display: flex; justify-content: center; font-size: 14px; color: #7a8394; }
+.resend b { color: #3a4252; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* ── Success ─────────────────────────────────────────────── */
+.success { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 30px; text-align: center; }
+.successStatic { padding: 18px 0 8px; }
+.seal { width: 88px; height: 88px; margin-bottom: 10px; }
+.sealRing { fill: none; stroke: url(#sealInk); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 252; stroke-dashoffset: 252; transform: rotate(-90deg); transform-origin: 50% 50%; animation: draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.sealTick { fill: none; stroke: #0b1020; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 52; stroke-dashoffset: 52; animation: draw 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.55s forwards; }
+.progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; background: rgba(11, 16, 32, 0.06); overflow: hidden; }
+.progress::after {
+  content: ""; position: absolute; inset: 0; transform-origin: left; transform: scaleX(0);
+  background: linear-gradient(90deg, #06b6d4, #4f46e5 40%, #c026d3 75%, #fb7185);
+  animation: fill 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+}
+
+@media (max-width: 480px) {
+  .title { font-size: 23px; }
+  .rules { grid-template-columns: 1fr; }
+  .phone { grid-template-columns: 92px minmax(0, 1fr); }
+}
+@media (max-width: 360px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+@keyframes viewIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes fill { to { transform: scaleX(1); } }
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .view, .shake { animation: none; }
+  .sealRing, .sealTick { animation: none; stroke-dashoffset: 0; }
+  .progress::after { animation: none; transform: scaleX(1); }
+}

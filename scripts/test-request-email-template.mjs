@@ -103,7 +103,7 @@ test("email layout has mobile sizing, inline presentation tables, preheader and 
   assert.match(html, /max-width:600px/);
   assert.match(html, /mso-hide:all/);
   assert.match(html, /background-color:#f4f5f6/);
-  assert.match(html, /<img src="https:\/\/www\.zarman\.com\.au\/images\/logo-email\.png" alt="Zarman Exchange" width="136" height="140"/);
+  assert.match(html, /<img src="https:\/\/www\.zarman\.com\.au\/images\/icon-512\.png" alt="Zarman Exchange" width="136" height="136"/);
   assert.doesNotMatch(html, /<script|<link|\.svg|display:flex|display:grid|@font-face/i);
   assert.doesNotMatch(text, /<table|<p style|&amp;/);
 });

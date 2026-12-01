@@ -1,0 +1,35 @@
+.clocks {
+  display: grid; grid-template-columns: 1fr 1fr;
+  width: 100%;
+  font-family: var(--font-en-stack);
+  opacity: 0; transition: opacity 0.6s ease;
+}
+.ready { opacity: 1; }
+
+.city { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.city:first-child { padding-right: 32px; }
+.city + .city { padding-left: 32px; border-left: 1px solid rgba(11, 16, 32, 0.09); }
+
+.name { font-size: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #6b7385; }
+
+.time {
+  font-size: 64px; line-height: 0.9; font-weight: 700; letter-spacing: -0.055em;
+  color: #0b1020;
+  font-variant-numeric: tabular-nums;
+}
+.colon {
+  display: inline-block; margin: 0 0.03em 0 0.01em;
+  color: #9aa2b1;
+  transform: translateY(-0.07em);
+  animation: breathe 2s ease-in-out infinite;
+}
+
+.meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #7a8394; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meta i { width: 3px; height: 3px; border-radius: 50%; background: #c3c8d2; }
+
+@keyframes breathe { 50% { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .clocks { transition: none; }
+  .colon { animation: none; }
+}
