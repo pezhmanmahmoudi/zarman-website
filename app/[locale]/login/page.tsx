@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button/Button";
 import AuthGradient from "@/components/ui/AuthGradient/AuthGradient";
 import { supabase } from "@/lib/supabase"; 
 import { dashboardReturnPath } from "@/lib/requests/navigation";
+import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 
 export default function LoginPage() {
   return <Suspense><LoginContent /></Suspense>;
@@ -22,8 +23,12 @@ function LoginContent() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
   const searchParams = useSearchParams();
+  const [error, setError] = useState(
+    searchParams.get("error") === "auth_callback_failed"
+      ? "We couldn't sign you in. Please try again, or use your email and password."
+      : ""
+  );
   const returnPath = dashboardReturnPath(searchParams.get("next"), locale);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -71,12 +76,14 @@ function LoginContent() {
 
         <div className={styles.header}>
           <h1 className={styles.title}>Welcome Back</h1>
-          <p className={styles.subtitle}>Enter your email and password to securely log in.</p>
+          <p className={styles.subtitle}>Continue with Google, or enter your email and password.</p>
         </div>
 
         <div className={styles.formBody}>
           <div className={styles.stepContent}>
             {error && <div className={styles.globalErrorBox}>{error}</div>}
+
+            <GoogleSignInButton locale={locale} next={returnPath} />
 
             <form onSubmit={handleSubmit} className={styles.formContainer}>
               <div className={styles.inputGroup}>

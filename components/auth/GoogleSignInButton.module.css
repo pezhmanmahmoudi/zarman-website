@@ -1,0 +1,22 @@
+.wrapper { display: flex; flex-direction: column; gap: 16px; width: 100%; margin-bottom: 20px; }
+
+.button {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 48px; padding: 0 16px;
+  border-radius: 10px; border: 1px solid #d5d9e2; background: #ffffff;
+  color: #1f2937; font-family: var(--font-en-stack); font-size: 15px; font-weight: 600;
+  cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.button:hover:not(:disabled) { background: #f8f9fb; border-color: #c3c8d4; }
+.button:focus-visible { outline: 2px solid #3848f5; outline-offset: 2px; }
+.button:disabled { opacity: 0.7; cursor: wait; }
+
+.icon { width: 20px; height: 20px; flex-shrink: 0; }
+
+.error { margin: 0; text-align: center; color: #b91c1c; font-size: 13px; font-weight: 600; font-family: var(--font-en-stack); }
+
+.divider {
+  display: flex; align-items: center; gap: 12px;
+  color: #64748b; font-size: 13px; font-family: var(--font-en-stack);
+}
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(56, 72, 245, 0.2); }
