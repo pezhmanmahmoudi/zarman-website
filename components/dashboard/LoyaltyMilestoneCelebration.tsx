@@ -5,11 +5,38 @@ import { useLocale } from "@/context/LocaleContext";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { Check } from "lucide-react";
 import { loyaltyJourney } from "@/lib/dashboard/loyalty";
+import { supabase } from "@/lib/supabase";
 import { dashboardNumber } from "@/lib/dashboard/numbers";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DashboardButton } from "./dashboard-ui";
 import { DashboardLottieScene } from "./DashboardLottieScene";
 import styles from "@/styles/dashboard/Loyalty.module.css";
+
+const ACCOUNT_KEY = "loyalty_tier_seen";
+const localKey = (userId: string) => `zarman:loyalty-tier-seen:v1:${userId}`;
+
+function readLocalSeen(userId: string) {
+  try { return Number(window.localStorage.getItem(localKey(userId))) || 0; } catch { return 0; }
+}
+
+function writeLocalSeen(userId: string, tier: number) {
+  try { window.localStorage.setItem(localKey(userId), String(tier)); } catch { /* Optional browser storage. */ }
+}
+
+/**
+ * The highest level this customer has already celebrated, kept in their own
+ * account metadata. A fresh read is needed only when this device has not seen
+ * the level; otherwise the signed-in session is enough. null = unknown (offline).
+ */
+async function readAccountSeen(userId: string, cachedIsEnough: boolean): Promise<number | null> {
+  try {
+    const user = cachedIsEnough
+      ? (await supabase.auth.getSession()).data.session?.user
+      : (await supabase.auth.getUser()).data.user;
+    if (!user || user.id !== userId) return null;
+    return Number(user.user_metadata?.[ACCOUNT_KEY]) || 0;
+  } catch { return null; }
+}
 
 export function LoyaltyMilestoneCelebration({ userId, volume, motionEnabled = true }: { userId?: string; volume: number; motionEnabled?: boolean }) {
   const locale = useLocale(), fa = locale === "fa", config = useFinanceConfig();
@@ -20,18 +47,22 @@ export function LoyaltyMilestoneCelebration({ userId, volume, motionEnabled = tr
 
   useEffect(() => {
     if (!userId || tier < 1) return;
-    const storageKey = `zarman:loyalty-tier-seen:v1:${userId}`;
-    try {
-      const seen = Number(window.localStorage.getItem(storageKey) || 0);
-      if (seen >= tier) return;
-    } catch {
-      // Storage may be disabled; the celebration still appears for this mount.
-    }
-    const timer = window.setTimeout(() => {
-      try { window.localStorage.setItem(storageKey, String(tier)); } catch { /* Optional browser storage. */ }
-      setOpen(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
+    let cancelled = false;
+    void (async () => {
+      const localSeen = readLocalSeen(userId);
+      // The account remembers the level too, so the celebration shows once per
+      // customer, not once per browser, phone or installed app.
+      const accountSeen = await readAccountSeen(userId, localSeen >= tier);
+      if (cancelled) return;
+      const seen = Math.max(localSeen, accountSeen ?? 0);
+      const remembered = Math.max(seen, tier);
+      writeLocalSeen(userId, remembered);
+      if (seen < tier) setOpen(true);
+      if (accountSeen !== null && accountSeen < remembered) {
+        void supabase.auth.updateUser({ data: { [ACCOUNT_KEY]: remembered } }).catch(() => { /* A later visit saves it again. */ });
+      }
+    })();
+    return () => { cancelled = true; };
   }, [tier, userId]);
 
   if (tier < 1) return null;
