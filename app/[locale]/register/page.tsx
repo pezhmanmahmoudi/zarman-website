@@ -12,6 +12,7 @@ import SuccessSeal from "@/components/auth/SuccessSeal";
 import { GoogleIcon, rememberLoginMethod, useGoogleSignIn } from "@/components/auth/google";
 import { supabase } from "@/lib/supabase";
 import { dashboardReturnPath } from "@/lib/requests/navigation";
+import { PASSWORD_RULES, passwordProblem } from "@/components/auth/password";
 import styles from "@/components/auth/AuthForm.module.css";
 
 type View = "choose" | "details" | "verify" | "success";
@@ -24,14 +25,6 @@ const COUNTRY_CODES = [
   { code: "+44", label: "United Kingdom (+44)" },
   { code: "+1", label: "United States / Canada (+1)" },
   { code: "+971", label: "United Arab Emirates (+971)" },
-];
-
-const PASSWORD_PATTERN = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
-const PASSWORD_RULES = [
-  { label: "8 or more characters", met: (p: string) => p.length >= 8 },
-  { label: "Upper and lower case", met: (p: string) => /[a-z]/.test(p) && /[A-Z]/.test(p) },
-  { label: "A number", met: (p: string) => /\d/.test(p) },
-  { label: "One of @ $ ! % * ? &", met: (p: string) => /[@$!%*?&]/.test(p) },
 ];
 
 type Form = {
@@ -116,11 +109,8 @@ function RegisterContent() {
     if (!/^\S+@\S+\.\S+$/.test(email)) found.email = "Enter a valid email address.";
     if (!form.mobile) found.mobile = "Enter your mobile number.";
     else if (form.mobile.length < 8 || form.mobile.length > 15) found.mobile = "Enter a valid mobile number (8 to 15 digits).";
-    if (!PASSWORD_PATTERN.test(form.password)) {
-      found.password = PASSWORD_RULES.every((rule) => rule.met(form.password))
-        ? "Use only letters, numbers and @ $ ! % * ? &."
-        : "Your password doesn't meet all the rules below.";
-    }
+    const problem = passwordProblem(form.password);
+    if (problem) found.password = problem;
     if (!form.confirmPassword) found.confirmPassword = "Enter your password again.";
     else if (form.password !== form.confirmPassword) found.confirmPassword = "The passwords don't match.";
     if (!form.privacyAccepted || !form.termsAccepted) found.policies = "Please accept the privacy policy and terms to continue.";

@@ -13,7 +13,7 @@
 .back {
   align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
   margin: -4px 0 0 -8px; padding: 5px 10px 5px 6px; border: 0; border-radius: 999px; background: none;
-  font-family: inherit; font-size: 13.5px; font-weight: 600; color: #5b6475; cursor: pointer;
+  font-family: inherit; font-size: 13.5px; font-weight: 600; color: #5b6475; cursor: pointer; text-decoration: none;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 .back:hover { background: rgba(11, 16, 32, 0.05); color: #0b1020; }
@@ -135,6 +135,7 @@
 
 /* ── Success ─────────────────────────────────────────────── */
 .success { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 0 30px; text-align: center; }
+.successStatic { padding: 18px 0 8px; }
 .seal { width: 88px; height: 88px; margin-bottom: 10px; }
 .sealRing { fill: none; stroke: url(#sealInk); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 252; stroke-dashoffset: 252; transform: rotate(-90deg); transform-origin: 50% 50%; animation: draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
 .sealTick { fill: none; stroke: #0b1020; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 52; stroke-dashoffset: 52; animation: draw 0.5s cubic-bezier(0.65, 0, 0.35, 1) 0.55s forwards; }
