@@ -13,7 +13,7 @@ import AuthGradient from "@/components/ui/AuthGradient/AuthGradient";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { supabase } from "@/lib/supabase";
 import { dashboardReturnPath } from "@/lib/requests/navigation";
-import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import AuthProviderRow from "@/components/auth/AuthProviders";
 
 const countryCodes = [
   { code: "+61", label: "AU (+61)" },
@@ -242,7 +242,10 @@ function RegisterContent() {
           {step === 1 && (
             <div className={styles.stepContent}>
               {errors.general && <div className={styles.globalErrorBox}>{errors.general}</div>}
-              <GoogleSignInButton locale={locale} next={returnPath} label="Sign up with Google" />
+              <div className={styles.quickSignup}>
+                <AuthProviderRow locale={locale} next={returnPath} dividerLabel="Sign up faster with" onError={(message) => setErrors((prev) => ({ ...prev, general: message }))} />
+                <div className={styles.quickSignupDivider}><span>or sign up with email</span></div>
+              </div>
               <div className={styles.formHint} role="note" aria-label="Registration notice">
                 <AlertTriangle size={16} aria-hidden="true" className={styles.formHintIcon} />
                 <span>Notice: Please enter all form details in English, exactly as they appear on your ID document.<br /><span lang="fa" dir="rtl" style={{ display: "block" }}>اطلاعات را به انگلیسی و دقیقاً مطابق مدرک شناسایی خود وارد کنید.</span></span>

@@ -481,3 +481,7 @@
     border-radius: 10px;
   }
 }
+/* Quick sign-up with Google / Apple above the email form */
+.quickSignup { display: flex; flex-direction: column; gap: 22px; }
+.quickSignupDivider { display: flex; align-items: center; gap: 14px; color: #64748b; font-size: 13px; font-weight: 500; font-family: var(--font-en-stack); }
+.quickSignupDivider::before, .quickSignupDivider::after { content: ""; flex: 1; height: 1px; background: rgba(15, 23, 42, 0.1); }
