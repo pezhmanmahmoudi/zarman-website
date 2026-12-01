@@ -13,7 +13,8 @@ import AuthGradient from "@/components/ui/AuthGradient/AuthGradient";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { supabase } from "@/lib/supabase";
 import { dashboardReturnPath } from "@/lib/requests/navigation";
-import AuthProviderRow from "@/components/auth/AuthProviders";
+import AuthButton from "@/components/auth/AuthButton";
+import { GoogleIcon, useGoogleSignIn } from "@/components/auth/google";
 
 const countryCodes = [
   { code: "+61", label: "AU (+61)" },
@@ -40,6 +41,7 @@ function RegisterContent() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const google = useGoogleSignIn(locale, returnPath, (message) => setErrors((prev) => ({ ...prev, general: message })));
 
   const [formData, setFormData] = useState({
     firstName: "", middleName: "", lastName: "",
@@ -243,7 +245,7 @@ function RegisterContent() {
             <div className={styles.stepContent}>
               {errors.general && <div className={styles.globalErrorBox}>{errors.general}</div>}
               <div className={styles.quickSignup}>
-                <AuthProviderRow locale={locale} next={returnPath} dividerLabel="Sign up faster with" onError={(message) => setErrors((prev) => ({ ...prev, general: message }))} />
+                <AuthButton icon={<GoogleIcon />} onClick={google.start} busy={google.busy}>Sign up with Google</AuthButton>
                 <div className={styles.quickSignupDivider}><span>or sign up with email</span></div>
               </div>
               <div className={styles.formHint} role="note" aria-label="Registration notice">
