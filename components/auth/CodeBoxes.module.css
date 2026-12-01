@@ -1,21 +1,61 @@
-.row { display: flex; justify-content: center; gap: 8px; }
+@property --spin {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.wrap { position: relative; display: flex; justify-content: center; width: 100%; }
+
+/* The real input covers the boxes but is invisible; taps anywhere focus it. */
+.input {
+  position: absolute; inset: 0; z-index: 2;
+  width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+  opacity: 0; color: transparent; caret-color: transparent; background: transparent;
+  font-size: 16px; cursor: text;
+}
+
+.row { display: flex; align-items: center; gap: 10px; }
+.cell { display: flex; align-items: center; gap: 10px; }
+.dash { width: 10px; height: 2px; border-radius: 2px; background: #cfd4de; margin: 0 4px; }
 
 .box {
-  width: 48px; height: 58px; padding: 0;
-  border-radius: 14px; border: 1px solid #e2e5ec; background: #ffffff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 20px -14px rgba(15, 23, 42, 0.35);
-  text-align: center; caret-color: #3848f5;
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 24px; font-weight: 600; color: #0f172a;
-  outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+  position: relative;
+  display: grid; place-items: center;
+  width: 50px; height: 60px;
+  border-radius: 16px;
+  border: 1.5px solid #e3e6ee;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(11, 16, 32, 0.04), 0 10px 24px -18px rgba(11, 16, 32, 0.45);
+  font-family: var(--font-en-stack); font-size: 26px; font-weight: 600; line-height: 1; color: #0b1020;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
-.box:focus { border-color: #141a33; box-shadow: 0 0 0 3px rgba(20, 26, 51, 0.12); transform: translateY(-1px); }
-.gap { margin-left: 12px; }
-.box::selection { background: transparent; }
+.filled { border-color: #cdd2dd; }
 
-.error .box { border-color: #f1a4a4; background: #fdf0f0; color: #b42323; }
-.error { animation: shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+/* Active box: a slowly turning silk-coloured ring */
+.active {
+  border-color: transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    conic-gradient(from var(--spin), #06b6d4, #4f46e5, #c026d3, #fb7185, #06b6d4) border-box;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.08), 0 12px 26px -16px rgba(79, 70, 229, 0.6);
+  transform: translateY(-2px);
+  animation: spin 3s linear infinite;
+}
 
+.digit { display: block; animation: pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.caret { width: 2px; height: 26px; border-radius: 2px; background: #4f46e5; animation: blink 1s steps(1) infinite; }
+
+/* Checking the code: a soft wave runs across the boxes */
+.busy .box { animation: lift 0.9s ease-in-out infinite; }
+
+.error .box { border-color: #f3a5a5; background: #fff5f5; color: #b42323; }
+.error .row { animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+@keyframes spin { to { --spin: 360deg; } }
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes lift { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-4px); border-color: #b9b4f5; } }
 @keyframes shake {
   10%, 90% { transform: translateX(-1px); }
   20%, 80% { transform: translateX(3px); }
@@ -23,12 +63,16 @@
   40%, 60% { transform: translateX(6px); }
 }
 
-@media (max-width: 380px) {
-  .row { gap: 6px; }
-  .box { width: 42px; height: 52px; font-size: 21px; border-radius: 12px; }
-  .gap { margin-left: 8px; }
+@media (max-width: 420px) {
+  .row, .cell { gap: 7px; }
+  .dash { width: 8px; margin: 0 2px; }
+  .box { width: 42px; height: 54px; border-radius: 14px; font-size: 23px; }
+}
+@media (max-width: 350px) {
+  .row, .cell { gap: 5px; }
+  .box { width: 38px; height: 50px; font-size: 21px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .error { animation: none; }
+  .active, .digit, .caret, .busy .box, .error .row { animation: none; }
 }
