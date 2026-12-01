@@ -32,8 +32,6 @@
 
 .tileLabel { font-size: 13px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
 
-.apple { display: grid; place-items: center; color: #000; }
-
 .spinner {
   width: 20px; height: 20px; border-radius: 50%;
   border: 2px solid rgba(56, 72, 245, 0.2); border-top-color: #3848f5;
