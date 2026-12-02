@@ -98,8 +98,10 @@ export function useAnchoredPopover({
           closeRef.current("anchor-hidden");
           return;
         }
-        // Top-layer ancestors themselves escape any outer clipping containers.
-        if (parent.matches("dialog[open]") || (typeof parent.showPopover === "function" && parent.matches(":popover-open"))) break;
+        // Top-layer ancestors, and open floating surfaces (fixed to the viewport even when
+        // portaled without the Popover API), escape any outer clipping containers.
+        if (parent.matches("dialog[open]") || openPopovers.includes(parent)
+          || (typeof parent.showPopover === "function" && parent.matches(":popover-open"))) break;
       }
       popover.style.maxWidth = `${Math.max(0, viewportWidth - 16)}px`;
       if (matchWidth) popover.style.width = `${Math.min(anchorRect.width, viewportWidth - 16)}px`;
