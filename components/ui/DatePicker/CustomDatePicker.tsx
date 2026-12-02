@@ -162,9 +162,14 @@ export default function CustomDatePicker({ value, onChange, placeholder = "dd/mm
 
   return (
     <div className={s.container} ref={containerRef} onBlur={event => {
+      const next = event.relatedTarget;
       // The calendar may be portaled outside the container on browsers without the Popover API.
-      if (event.relatedTarget && !containerRef.current?.contains(event.relatedTarget as Node)
-        && !isInsidePopoverStack(popoverRef.current, event.relatedTarget)) setIsOpen(false);
+      if (!(next instanceof Node) || containerRef.current?.contains(next) || isInsidePopoverStack(popoverRef.current, next)) return;
+      // A tap on something that cannot take focus (a month or year in the list) moves focus to the
+      // nearest focusable ancestor, such as the modal <dialog> on Android. That is not leaving the
+      // calendar; taps outside it are closed by useAnchoredPopover's pointerdown check.
+      if (next.contains(containerRef.current)) return;
+      setIsOpen(false);
     }}>
       <div className={`${s.inputWrapper}${className ? " " + className : ""}`}>
         <button
