@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { fmtAUD, fmtIRT, fmtRate } from "@/lib/accounting-engine";
 import { EXPENSE_CATEGORY_FA } from "@/lib/treasury-utils";
-import type { MoneyLine, ProfitStatement, ProfitTrendPoint } from "@/lib/profit-statement";
+import type { MoneyLine, ProfitStatement, ProfitTrendPoint, RateSource } from "@/lib/profit-statement";
 import ProfitPeriodPicker from "@/components/admin/treasury/ProfitPeriodPicker";
 import ProfitTrendSection from "@/components/admin/treasury/ProfitTrendSection";
 import s from "@/styles/admin/ProfitStatement.module.css";
@@ -50,6 +50,16 @@ function Fact({ label, hint, line }: { label: string; hint: string; line: MoneyL
 
 const hasValue = (line: MoneyLine) => Math.abs(line.aud) >= 0.005 || Math.abs(line.irt) >= 0.5;
 
+const RATE_SOURCE_FA: Record<RateSource, string> = { trades: "میانگین خریدهای همان روز", settings: "نرخ تنظیمات" };
+
+/** Names the two buy rates the period was valued at, so a jump in the rate effect can be traced. */
+function rateEffectHint(st: ProfitStatement): string {
+  const base = "با بالا رفتن نرخ خرید، تومان‌های موجود دلار کمتری می‌ارزند و با پایین آمدنش بیشتر.";
+  const closing = `نرخ پایان دوره ${fmtRate(st.closingRate)} (${RATE_SOURCE_FA[st.rateSources.closing]})`;
+  if (st.openingRate === null || !st.rateSources.opening) return `${base} ${closing}.`;
+  return `${base} نرخ ابتدای دوره ${fmtRate(st.openingRate)} (${RATE_SOURCE_FA[st.rateSources.opening]})، ${closing}.`;
+}
+
 export default function ProfitabilitySection({ statement: st, trend }: { statement?: ProfitStatement | null; trend?: ProfitTrendPoint[] }) {
   if (!st) {
     return <p className={s.empty}>برای ساختن صورت سود، نرخ خرید معتبر و نرخ ثبت آورده مالک لازم است. بخش هشدارهای خزانه را بررسی کنید.</p>;
@@ -81,6 +91,16 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
         </dl>
       </section>
 
+      {st.rateCheck && st.rateSources.closing === "settings" && (
+        <div className={s.alert} role="alert">
+          <CircleAlert size={18} aria-hidden="true" />
+          <p>
+            نرخ خرید در تنظیمات {fmtRate(st.rateCheck.settingsRate)} است، ولی خریدهای دلار در {st.rateCheck.date} به‌طور میانگین با {fmtRate(st.rateCheck.tradedRate)} انجام شده.
+            {" "}سود این صفحه با نرخ تنظیمات حساب شده است؛ اگر آن نرخ کهنه است، اول آن را به‌روز کنید.
+          </p>
+        </div>
+      )}
+
       {!agrees && (
         <div className={s.alert} role="alert">
           <CircleAlert size={18} aria-hidden="true" />
@@ -105,10 +125,10 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
           <Row label="سود/زیان ارزی" hint="تفاوت نرخ روی دلارهایی که غیر از معامله خارج شدند، مثل برداشت مالک و هزینه دلاری" line={lines.realizedFx} />
           {hasValue(lines.unpaidExpenses) && <Row label="هزینه‌های پرداخت‌نشده" hint="ثبت شده ولی هنوز پرداخت نشده" line={lines.unpaidExpenses} />}
           <Row label="اصلاحات دستی و سایر" hint="سطرهای تطبیق حساب و اصلاحی؛ نه معامله‌اند نه آورده" line={lines.adjustments} />
-          <Row label="اثر رشد دلار" hint="بخشی از سود تومانی فقط از بالا رفتن نرخ می‌آید و به دلار سود نیست" line={lines.rateEffect} />
+          <Row label="اثر رشد دلار" hint={rateEffectHint(st)} line={lines.rateEffect} />
           <Row label="سود محقق‌شده" line={st.realized} kind="subtotal" />
           <Row label="سود دفتری موجودی" hint="فاصله نرخ خرید با WAC روی دلارهای موجود؛ تا فروش قطعی نیست" line={lines.inventory} />
-          {hasValue(lines.translation) && <Row label="تسعیر بدهی‌های ارزی" hint="اثر نرخ روی بدهی‌های ارزی پرداخت‌نشده" line={lines.translation} />}
+          {hasValue(lines.translation) && <Row label="تسعیر بدهی‌های ارزی" hint="وام و هزینه‌های دلاری پرداخت‌نشده به تومان گران‌تر یا ارزان‌تر شده‌اند. مبلغ دلاری‌شان عوض نمی‌شود؛ این سطر با «اثر رشد دلار» و «سود دفتری موجودی» روی هم، اثر تغییر نرخ است" line={lines.translation} />}
           <Row label="سود خالص" line={st.net} kind="total" />
         </MoneyTable>
         <p className={s.note}>به روش تومانی (بر پایه بهای خرید)، سود این دوره <Irt value={st.tomanCostBasisProfitIRT} /> تومان است. این عدد رشد دلار روی آورده مالک را هم سود حساب می‌کند؛ برای همین عدد اصلی دلاری است.</p>

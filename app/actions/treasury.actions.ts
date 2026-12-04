@@ -24,8 +24,8 @@ import { calcAccountBalancesAsOf } from "@/lib/reconciliation-engine";
 import { readAllFinancialRows } from "@/lib/financial-reads";
 import { ownerFundingInput, validateOwnerFunding, changesLinkedOwnerFunding, changesOwnerFundingSettlement, type OwnerFundingPayload } from "@/lib/owner-funding";
 import {
-  buildProfitStatement, buildProfitTrend, dateRangePeriod, firstActivityDate, profitPeriodRange, profitTrendRateDates,
-  type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint,
+  buildProfitStatement, buildProfitTrend, checkSettingsBuyRate, dateRangePeriod, firstActivityDate, profitPeriodRange, profitTrendRateDates,
+  tradedBuyRateOn, type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint, type RateSource,
 } from "@/lib/profit-statement";
 
 // ── Private helpers ────────────────────────────────────────────────────────
@@ -301,11 +301,18 @@ export async function getTreasuryFullData(options: TreasuryDataOptions = {}): Pr
     const range = options.profitPeriod
       ? profitPeriodRange(options.profitPeriod, firstDate, today)
       : dateRangePeriod(options.profitRange?.start, options.profitRange?.end);
-    const rateOn = async (date: string) => date >= today ? currentBuyRate : buyRateAsOf(db, date);
+    // Today is valued at the Settings rate. A past day is valued at the rate its
+    // AUD purchases were actually made at; only a day without purchases falls
+    // back to the Settings rate recorded for it.
+    const rateOn = async (date: string): Promise<{ rate: number; source: RateSource }> => {
+      if (date >= today) return { rate: currentBuyRate, source: "settings" };
+      const traded = tradedBuyRateOn(ledgerRows, date);
+      return traded > 0 ? { rate: traded, source: "trades" } : { rate: await buyRateAsOf(db, date), source: "settings" };
+    };
     const trendDates = options.profitPeriod ? profitTrendRateDates(firstDate, today) : [];
-    const [closingRate, openingRate, trendRates] = await Promise.all([
+    const [closing, opening, trendRates] = await Promise.all([
       rateOn(range.to),
-      range.openingDate ? rateOn(range.openingDate) : 0,
+      range.openingDate ? rateOn(range.openingDate) : null,
       Promise.all(trendDates.map(rateOn)),
     ]);
     const statementInput = {
@@ -313,9 +320,14 @@ export async function getTreasuryFullData(options: TreasuryDataOptions = {}): Pr
       serviceFeeIncomeIRT: Number(serviceFeeRes.data ?? 0),
       pendingServiceFeeLiabilityIRT,
     };
-    profitStatement = buildProfitStatement({ ...statementInput, range, closingRate, openingRate });
+    profitStatement = buildProfitStatement({
+      ...statementInput, range,
+      closingRate: closing.rate, closingRateSource: closing.source,
+      openingRate: opening?.rate ?? 0, openingRateSource: opening?.source,
+      rateCheck: checkSettingsBuyRate(ledgerRows, today, currentBuyRate),
+    });
     if (options.profitPeriod) {
-      const rates = new Map(trendDates.map((date, index) => [date, trendRates[index]]));
+      const rates = new Map(trendDates.map((date, index) => [date, trendRates[index].rate]));
       profitTrend = buildProfitTrend({ ...statementInput, rateAt: date => rates.get(date) ?? 0 });
     }
   }

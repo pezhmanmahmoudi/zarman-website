@@ -19,7 +19,9 @@ function compile(file) {
   modules.set(file, compiled.exports);
   return compiled.exports;
 }
-const { buildProfitStatement, buildProfitTrend, dateRangePeriod, profitPeriodRange, profitTrendRateDates } = compile("lib/profit-statement.ts");
+const {
+  buildProfitStatement, buildProfitTrend, checkSettingsBuyRate, dateRangePeriod, profitPeriodRange, profitTrendRateDates, tradedBuyRateOn,
+} = compile("lib/profit-statement.ts");
 const { calcAccountingSnapshot } = compile("lib/accounting-engine.ts");
 const accounts = [
   { id: "aud", name: "AUD cash", currency: "AUD", type: "bank" },
@@ -141,4 +143,50 @@ test("a free date range is the movement between the day before it starts and its
   assert.equal(st.periodLabel, "2026-02-01 تا 2026-02-28");
   assert.deepEqual(st.expenses.months.map(row => row.month), ["2026-02", "2026-01"]);
   assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-10"), closingRate: 160, openingRate: 130 }).periodLabel, "از 2026-02-10");
+});
+
+const buy = (id, date, aud, rate, extra = {}) => ({ id, type: "buy_aud", entry_type: "trade", amount_aud: aud, amount_toman: aud * rate, exchange_rate: rate,
+  fee_aud: 0, date_gregorian: date, payer_account_id: "irt", receiver_account_id: "aud", ...extra });
+
+test("a day's buy rate is the volume-weighted rate of the AUD bought that day", () => {
+  const rows = [
+    buy("a", "2026-11-30", 900, 188000), buy("b", "2026-11-30", 100, 178000),
+    sell("s", "2026-11-30", 30000, 189500), buy("other-day", "2026-11-29", 500, 150000),
+    buy("adj", "2026-11-30", 1000, 100000, { entry_type: "adjustment" }), buy("no-rate", "2026-11-30", 50, 0, { amount_toman: 0 }),
+  ];
+  near(tradedBuyRateOn(rows, "2026-11-30"), (900 * 188000 + 100 * 178000) / 1000);
+  near(tradedBuyRateOn(rows, "2026-11-29"), 150000);
+  assert.equal(tradedBuyRateOn(rows, "2026-11-28"), 0);
+});
+
+test("a Settings buy rate more than 1% from the latest purchases is flagged", () => {
+  const rows = [buy("old", "2026-11-20", 100, 170000), buy("a", "2026-11-30", 400, 188000), buy("b", "2026-11-30", 100, 186000)];
+  const traded = (400 * 188000 + 100 * 186000) / 500;
+  assert.deepEqual(checkSettingsBuyRate(rows, "2026-12-01", 184000), { date: "2026-11-30", tradedRate: traded, settingsRate: 184000 });
+  assert.equal(checkSettingsBuyRate(rows, "2026-12-01", 188000), null);
+  assert.equal(checkSettingsBuyRate(rows, "2026-12-08", 184000), null, "purchases older than a week are not compared");
+  assert.equal(checkSettingsBuyRate(rows, "2026-11-25", 184000).date, "2026-11-20", "purchases after today are ignored");
+  assert.equal(checkSettingsBuyRate(rows, "2026-12-01", 0), null);
+});
+
+test("an AUD owner loan keeps its dollar value: its toman revaluation never changes the dollar profit", () => {
+  const loan = { id: "loan", currency: "AUD", amount: 500, exchange_rate: 100, loan_type: "injection", funding_type: "loan", account_id: "aud", date: "2026-01-05" };
+  const withLoan = buildProfitStatement({ ...base, ownerLoans: [capital, withdrawal, loan], range: profitPeriodRange("2026-02", base.firstDate, base.today), closingRate: 160, openingRate: 130 });
+  assertStatementAdds(withLoan);
+  near(withLoan.lines.translation.irt, -500 * (160 - 130));
+  near(withLoan.net.aud, build("2026-02", 160, 130).net.aud);
+});
+
+test("the statement reports the rates it was valued at and where they came from", () => {
+  const st = buildProfitStatement({
+    ...base, range: profitPeriodRange("2026-02", base.firstDate, base.today), closingRate: 160, openingRate: 130,
+    closingRateSource: "trades", openingRateSource: "settings", rateCheck: { date: "2026-03-14", tradedRate: 170, settingsRate: 160 },
+  });
+  assert.equal(st.openingRate, 130);
+  assert.deepEqual(st.rateSources, { opening: "settings", closing: "trades" });
+  assert.deepEqual(st.rateCheck, { date: "2026-03-14", tradedRate: 170, settingsRate: 160 });
+  const all = build("all", 160);
+  assert.equal(all.openingRate, null);
+  assert.deepEqual(all.rateSources, { opening: null, closing: "settings" });
+  assert.equal(all.rateCheck, null);
 });

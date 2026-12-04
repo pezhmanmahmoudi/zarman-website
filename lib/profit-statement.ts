@@ -21,6 +21,10 @@ import {
 export type MoneyLine = { aud: number; irt: number };
 export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null };
 export type ProfitPeriodRange = { period: string; from: string | null; to: string; openingDate: string | null };
+/** Where a valuation rate came from: that day's AUD purchases, or the buy rate in Settings. */
+export type RateSource = "trades" | "settings";
+/** The Settings buy rate set beside the rate the latest AUD purchases were actually made at. */
+export type BuyRateCheck = { date: string; tradedRate: number; settingsRate: number };
 
 export type ProfitStatement = {
   period: string;
@@ -29,6 +33,11 @@ export type ProfitStatement = {
   to: string;
   months: { value: string; label: string }[];
   closingRate: number;
+  /** Buy rate of the opening snapshot; null for the whole history. */
+  openingRate: number | null;
+  rateSources: { opening: RateSource | null; closing: RateSource };
+  /** Set when the Settings buy rate is far from the rate of the latest AUD purchases. */
+  rateCheck: BuyRateCheck | null;
   net: MoneyLine;
   realized: MoneyLine;
   paper: MoneyLine;
@@ -61,6 +70,9 @@ type ProfitStatementInput = {
   accounts: AccountMeta[];
   closingRate: number;
   openingRate: number;
+  closingRateSource?: RateSource;
+  openingRateSource?: RateSource;
+  rateCheck?: BuyRateCheck | null;
   serviceFeeIncomeIRT: number;
   pendingServiceFeeLiabilityIRT: number;
 };
@@ -90,10 +102,55 @@ function activityMonths(firstDate: string | null, today: string): string[] {
   return months;
 }
 
-function dayBefore(date: string): string {
+function shiftDay(date: string, by: number): string {
   const day = new Date(`${date}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() - 1);
+  day.setUTCDate(day.getUTCDate() + by);
   return day.toISOString().slice(0, 10);
+}
+
+function dayBefore(date: string): string {
+  return shiftDay(date, -1);
+}
+
+const isPurchase = (row: LedgerRowInput) =>
+  (row.entry_type ?? "trade") === "trade" && row.type === "buy_aud" && Number(row.amount_aud) > 0 && executionRate(row) > 0;
+
+/**
+ * The rate the business actually bought AUD at on a day: the volume-weighted
+ * rate of that day's purchases, or 0 when it bought none. Toman held at the end
+ * of that day could buy dollars at this rate, so it is the day's real buy rate,
+ * whatever the Settings rate said.
+ */
+export function tradedBuyRateOn(ledgerRows: LedgerRowInput[], date: string): number {
+  let aud = 0;
+  let irt = 0;
+  for (const row of ledgerRows) {
+    if (row.date_gregorian !== date || !isPurchase(row)) continue;
+    aud += Number(row.amount_aud);
+    irt += Number(row.amount_aud) * executionRate(row);
+  }
+  return aud > 0 ? irt / aud : 0;
+}
+
+export const RATE_CHECK_DAYS = 7;
+export const RATE_CHECK_TOLERANCE = 0.01;
+
+/**
+ * Compares the Settings buy rate with the latest day of AUD purchases in the
+ * last week. Returns the pair when they differ by more than 1%, since a stale
+ * Settings rate misvalues every toman the business holds.
+ */
+export function checkSettingsBuyRate(ledgerRows: LedgerRowInput[], today: string, settingsRate: number): BuyRateCheck | null {
+  if (!(settingsRate > 0)) return null;
+  const earliest = shiftDay(today, -RATE_CHECK_DAYS);
+  const latest = ledgerRows
+    .filter(row => isPurchase(row) && row.date_gregorian <= today && row.date_gregorian > earliest)
+    .reduce<string | null>((last, row) => !last || row.date_gregorian > last ? row.date_gregorian : last, null);
+  if (!latest) return null;
+  const tradedRate = tradedBuyRateOn(ledgerRows, latest);
+  return Math.abs(settingsRate - tradedRate) > tradedRate * RATE_CHECK_TOLERANCE
+    ? { date: latest, tradedRate, settingsRate }
+    : null;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -231,6 +288,9 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     to: range.to,
     months: activityMonths(input.firstDate, input.today).map(month => ({ value: month, label: monthLabel(month) })),
     closingRate: rate,
+    openingRate: opening ? openingRate : null,
+    rateSources: { opening: opening ? input.openingRateSource ?? "settings" : null, closing: input.closingRateSource ?? "settings" },
+    rateCheck: input.rateCheck ?? null,
     net, realized, paper,
     rateSensitivityAUD: (snapshotThrough(range.to, rate + 1000).netProfitAUD ?? 0) - closing.netProfitAUD,
     tomanCostBasisProfitIRT: change(a => a.totalProfit),
