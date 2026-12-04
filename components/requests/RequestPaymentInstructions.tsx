@@ -23,7 +23,7 @@ export function RequestPaymentInstructions({ request, locale }: { request: Excha
     { key: "account_name", label: fa ? "نام صاحب حساب" : "Account name", value: bank?.account_name },
     { key: "bank_name", label: fa ? "بانک" : "Bank", value: bank?.bank_name },
     { key: "bsb", label: isAustralianFunding ? "BSB" : fa ? "کد شعبه (BSB)" : "BSB", value: bank?.bsb },
-    { key: "account_number", label: isAustralianFunding ? "Acount Number" : fa ? "شماره حساب" : "Account number", value: bank?.account_number },
+    { key: "account_number", label: isAustralianFunding ? "Account Number" : fa ? "شماره حساب" : "Account number", value: bank?.account_number },
     { key: "iban", label: fa ? "شماره شبا" : "SHABA/IBAN", value: bank?.iban },
     { key: "card_number", label: fa ? "شماره کارت" : "Card number", value: bank?.card_number },
   ].filter((field): field is { key: string; label: string; value: string } => Boolean(field.value?.trim()));
