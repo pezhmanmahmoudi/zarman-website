@@ -6,6 +6,7 @@ import { EXPENSE_CATEGORY_FA } from "@/lib/treasury-utils";
 import type { MoneyLine, ProfitStatement, ProfitTrendPoint, RateSource } from "@/lib/profit-statement";
 import ProfitPeriodPicker from "@/components/admin/treasury/ProfitPeriodPicker";
 import ProfitTrendSection from "@/components/admin/treasury/ProfitTrendSection";
+import MonthCloseCard from "@/components/admin/treasury/MonthCloseCard";
 import s from "@/styles/admin/ProfitStatement.module.css";
 const AGREEMENT_TOLERANCE_AUD = 0.01;
 
@@ -50,7 +51,7 @@ function Fact({ label, hint, line }: { label: string; hint: string; line: MoneyL
 
 const hasValue = (line: MoneyLine) => Math.abs(line.aud) >= 0.005 || Math.abs(line.irt) >= 0.5;
 
-const RATE_SOURCE_FA: Record<RateSource, string> = { trades: "میانگین خریدهای همان روز", settings: "نرخ تنظیمات" };
+const RATE_SOURCE_FA: Record<RateSource, string> = { closed: "نرخ تأییدشده در بستن ماه", trades: "میانگین خریدهای همان روز", settings: "نرخ تنظیمات" };
 
 /** Names the two buy rates the period was valued at, so a jump in the rate effect can be traced. */
 function rateEffectHint(st: ProfitStatement): string {
@@ -91,11 +92,15 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
         </dl>
       </section>
 
+      {st.monthClose && (
+        <MonthCloseCard key={st.period} state={st.monthClose} netAUD={st.net.aud} />
+      )}
+
       {st.rateCheck && st.rateSources.closing === "settings" && (
         <div className={s.alert} role="alert">
           <CircleAlert size={18} aria-hidden="true" />
           <p>
-            نرخ خرید در تنظیمات {fmtRate(st.rateCheck.settingsRate)} است، ولی خریدهای دلار در {st.rateCheck.date} به‌طور میانگین با {fmtRate(st.rateCheck.tradedRate)} انجام شده.
+            نرخ خرید در تنظیمات {fmtRate(st.rateCheck.settingsRate)} است، ولی خریدهای دلار در <bdi dir="ltr">{st.rateCheck.date}</bdi> به‌طور میانگین با {fmtRate(st.rateCheck.tradedRate)} انجام شده.
             {" "}سود این صفحه با نرخ تنظیمات حساب شده است؛ اگر آن نرخ کهنه است، اول آن را به‌روز کنید.
           </p>
         </div>

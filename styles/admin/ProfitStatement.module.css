@@ -54,6 +54,20 @@ a.stepButton:hover { border-color: #a5b4fc; color: #4338ca; }
 
 .note { margin: 0; color: var(--text-dim, #64748b); font-size: .75rem; line-height: 1.8; }
 .link { align-self: flex-start; color: #4338ca; font-size: .75rem; font-weight: 600; }
+.closeTitle { display: flex; align-items: center; gap: .4rem; }
+.closeForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.closeField { display: flex; flex: 1 1 12rem; flex-direction: column; gap: .35rem; min-width: 0; color: var(--text-soft, #475569); font-size: .75rem; font-weight: 600; }
+.closeInput { height: 2.5rem; width: 100%; min-width: 0; box-sizing: border-box; padding: 0 .75rem; border: 1px solid var(--border-med, #cbd5e1); border-radius: .625rem; background: var(--bg-card, #fff); color: var(--text-main, #172033); font: inherit; font-size: .8125rem; }
+.closeInput[dir='ltr'] { text-align: left; font-variant-numeric: tabular-nums; }
+.closeInput[aria-invalid='true'] { border-color: #dc2626; }
+.closeActions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; }
+.closeButton, .closeGhostButton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: .5rem 1rem; border-radius: .625rem; font: inherit; font-size: .8125rem; font-weight: 650; cursor: pointer; }
+.closeButton { border: 1px solid #4338ca; background: #4338ca; color: #fff; }
+.closeGhostButton { border: 1px solid var(--border-med, #cbd5e1); background: transparent; color: var(--text-main, #172033); }
+.closeButton:disabled, .closeGhostButton:disabled { opacity: .55; cursor: not-allowed; }
+.closeButton:focus-visible, .closeGhostButton:focus-visible, .closeInput:focus-visible { outline: 3px solid #6366f1; outline-offset: 2px; }
+.closeError { margin: 0; color: #b91c1c; font-size: .75rem; line-height: 1.8; }
+.closeCode { display: block; overflow-x: auto; padding: .5rem .75rem; border-radius: .5rem; background: #f7f8fc; color: var(--text-main, #172033); font-size: .75rem; white-space: nowrap; }
 .agreement { display: flex; align-items: center; gap: .4rem; margin: 0; color: #047857; font-size: .75rem; }
 .segment:focus-visible, .stepButton:focus-visible, .trendTable summary:focus-visible, .link:focus-visible, .card summary:focus-visible { outline: 3px solid #6366f1; outline-offset: 2px; }
 
