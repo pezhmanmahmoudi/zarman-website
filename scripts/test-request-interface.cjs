@@ -553,7 +553,7 @@ test("payment instructions expose real account details, reference description re
   assert.match(html, /012-345/); assert.match(html, /0012345678/);
   assert.match(html, /aria-label="Copy Account name"/);
   assert.match(html, /aria-label="Copy BSB"/);
-  assert.match(html, /aria-label="Copy Acount Number"/);
+  assert.match(html, /aria-label="Copy Account Number"/);
   assert.doesNotMatch(html, /aria-label="Copy Bank"/);
   assert.doesNotMatch(html, /I’ve paid|upload receipt<\/a>|data-lottie-scene="bank-card"|lucide-landmark/);
   assert.match(html, /data-lottie-scene="mobile-payment"/);
@@ -610,8 +610,8 @@ test("structured bank copy controls preserve exact values and show localized suc
       const props = { request, locale };
       let tree = harness.rerender("RequestPaymentInstructions", props);
       const controls = locale === "en"
-        ? [["Copy BSB", "012-345"], ["Copy Acount Number", "0012345678"], ["Copy transaction code", "ZE01234"]]
-        : [["کپی BSB", "012-345"], ["کپی Acount Number", "0012345678"], ["کپی کد تراکنش", "ZE01234"]];
+        ? [["Copy BSB", "012-345"], ["Copy Account Number", "0012345678"], ["Copy transaction code", "ZE01234"]]
+        : [["کپی BSB", "012-345"], ["کپی Account Number", "0012345678"], ["کپی کد تراکنش", "ZE01234"]];
       for (const [label, value] of controls) {
         const button = elements(tree, node => node.type === "button" && node.props["aria-label"] === label)[0];
         assert.ok(button, `Missing ${label}`); button.props.onClick();
