@@ -21,6 +21,34 @@ import {
 export type MoneyLine = { aud: number; irt: number };
 export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null };
 export type ProfitPeriodRange = { period: string; from: string | null; to: string; openingDate: string | null };
+/** Where a valuation rate came from: a confirmed month-end close, that day's AUD purchases, or the buy rate in Settings. */
+export type RateSource = "closed" | "trades" | "settings";
+/** A finished month whose closing buy rate was confirmed and whose profit was recorded at that moment. */
+export type MonthClose = {
+  month: string;
+  closingDate: string;
+  rate: number;
+  suggestedRate: number | null;
+  suggestedSource: "trades" | "settings" | null;
+  netAUD: number;
+  realizedAUD: number;
+  paperAUD: number;
+  note: string | null;
+  closedAt: string;
+  closedByEmail: string | null;
+};
+export type MonthRef = { month: string; label: string };
+/**
+ * The close of the month a statement shows; null for the whole history, a free
+ * range or the running month. Months close oldest first and reopen newest first,
+ * so `closeFirst` and `reopenFirst` name the month that has to go before.
+ */
+export type MonthCloseState =
+  | { status: "closed"; close: MonthClose; driftAUD: number; reopenFirst: MonthRef | null }
+  | { status: "open"; month: string; closingDate: string; suggestedRate: number; suggestedSource: "trades" | "settings"; closeFirst: MonthRef | null }
+  | { status: "unavailable"; month: string };
+/** The Settings buy rate set beside the rate the latest AUD purchases were actually made at. */
+export type BuyRateCheck = { date: string; tradedRate: number; settingsRate: number };
 
 export type ProfitStatement = {
   period: string;
@@ -29,6 +57,12 @@ export type ProfitStatement = {
   to: string;
   months: { value: string; label: string }[];
   closingRate: number;
+  /** Buy rate of the opening snapshot; null for the whole history. */
+  openingRate: number | null;
+  rateSources: { opening: RateSource | null; closing: RateSource };
+  /** Set when the Settings buy rate is far from the rate of the latest AUD purchases. */
+  rateCheck: BuyRateCheck | null;
+  monthClose: MonthCloseState | null;
   net: MoneyLine;
   realized: MoneyLine;
   paper: MoneyLine;
@@ -61,6 +95,17 @@ type ProfitStatementInput = {
   accounts: AccountMeta[];
   closingRate: number;
   openingRate: number;
+  closingRateSource?: RateSource;
+  openingRateSource?: RateSource;
+  rateCheck?: BuyRateCheck | null;
+  /** The month's confirmed close, if any. */
+  close?: MonthClose | null;
+  /** The rate a close of this month would start from: the closing day's purchases, else its Settings rate. */
+  closeSuggestion?: { rate: number; source: "trades" | "settings" } | null;
+  /** False until the month-close table exists. */
+  closesAvailable?: boolean;
+  /** Every closed month (YYYY-MM), to keep closes in order. */
+  closedMonths?: string[];
   serviceFeeIncomeIRT: number;
   pendingServiceFeeLiabilityIRT: number;
 };
@@ -90,10 +135,119 @@ function activityMonths(firstDate: string | null, today: string): string[] {
   return months;
 }
 
-function dayBefore(date: string): string {
+function shiftDay(date: string, by: number): string {
   const day = new Date(`${date}T00:00:00Z`);
-  day.setUTCDate(day.getUTCDate() - 1);
+  day.setUTCDate(day.getUTCDate() + by);
   return day.toISOString().slice(0, 10);
+}
+
+function dayBefore(date: string): string {
+  return shiftDay(date, -1);
+}
+
+const isPurchase = (row: LedgerRowInput) =>
+  (row.entry_type ?? "trade") === "trade" && row.type === "buy_aud" && Number(row.amount_aud) > 0 && executionRate(row) > 0;
+
+/**
+ * The rate the business actually bought AUD at on a day: the volume-weighted
+ * rate of that day's purchases, or 0 when it bought none. Toman held at the end
+ * of that day could buy dollars at this rate, so it is the day's real buy rate,
+ * whatever the Settings rate said.
+ */
+export function tradedBuyRateOn(ledgerRows: LedgerRowInput[], date: string): number {
+  let aud = 0;
+  let irt = 0;
+  for (const row of ledgerRows) {
+    if (row.date_gregorian !== date || !isPurchase(row)) continue;
+    aud += Number(row.amount_aud);
+    irt += Number(row.amount_aud) * executionRate(row);
+  }
+  return aud > 0 ? irt / aud : 0;
+}
+
+export const RATE_CHECK_DAYS = 7;
+export const RATE_CHECK_TOLERANCE = 0.01;
+
+/**
+ * Compares the Settings buy rate with the latest day of AUD purchases in the
+ * last week. Returns the pair when they differ by more than 1%, since a stale
+ * Settings rate misvalues every toman the business holds.
+ */
+export function checkSettingsBuyRate(ledgerRows: LedgerRowInput[], today: string, settingsRate: number): BuyRateCheck | null {
+  if (!(settingsRate > 0)) return null;
+  const earliest = shiftDay(today, -RATE_CHECK_DAYS);
+  const latest = ledgerRows
+    .filter(row => isPurchase(row) && row.date_gregorian <= today && row.date_gregorian > earliest)
+    .reduce<string | null>((last, row) => !last || row.date_gregorian > last ? row.date_gregorian : last, null);
+  if (!latest) return null;
+  const tradedRate = tradedBuyRateOn(ledgerRows, latest);
+  return Math.abs(settingsRate - tradedRate) > tradedRate * RATE_CHECK_TOLERANCE
+    ? { date: latest, tradedRate, settingsRate }
+    : null;
+}
+
+export const MONTH_CLOSE_DRIFT_AUD = 1;
+const ISO_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function isProfitMonth(month: string): boolean {
+  return ISO_MONTH.test(month);
+}
+
+/** Last day of a YYYY-MM month: the date its closing rate belongs to. */
+export function monthEnd(month: string): string {
+  const [year, index] = month.split("-").map(Number);
+  return new Date(Date.UTC(year, index, 0)).toISOString().slice(0, 10);
+}
+
+/** A month can be closed once its last day is over in Sydney. */
+export function canCloseMonth(month: string, today: string): boolean {
+  return isProfitMonth(month) && monthEnd(month) < today;
+}
+
+/**
+ * The buy rate a balance on `date` is valued at, in order of authority: today's
+ * Settings rate; a confirmed month-end close; the rate that day's AUD purchases
+ * were actually made at. Null means none applies and the caller falls back to
+ * the Settings rate recorded for that day.
+ */
+export function valuationRate(date: string, context: {
+  today: string; currentBuyRate: number; ledgerRows: LedgerRowInput[]; closedRates: Map<string, number>;
+}): { rate: number; source: RateSource } | null {
+  if (date >= context.today) return { rate: context.currentBuyRate, source: "settings" };
+  const closed = context.closedRates.get(date);
+  if (closed && closed > 0) return { rate: closed, source: "closed" };
+  const traded = tradedBuyRateOn(context.ledgerRows, date);
+  return traded > 0 ? { rate: traded, source: "trades" } : null;
+}
+
+/**
+ * Months close in order, oldest first, and reopen newest first. Each month opens
+ * at the previous month's closing rate, so closing out of order would move the
+ * profit of a month that is already closed.
+ */
+export function monthCloseOrder(month: string, closedMonths: Iterable<string>, firstDate: string | null, today: string): {
+  closeFirst: MonthRef | null; reopenFirst: MonthRef | null;
+} {
+  const closed = new Set(closedMonths);
+  const earliestOpen = activityMonths(firstDate, today).filter(item => item < month && !closed.has(item)).sort()[0];
+  const next = shiftMonth(month, 1);
+  return {
+    closeFirst: earliestOpen ? { month: earliestOpen, label: monthLabel(earliestOpen) } : null,
+    reopenFirst: closed.has(next) ? { month: next, label: monthLabel(next) } : null,
+  };
+}
+
+function monthCloseState(input: ProfitStatementInput, net: MoneyLine): MonthCloseState | null {
+  const month = input.range.period;
+  if (!canCloseMonth(month, input.today)) return null;
+  const order = monthCloseOrder(month, input.closedMonths ?? [], input.firstDate, input.today);
+  if (input.close) return { status: "closed", close: input.close, driftAUD: net.aud - input.close.netAUD, reopenFirst: order.reopenFirst };
+  if (input.closesAvailable === false) return { status: "unavailable", month };
+  return {
+    status: "open", month, closingDate: monthEnd(month),
+    suggestedRate: input.closeSuggestion?.rate ?? 0, suggestedSource: input.closeSuggestion?.source ?? "settings",
+    closeFirst: order.closeFirst,
+  };
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -231,6 +385,10 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     to: range.to,
     months: activityMonths(input.firstDate, input.today).map(month => ({ value: month, label: monthLabel(month) })),
     closingRate: rate,
+    openingRate: opening ? openingRate : null,
+    rateSources: { opening: opening ? input.openingRateSource ?? "settings" : null, closing: input.closingRateSource ?? "settings" },
+    rateCheck: input.rateCheck ?? null,
+    monthClose: monthCloseState(input, net),
     net, realized, paper,
     rateSensitivityAUD: (snapshotThrough(range.to, rate + 1000).netProfitAUD ?? 0) - closing.netProfitAUD,
     tomanCostBasisProfitIRT: change(a => a.totalProfit),
@@ -283,21 +441,16 @@ type ProfitTrendInput = Omit<ProfitStatementInput, "range" | "closingRate" | "op
   rateAt: (date: string) => number;
 };
 
-/**
- * Month-by-month net profit for the whole history. Each month is the same
- * snapshot difference the monthly statement uses, so a bar always equals the
- * headline of that month's statement.
- */
-function monthEnd(month: string): string {
-  const [year, index] = month.split("-").map(Number);
-  return new Date(Date.UTC(year, index, 0)).toISOString().slice(0, 10);
-}
-
 /** The dates whose buy rate values each trend month: its last day, or today for the month in progress. */
 export function profitTrendRateDates(firstDate: string | null, today: string): string[] {
   return activityMonths(firstDate, today).reverse().map(month => monthEnd(month) >= today ? today : monthEnd(month));
 }
 
+/**
+ * Month-by-month net profit for the whole history. Each month is the same
+ * snapshot difference the monthly statement uses, so a bar always equals the
+ * headline of that month's statement.
+ */
 export function buildProfitTrend(input: ProfitTrendInput): ProfitTrendPoint[] {
   const months = activityMonths(input.firstDate, input.today).reverse();
   const points: ProfitTrendPoint[] = [];

@@ -1224,8 +1224,10 @@ export async function updateSystemSettings(payload: any) {
     if (rate !== undefined && (!Number.isFinite(rate as number) || (rate as number) <= 0)) return { error: "Rates must be positive numbers." };
   }
 
-  // ثبت تاریخ امروز برای رکورد جدید
-  patch.date = new Date().toISOString().slice(0, 10);
+  // ثبت تاریخ امروز برای رکورد جدید، به وقت سیدنی: هر ردیف نرخ پایان همان روز کاری است
+  // و صورت سود هم روزها را به وقت سیدنی می‌شمارد. با تاریخ UTC، تغییر نرخ قبل از ۱۱ صبح
+  // روی ردیف دیروز می‌نشست و نرخ پایان دیروز را عوض می‌کرد.
+  patch.date = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
 
   const { error } = await db
     .from("rates_history")

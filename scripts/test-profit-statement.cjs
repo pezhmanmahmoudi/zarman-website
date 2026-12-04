@@ -19,7 +19,10 @@ function compile(file) {
   modules.set(file, compiled.exports);
   return compiled.exports;
 }
-const { buildProfitStatement, buildProfitTrend, dateRangePeriod, profitPeriodRange, profitTrendRateDates } = compile("lib/profit-statement.ts");
+const {
+  buildProfitStatement, buildProfitTrend, canCloseMonth, checkSettingsBuyRate, dateRangePeriod, monthCloseOrder, monthEnd, profitPeriodRange, profitTrendRateDates,
+  tradedBuyRateOn, valuationRate,
+} = compile("lib/profit-statement.ts");
 const { calcAccountingSnapshot } = compile("lib/accounting-engine.ts");
 const accounts = [
   { id: "aud", name: "AUD cash", currency: "AUD", type: "bank" },
@@ -141,4 +144,107 @@ test("a free date range is the movement between the day before it starts and its
   assert.equal(st.periodLabel, "2026-02-01 تا 2026-02-28");
   assert.deepEqual(st.expenses.months.map(row => row.month), ["2026-02", "2026-01"]);
   assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-10"), closingRate: 160, openingRate: 130 }).periodLabel, "از 2026-02-10");
+});
+
+const buy = (id, date, aud, rate, extra = {}) => ({ id, type: "buy_aud", entry_type: "trade", amount_aud: aud, amount_toman: aud * rate, exchange_rate: rate,
+  fee_aud: 0, date_gregorian: date, payer_account_id: "irt", receiver_account_id: "aud", ...extra });
+
+test("a day's buy rate is the volume-weighted rate of the AUD bought that day", () => {
+  const rows = [
+    buy("a", "2026-11-30", 900, 188000), buy("b", "2026-11-30", 100, 178000),
+    sell("s", "2026-11-30", 30000, 189500), buy("other-day", "2026-11-29", 500, 150000),
+    buy("adj", "2026-11-30", 1000, 100000, { entry_type: "adjustment" }), buy("no-rate", "2026-11-30", 50, 0, { amount_toman: 0 }),
+  ];
+  near(tradedBuyRateOn(rows, "2026-11-30"), (900 * 188000 + 100 * 178000) / 1000);
+  near(tradedBuyRateOn(rows, "2026-11-29"), 150000);
+  assert.equal(tradedBuyRateOn(rows, "2026-11-28"), 0);
+});
+
+test("a Settings buy rate more than 1% from the latest purchases is flagged", () => {
+  const rows = [buy("old", "2026-11-20", 100, 170000), buy("a", "2026-11-30", 400, 188000), buy("b", "2026-11-30", 100, 186000)];
+  const traded = (400 * 188000 + 100 * 186000) / 500;
+  assert.deepEqual(checkSettingsBuyRate(rows, "2026-12-01", 184000), { date: "2026-11-30", tradedRate: traded, settingsRate: 184000 });
+  assert.equal(checkSettingsBuyRate(rows, "2026-12-01", 188000), null);
+  assert.equal(checkSettingsBuyRate(rows, "2026-12-08", 184000), null, "purchases older than a week are not compared");
+  assert.equal(checkSettingsBuyRate(rows, "2026-11-25", 184000).date, "2026-11-20", "purchases after today are ignored");
+  assert.equal(checkSettingsBuyRate(rows, "2026-12-01", 0), null);
+});
+
+test("an AUD owner loan keeps its dollar value: its toman revaluation never changes the dollar profit", () => {
+  const loan = { id: "loan", currency: "AUD", amount: 500, exchange_rate: 100, loan_type: "injection", funding_type: "loan", account_id: "aud", date: "2026-01-05" };
+  const withLoan = buildProfitStatement({ ...base, ownerLoans: [capital, withdrawal, loan], range: profitPeriodRange("2026-02", base.firstDate, base.today), closingRate: 160, openingRate: 130 });
+  assertStatementAdds(withLoan);
+  near(withLoan.lines.translation.irt, -500 * (160 - 130));
+  near(withLoan.net.aud, build("2026-02", 160, 130).net.aud);
+});
+
+test("the statement reports the rates it was valued at and where they came from", () => {
+  const st = buildProfitStatement({
+    ...base, range: profitPeriodRange("2026-02", base.firstDate, base.today), closingRate: 160, openingRate: 130,
+    closingRateSource: "trades", openingRateSource: "settings", rateCheck: { date: "2026-03-14", tradedRate: 170, settingsRate: 160 },
+  });
+  assert.equal(st.openingRate, 130);
+  assert.deepEqual(st.rateSources, { opening: "settings", closing: "trades" });
+  assert.deepEqual(st.rateCheck, { date: "2026-03-14", tradedRate: 170, settingsRate: 160 });
+  const all = build("all", 160);
+  assert.equal(all.openingRate, null);
+  assert.deepEqual(all.rateSources, { opening: null, closing: "settings" });
+  assert.equal(all.rateCheck, null);
+});
+
+test("a past day is valued at its confirmed close, else its purchases; today always at the Settings rate", () => {
+  const rows = [buy("a", "2026-11-30", 400, 188000), buy("b", "2026-11-30", 100, 186000), buy("c", "2026-10-31", 100, 180000)];
+  const context = { today: "2026-12-04", currentBuyRate: 189000, ledgerRows: rows, closedRates: new Map([["2026-10-31", 181000]]) };
+  assert.deepEqual(valuationRate("2026-12-04", context), { rate: 189000, source: "settings" });
+  assert.deepEqual(valuationRate("2026-12-31", context), { rate: 189000, source: "settings" }, "the running month ends at today's rate");
+  assert.deepEqual(valuationRate("2026-10-31", context), { rate: 181000, source: "closed" }, "a close outranks that day's purchases");
+  near(valuationRate("2026-11-30", context).rate, (400 * 188000 + 100 * 186000) / 500);
+  assert.equal(valuationRate("2026-11-30", context).source, "trades");
+  assert.equal(valuationRate("2026-11-29", context), null, "no close and no purchases: the caller uses the recorded Settings rate");
+});
+
+test("a month can be closed only after its last day", () => {
+  assert.equal(monthEnd("2026-02"), "2026-02-28");
+  assert.equal(monthEnd("2028-02"), "2028-02-29");
+  assert.equal(monthEnd("2026-12"), "2026-12-31");
+  assert.equal(canCloseMonth("2026-11", "2026-12-01"), true);
+  assert.equal(canCloseMonth("2026-11", "2026-11-30"), false);
+  assert.equal(canCloseMonth("2026-13", "2027-02-01"), false);
+  assert.equal(canCloseMonth("all", "2027-02-01"), false);
+});
+
+test("a finished month offers a close, and a closed month reports any change since closing", () => {
+  const range = profitPeriodRange("2026-02", base.firstDate, base.today);
+  const open = buildProfitStatement({ ...base, range, closingRate: 160, openingRate: 130, closeSuggestion: { rate: 160, source: "trades" }, closedMonths: ["2026-01"] });
+  assert.deepEqual(open.monthClose, { status: "open", month: "2026-02", closingDate: "2026-02-28", suggestedRate: 160, suggestedSource: "trades", closeFirst: null });
+
+  const close = { month: "2026-02", closingDate: "2026-02-28", rate: 160, suggestedRate: 158, suggestedSource: "trades",
+    netAUD: open.net.aud, realizedAUD: open.realized.aud, paperAUD: open.paper.aud, note: null, closedAt: "2026-03-01T00:00:00Z", closedByEmail: null };
+  const closed = buildProfitStatement({ ...base, range, closingRate: 160, openingRate: 130, closingRateSource: "closed", close });
+  assert.equal(closed.monthClose.status, "closed");
+  near(closed.monthClose.driftAUD, 0);
+  assert.equal(closed.monthClose.reopenFirst, null);
+
+  const edited = buildProfitStatement({ ...base, ledgerRows: [...ledgerRows, sell("late", "2026-02-20", 100, 200)], range, closingRate: 160, openingRate: 130, close });
+  near(edited.monthClose.driftAUD, edited.net.aud - open.net.aud);
+  assert.ok(Math.abs(edited.monthClose.driftAUD) >= 1, "a later entry in a closed month shows as a change");
+
+  const missing = buildProfitStatement({ ...base, range, closingRate: 160, openingRate: 130, closesAvailable: false });
+  assert.deepEqual(missing.monthClose, { status: "unavailable", month: "2026-02" });
+  assert.equal(build("2026-03", 160, 150).monthClose, null, "the running month cannot be closed");
+  assert.equal(build("all", 160).monthClose, null);
+});
+
+test("months close oldest first and reopen newest first", () => {
+  const first = "2026-01-02";
+  const today = "2026-05-10";
+  assert.deepEqual(monthCloseOrder("2026-03", [], first, today).closeFirst.month, "2026-01");
+  assert.deepEqual(monthCloseOrder("2026-03", ["2026-01"], first, today).closeFirst.month, "2026-02");
+  assert.equal(monthCloseOrder("2026-03", ["2026-01", "2026-02"], first, today).closeFirst, null);
+  assert.equal(monthCloseOrder("2026-01", [], first, today).closeFirst, null, "the first month closes first");
+  assert.equal(monthCloseOrder("2026-02", ["2026-01", "2026-02", "2026-03"], first, today).reopenFirst.month, "2026-03");
+  assert.equal(monthCloseOrder("2026-03", ["2026-01", "2026-02", "2026-03"], first, today).reopenFirst, null);
+  const range = profitPeriodRange("2026-02", base.firstDate, base.today);
+  const blocked = buildProfitStatement({ ...base, range, closingRate: 160, openingRate: 130, closeSuggestion: { rate: 160, source: "trades" } });
+  assert.deepEqual(blocked.monthClose.closeFirst, { month: "2026-01", label: blocked.months.find(m => m.value === "2026-01").label });
 });

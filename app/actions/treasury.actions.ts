@@ -24,8 +24,9 @@ import { calcAccountBalancesAsOf } from "@/lib/reconciliation-engine";
 import { readAllFinancialRows } from "@/lib/financial-reads";
 import { ownerFundingInput, validateOwnerFunding, changesLinkedOwnerFunding, changesOwnerFundingSettlement, type OwnerFundingPayload } from "@/lib/owner-funding";
 import {
-  buildProfitStatement, buildProfitTrend, dateRangePeriod, firstActivityDate, profitPeriodRange, profitTrendRateDates,
-  type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint,
+  buildProfitStatement, buildProfitTrend, canCloseMonth, checkSettingsBuyRate, dateRangePeriod, firstActivityDate, isProfitMonth, monthCloseOrder, monthEnd,
+  profitPeriodRange, profitTrendRateDates, valuationRate,
+  type MonthClose, type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint, type RateSource,
 } from "@/lib/profit-statement";
 
 // ── Private helpers ────────────────────────────────────────────────────────
@@ -46,6 +47,40 @@ async function buyRateAsOf(db: ReturnType<typeof makeServiceRoleClient>, date: s
   const first = await db.from("rates_history").select("buy_aud").order("date", { ascending: true }).limit(1).maybeSingle();
   if (first.error) throw new Error("نرخ پایان دوره دریافت نشد؛ صورت سود محاسبه نشد.");
   return Number(first.data?.buy_aud ?? 0);
+}
+
+const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+const MISSING_TABLE_CODES = ["42P01", "PGRST205"];
+
+type MonthCloseRow = {
+  month: string; closing_date: string; closing_buy_rate: number | string;
+  suggested_rate: number | string | null; suggested_source: "trades" | "settings" | null;
+  net_aud: number | string; realized_aud: number | string; paper_aud: number | string;
+  note: string | null; closed_at: string; closed_by_email: string | null;
+};
+
+const toMonthClose = (row: MonthCloseRow): MonthClose => ({
+  month: row.month,
+  closingDate: row.closing_date,
+  rate: Number(row.closing_buy_rate),
+  suggestedRate: row.suggested_rate == null ? null : Number(row.suggested_rate),
+  suggestedSource: row.suggested_source,
+  netAUD: Number(row.net_aud),
+  realizedAUD: Number(row.realized_aud),
+  paperAUD: Number(row.paper_aud),
+  note: row.note,
+  closedAt: row.closed_at,
+  closedByEmail: row.closed_by_email,
+});
+
+/** Confirmed month-end closes; `available` is false until the month-close migration is applied. */
+async function readMonthCloses(db: ReturnType<typeof makeServiceRoleClient>): Promise<{ closes: MonthClose[]; available: boolean }> {
+  const { data, error } = await db.from("profit_month_closes").select("*").order("month");
+  if (error) {
+    if (MISSING_TABLE_CODES.includes(error.code ?? "")) return { closes: [], available: false };
+    throw new Error("بستن‌های ماهانه دریافت نشد؛ صورت سود با نرخ ناقص محاسبه نشد.");
+  }
+  return { closes: (data ?? []).map(row => toMonthClose(row as MonthCloseRow)), available: true };
 }
 
 async function writeAuditLog(args: {
@@ -129,7 +164,19 @@ export type TreasuryDataOptions = {
  */
 export async function getTreasuryFullData(options: TreasuryDataOptions = {}): Promise<TreasuryPageData> {
   await requireAdmin();
-  const db = makeServiceRoleClient();
+  return loadTreasuryData(makeServiceRoleClient(), options);
+}
+
+/**
+ * The treasury data behind getTreasuryFullData. `closingRateOverride` values one
+ * date at a given rate, so a month can be measured at the rate an admin is about
+ * to confirm before the close is saved. Callers must have checked admin access.
+ */
+async function loadTreasuryData(
+  db: ReturnType<typeof makeServiceRoleClient>,
+  options: TreasuryDataOptions,
+  closingRateOverride?: { date: string; rate: number },
+): Promise<TreasuryPageData> {
 
   // واکشی همزمان تمام داده‌های مالی زنده
   const [ledgerRes, expenseRes, loanRes, settingsRes, rateRes, accountsRes, feePostingRes, serviceFeeRes, reconciliationRes, feeCashRes, feeEarningsRes] = await Promise.all([
@@ -296,26 +343,44 @@ export async function getTreasuryFullData(options: TreasuryDataOptions = {}): Pr
   let profitStatement: ProfitStatement | null = null;
   let profitTrend: ProfitTrendPoint[] | undefined;
   if (options.profitPeriod || options.profitRange) {
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+    const today = sydneyToday();
     const firstDate = firstActivityDate(ledgerRows, expenseInputs, loanInputs);
     const range = options.profitPeriod
       ? profitPeriodRange(options.profitPeriod, firstDate, today)
       : dateRangePeriod(options.profitRange?.start, options.profitRange?.end);
-    const rateOn = async (date: string) => date >= today ? currentBuyRate : buyRateAsOf(db, date);
+    // Today is valued at the Settings rate. A past day is valued at its confirmed
+    // month-end close, else at the rate its AUD purchases were actually made at;
+    // only a day with neither falls back to the Settings rate recorded for it.
+    const { closes, available: closesAvailable } = await readMonthCloses(db);
+    const closedRates = new Map(closes.map(close => [close.closingDate, close.rate]));
+    if (closingRateOverride) closedRates.set(closingRateOverride.date, closingRateOverride.rate);
+    const rateOn = async (date: string, locked = closedRates): Promise<{ rate: number; source: RateSource }> =>
+      valuationRate(date, { today, currentBuyRate, ledgerRows, closedRates: locked })
+        ?? { rate: await buyRateAsOf(db, date), source: "settings" };
+    const close = closes.find(item => item.month === range.period) ?? null;
     const trendDates = options.profitPeriod ? profitTrendRateDates(firstDate, today) : [];
-    const [closingRate, openingRate, trendRates] = await Promise.all([
+    const [closing, opening, trendRates, suggestion] = await Promise.all([
       rateOn(range.to),
-      range.openingDate ? rateOn(range.openingDate) : 0,
-      Promise.all(trendDates.map(rateOn)),
+      range.openingDate ? rateOn(range.openingDate) : null,
+      Promise.all(trendDates.map(date => rateOn(date))),
+      // What a close of this month would start from, ignoring any close already saved.
+      canCloseMonth(range.period, today) && !close ? rateOn(range.to, new Map()) : null,
     ]);
     const statementInput = {
       firstDate, today, ledgerRows, expenses: expenseInputs, ownerLoans: loanInputs, accounts: accountsMeta,
       serviceFeeIncomeIRT: Number(serviceFeeRes.data ?? 0),
       pendingServiceFeeLiabilityIRT,
     };
-    profitStatement = buildProfitStatement({ ...statementInput, range, closingRate, openingRate });
+    profitStatement = buildProfitStatement({
+      ...statementInput, range,
+      closingRate: closing.rate, closingRateSource: closing.source,
+      openingRate: opening?.rate ?? 0, openingRateSource: opening?.source,
+      rateCheck: checkSettingsBuyRate(ledgerRows, today, currentBuyRate),
+      close, closesAvailable, closedMonths: closes.map(item => item.month),
+      closeSuggestion: suggestion && suggestion.source !== "closed" ? { rate: suggestion.rate, source: suggestion.source } : null,
+    });
     if (options.profitPeriod) {
-      const rates = new Map(trendDates.map((date, index) => [date, trendRates[index]]));
+      const rates = new Map(trendDates.map((date, index) => [date, trendRates[index].rate]));
       profitTrend = buildProfitTrend({ ...statementInput, rateAt: date => rates.get(date) ?? 0 });
     }
   }
@@ -346,6 +411,90 @@ export async function getTreasuryFullData(options: TreasuryDataOptions = {}): Pr
     profitStatement,
     profitTrend,
   };
+}
+
+/**
+ * Closes a finished month: confirms the buy rate its last day is valued at (which
+ * is also the next month's opening rate) and records the profit it gives, so a
+ * later change to the month can be seen against the closed figure.
+ */
+export async function closeProfitMonth(payload: { month: string; rate: number; note?: string }): Promise<{ success: true } | { error: string }> {
+  const admin = await requireAdmin();
+  const month = String(payload.month ?? "");
+  if (!isProfitMonth(month)) return { error: "ماه نامعتبر است." };
+  const rate = Number(payload.rate);
+  if (!Number.isFinite(rate) || rate <= 0) return { error: "نرخ پایان ماه باید عددی مثبت باشد." };
+  const note = String(payload.note ?? "").trim() || null;
+  if (note && note.length > 500) return { error: "یادداشت حداکثر ۵۰۰ نویسه است." };
+  if (!canCloseMonth(month, sydneyToday())) return { error: "فقط ماهی را که تمام شده می‌توان بست." };
+
+  const db = makeServiceRoleClient();
+  const closingDate = monthEnd(month);
+  const data = await loadTreasuryData(db, { profitPeriod: month }, { date: closingDate, rate });
+  const statement = data.profitStatement;
+  if (!statement || statement.period !== month) return { error: "صورت سود این ماه ساخته نشد؛ ماه بسته نشد." };
+  if (statement.monthClose?.status === "closed") return { error: "این ماه قبلاً بسته شده است." };
+  if (statement.monthClose?.status === "unavailable") {
+    return { error: "جدول بستن ماه هنوز در پایگاه داده ساخته نشده است. اول فایل مهاجرت مربوط را اجرا کنید." };
+  }
+  if (statement.monthClose?.status === "open" && statement.monthClose.closeFirst) {
+    return { error: `ماه‌ها به ترتیب بسته می‌شوند؛ اول ${statement.monthClose.closeFirst.label} را ببندید.` };
+  }
+  const suggestion = statement.monthClose?.status === "open" && statement.monthClose.suggestedRate > 0 ? statement.monthClose : null;
+
+  const row = {
+    month,
+    closing_date: closingDate,
+    closing_buy_rate: rate,
+    suggested_rate: suggestion?.suggestedRate ?? null,
+    suggested_source: suggestion?.suggestedSource ?? null,
+    net_aud: Math.round(statement.net.aud * 100) / 100,
+    realized_aud: Math.round(statement.realized.aud * 100) / 100,
+    paper_aud: Math.round(statement.paper.aud * 100) / 100,
+    note,
+    closed_by: admin.id,
+    closed_by_email: admin.email ?? null,
+  };
+  const { error } = await db.from("profit_month_closes").insert(row);
+  if (error) return { error: error.code === "23505" ? "این ماه قبلاً بسته شده است." : error.message };
+
+  await writeAuditLog({
+    actorId: admin.id,
+    actorEmail: admin.email ?? "",
+    action: "PROFIT_MONTH_CLOSED",
+    targetType: "profit_month_closes",
+    targetId: month,
+    newValue: row,
+  }).catch(() => {});
+
+  return { success: true };
+}
+
+/** Reopens a closed month: its last day goes back to being valued from that day's purchases. */
+export async function reopenProfitMonth(month: string): Promise<{ success: true } | { error: string }> {
+  const admin = await requireAdmin();
+  if (!isProfitMonth(String(month ?? ""))) return { error: "ماه نامعتبر است." };
+
+  const db = makeServiceRoleClient();
+  const { data: before, error: readError } = await db.from("profit_month_closes").select("*").eq("month", month).maybeSingle();
+  if (readError) return { error: readError.message };
+  if (!before) return { error: "این ماه بسته نشده است." };
+  const { closes } = await readMonthCloses(db);
+  const { reopenFirst } = monthCloseOrder(month, closes.map(item => item.month), null, sydneyToday());
+  if (reopenFirst) return { error: `ماه‌ها از آخر به اول باز می‌شوند؛ اول ${reopenFirst.label} را باز کنید.` };
+  const { error } = await db.from("profit_month_closes").delete().eq("month", month);
+  if (error) return { error: error.message };
+
+  await writeAuditLog({
+    actorId: admin.id,
+    actorEmail: admin.email ?? "",
+    action: "PROFIT_MONTH_REOPENED",
+    targetType: "profit_month_closes",
+    targetId: month,
+    oldValue: before,
+  }).catch(() => {});
+
+  return { success: true };
 }
 
 /**
