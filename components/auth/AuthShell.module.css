@@ -126,17 +126,8 @@
 /* ── Tablet & phone: just the logo and the card over the silk ── */
 @media (max-width: 1023px) {
   .guides { display: none; }
-  /* Phones: a solid midnight page, like the site footer. iPhone Safari paints its status bar
-     and toolbar in the page colour (AUTH_BACKDROP in components/layout/PageBackdrop.tsx, keep
-     in step), so the silk fades out before both edges and nothing looks cut off there. */
-  .page { --auth-bg: #080b12; color-scheme: dark; }
-  .wave canvas, .wave > div {
-    -webkit-mask-image: linear-gradient(transparent 0, #000 24%, #000 70%, transparent 94%);
-    mask-image: linear-gradient(transparent 0, #000 24%, #000 70%, transparent 94%);
-  }
-  .card { background: rgba(255, 255, 255, 0.93); border-color: rgba(255, 255, 255, 0.5); color-scheme: light; }
-  .home { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.16); color: #fff; }
-  .home:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+  /* Phones: no fade, the silk runs from the top edge to the bottom edge (under Safari's
+     floating toolbar too, thanks to viewport-fit=cover). */
   .intro {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
     overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
