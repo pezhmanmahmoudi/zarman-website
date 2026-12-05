@@ -137,7 +137,7 @@ void main() {
   // Base sheet under the whole band (from the first sheet's leading edge to the last
   // sheet's far edge), so the gaps that open between the sheets as they ripple and
   // diverge show silk instead of the white page.
-  c = over(c, sheet(q, 0.16, 0.48, 0.30, 1.08, 1.26, 0.00, 1.00, 0.45, 5.3, 1.00, 0.16, 0.85, 0.7));
+  c = over(c, sheet(q, 0.16, 0.48, 0.30, 1.08, 1.26, 0.50, 0.92, 0.45, 5.3, 1.00, 0.16, 0.85, 0.7));
   c = over(c, sheet(q, 0.16, 0.50, 0.26, 0.62, 0.30, 0.00, 0.62, 0.55, 0.3, 0.96, 0.02, 0.85, 0.7));
   c = over(c, sheet(q, 0.30, 0.52, 0.22, 0.50, 0.26, 0.28, 0.74, 0.70, 1.7, 0.78, 0.25, 1.15, 0.9));
   c = over(c, sheet(q, 0.50, 0.62, 0.34, 0.70, 0.70, 0.55, 1.00, 1.00, 2.9, 0.97, 0.02, 1.00, 0.8));
