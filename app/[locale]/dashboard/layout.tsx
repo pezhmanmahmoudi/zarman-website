@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Metadata, Viewport } from "next";
+import type { Metadata } from "next";
 import MarketProviders from "@/components/providers/MarketProviders";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
@@ -11,8 +11,9 @@ import { readApprovedSummary, type DashboardInitialAccount } from "@/lib/dashboa
 import { isProfileSuspended, normalizeProfileKycStatus } from "@/lib/kyc/status";
 import type { Profile } from "./dashboard.types";
 import styles from "@/styles/dashboard/DashboardShell.module.css";
+import { DASHBOARD_BACKDROP, PageBackdrop, lightViewport } from "@/components/layout/PageBackdrop";
 
-export const viewport: Viewport = { themeColor: "#f7f7fb", colorScheme: "light" };
+export const viewport = lightViewport(DASHBOARD_BACKDROP);
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
-  return <div className={styles.dashboardSurface} data-dashboard-surface><Suspense fallback={<DashboardLoading fullPage />}><DashboardBootstrap>{children}</DashboardBootstrap></Suspense></div>;
+  return <div className={styles.dashboardSurface} data-dashboard-surface><PageBackdrop color={DASHBOARD_BACKDROP} /><Suspense fallback={<DashboardLoading fullPage />}><DashboardBootstrap>{children}</DashboardBootstrap></Suspense></div>;
 }
 
 async function DashboardBootstrap({ children }: { children: ReactNode }) {

@@ -43,7 +43,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     },
     // Per-language manifest: the installed app opens in the language it was installed from.
     manifest: isEn ? "/api/manifest/en" : "/manifest.webmanifest",
-    appleWebApp: { capable: true, title: "ZarmanEx", statusBarStyle: "black" },
+    appleWebApp: { capable: true, title: "ZarmanEx", statusBarStyle: "default" },
     // Child pages supply their own URL, canonical and translation set.
     openGraph: { type: "website", siteName: brand, title: brand, description, locale: isEn ? "en_AU" : "fa_IR", images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: "Zarman Exchange | صرافی زرمان" }] },
     twitter: { card: "summary_large_image", title: brand, description, images: [SOCIAL_IMAGE] },
