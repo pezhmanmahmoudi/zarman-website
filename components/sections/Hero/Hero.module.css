@@ -63,14 +63,21 @@
 }
 
 /* Single-column layouts: the copy is centred and spans the full width, so keep
-   the wave to a band across the top (behind the header) and fade it out before
-   the headline. */
+   the wave to a band across the top (behind the header). It eases out before the
+   headline: solid for most of its height, with a short eased fade only at the
+   very bottom (Pezhman wanted far less white wash). The layer runs 25% past
+   the right edge so the band's cyan edge, which showed as a separate ribbon on
+   phones, sits off-screen. */
 @media (max-width: 1024px) {
   .wave {
     bottom: auto;
-    height: clamp(420px, 110vw, 560px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+    right: -25%;
+    height: clamp(460px, 120vw, 600px);
+    --fade: linear-gradient(to bottom,
+      #000 0%, #000 80%,
+      rgba(0, 0, 0, 0.85) 86%, rgba(0, 0, 0, 0.55) 92%, rgba(0, 0, 0, 0.2) 97%, transparent 100%);
+    -webkit-mask-image: var(--fade);
+    mask-image: var(--fade);
   }
 }
 

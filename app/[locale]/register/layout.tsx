@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { AUTH_BACKDROP, PageBackdrop, lightViewport } from "@/components/layout/PageBackdrop";
+
+export const viewport = lightViewport(AUTH_BACKDROP);
 
 import { getPageMetadata } from "@/lib/seo";
 
@@ -14,5 +17,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 export default function RegisterLayout({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+  return <><PageBackdrop color={AUTH_BACKDROP} />{children}</>;
 }
