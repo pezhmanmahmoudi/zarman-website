@@ -11,15 +11,20 @@ import type { Viewport } from "next";
  * person leaves that route, so the other pages keep their own colour.
  */
 export function PageBackdrop({ color }: { color: string }) {
-  return <style>{`html,html body{background-color:${color}!important}`}</style>;
+  // min-height: the global body is 100vh, which on iPhone is the height with the browser
+  // bars hidden: taller than the visible screen, so short pages could scroll. Pages using
+  // this backdrop size their own surface with dvh instead.
+  return <style>{`html,html body{background-color:${color}!important;min-height:0!important}`}</style>;
 }
 
 /** Matching theme-color for browsers that still read it (Chrome, older Safari). */
+// viewportFit "cover" lets the page run under Safari's floating toolbar (iOS 26) instead of
+// stopping above it with a solid strip; these pages pad with env(safe-area-inset-*).
 export function lightViewport(color: string): Viewport {
-  return { themeColor: color, colorScheme: "light" };
+  return { themeColor: color, colorScheme: "light", viewportFit: "cover" };
 }
 
-/** Background of the login, sign-up and password pages (AuthShell). */
-export const AUTH_BACKDROP = "#ffffff";
+/** Background of the login, sign-up and password pages: keep in step with --auth-bg in AuthShell.module.css. */
+export const AUTH_BACKDROP = "#f4f2fc";
 /** Base colour of the customer dashboard surface. */
 export const DASHBOARD_BACKDROP = "#f7f7fb";
