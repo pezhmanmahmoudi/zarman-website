@@ -7,6 +7,7 @@ import { JsonLdSchema } from "@/components/JsonLdSchema";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/react";
 import { LocaleProvider } from "@/context/LocaleContext";
+import BrowserTint from "@/components/layout/BrowserTint";
 import { SITE_URL, SOCIAL_IMAGE } from "@/lib/seo";
 
 // Android/desktop Chrome fire this once, often before React hydrates. Keep it for the
@@ -17,6 +18,9 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-en", display: "swap"
 
 export const viewport: Viewport = {
   width: "device-width", initialScale: 1, themeColor: "#080B12",
+  // Lets iOS 26 Safari run the page under its floating toolbar instead of drawing a solid
+  // strip in the body colour below it.
+  viewportFit: "cover",
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -63,6 +67,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
         <LocaleProvider locale={locale}>
           <JsonLdSchema locale={locale} />
           <main id="main-content">{children}</main>
+          <BrowserTint />
           <SpeedInsights />
           <Analytics />
         </LocaleProvider>
