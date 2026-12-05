@@ -24,7 +24,7 @@ export function lightViewport(color: string): Viewport {
   return { themeColor: color, colorScheme: "light", viewportFit: "cover" };
 }
 
-/** Background of the login, sign-up and password pages: keep in step with --auth-bg in AuthShell.module.css. */
-export const AUTH_BACKDROP = "#f4f2fc";
+/** Phone background of the login, sign-up and password pages: keep in step with --auth-bg in AuthShell.module.css. */
+export const AUTH_BACKDROP = "#080b12";
 /** Base colour of the customer dashboard surface. */
 export const DASHBOARD_BACKDROP = "#f7f7fb";
