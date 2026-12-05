@@ -62,17 +62,8 @@
   pointer-events: none;
 }
 
-/* Single-column layouts: the copy is centred and spans the full width, so keep
-   the wave to a band across the top (behind the header) and fade it out before
-   the headline. */
-@media (max-width: 1024px) {
-  .wave {
-    bottom: auto;
-    height: clamp(420px, 110vw, 560px);
-    -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
-  }
-}
+/* Single-column layouts: the silk fills the whole hero, edge to edge, with no white fade
+   (Pezhman, Dec 2026). */
 
 .container {
   position: relative;

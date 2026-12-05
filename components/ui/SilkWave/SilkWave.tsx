@@ -15,7 +15,8 @@
  * - Pixels outside the band skip all noise work (most of the canvas is white).
  * - Fibre detail finer than ~3 screen pixels is filtered out (it would only
  *   shimmer), which also saves work.
- * - Pixel density is capped (1 on touch devices, 1.25 elsewhere) and the
+ * - Pixel density is capped (2 on touch devices, whose screens are 3x and showed
+ *   jagged, stripy strands at 1x; 1.25 elsewhere) and the
  *   render scale drops automatically if frames get slow.
  * - On 120 Hz+ screens it draws every other refresh (still 60+ fps).
  * - Pauses while the tab is hidden or the canvas is off-screen; one still
@@ -247,7 +248,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const coarse = window.matchMedia("(pointer: coarse)").matches;
-      const maxDpr = coarse ? 1 : 1.25;
+      const maxDpr = coarse ? 2 : 1.25;
       let renderScale = 1; // lowered automatically if frames are slow
       let frame = 0;
       let visible = !document.hidden;

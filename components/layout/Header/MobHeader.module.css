@@ -147,6 +147,13 @@
   flex-direction: column;
 }
 
+/* Parked off-screen while closed: hide it (after the close slide) so its shadow does not
+   bleed onto the screen edge as a grey strip. */
+.menuDrawer[aria-hidden="true"] {
+  visibility: hidden;
+  transition: visibility 0s linear 0.45s;
+}
+
 .menuDrawerRtl {
   right: 0;
   border-left: 1px solid var(--color-border-ghost);
