@@ -272,7 +272,8 @@ export async function ensureRequestCompliance(db: ComplianceDb, requestId: strin
   const classification = classifyTransaction({ amountAud, fundingMethod, rolling12mAud, sanctionsMatch, pepMatch, manualEscalation: stored?.manual_escalation ?? null });
   const category = classification.category;
   const internalPepHit = customerPep?.outcome === "potential_match" || beneficiaryPep?.outcome === "potential_match";
-  const pepVendorRequired = classification.pepVendorRequired(internalPepHit, declaration?.outcome === "declared_yes");
+  // A "Yes" answer an admin reviewed and cleared as a false positive is not a PEP signal (Pezhman, 2026-12-07).
+  const pepVendorRequired = classification.pepVendorRequired(internalPepHit, declaredYesActive);
 
   let ecddStatus = stored?.ecdd_status ?? "not_required";
   if (category === "C" && (ecddStatus === "not_required")) ecddStatus = "pending";
