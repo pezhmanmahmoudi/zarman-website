@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 import { KYC_ADDRESS_DOCUMENTS, allowedKycUploads, emptyKycEvidence, isIranCountry, kycDocument, kycRequiresAddress, kycToday, matchesKycFileSignature, requiredKycUploads, validIsoDate, validateKycEvidence, validateKycIdentityDetails, validateKycFile, type KycEvidenceDraft, type KycUploadRole } from "@/lib/kyc/evidence";
+import { australianStreetAddressError, isAustraliaCountry } from "@/lib/address/street-address";
 import { KYC_CONSENT_VERSION, KYC_DVS_CONSENT_STATEMENT } from "@/lib/kyc/consent";
 
 const BUCKET = "customer-kyc-evidence";
@@ -91,6 +92,10 @@ export async function submitCustomerKycEvidence(payload: CustomerKycSubmission) 
   if (!doc || Object.keys(errors).length) return { error: Object.values(errors)[0] || "Choose a document." };
   for (const key of ["first_name", "last_name", "mobile_number", "country", "address", "city", "state", "postcode"] as const) {
     if (typeof payload[key] !== "string" || !payload[key]?.trim() || payload[key]!.length > 500) return { error: "Complete your personal details and residential address." };
+  }
+  if (isAustraliaCountry(payload.country)) {
+    const streetError = australianStreetAddressError(payload.address);
+    if (streetError) return { error: streetError };
   }
   const today = kycToday();
   if (!validIsoDate(payload.dob) || payload.dob >= today) return { error: "Enter a valid date of birth in the past." };

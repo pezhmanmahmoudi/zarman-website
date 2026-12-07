@@ -19,6 +19,7 @@ import {
 } from "@/app/actions/admin.actions";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import CustomDatePicker from "@/components/ui/DatePicker/CustomDatePicker";
+import { recipientDisplayNames } from "@/lib/recipients/display-name";
 
 type Transactions = Awaited<ReturnType<typeof getUserFinancialProfile>>["transactions"];
 type Recipients = Awaited<ReturnType<typeof getUserFinancialProfile>>["recipients"];
@@ -53,26 +54,23 @@ export function UserTransactionTimeline({ userId, transactions, recipients, bank
     createdAt: "",
   });
 
+  // Same-named recipients are numbered (#1, #2 …) with their last 4 digits so they can be told apart.
+  const displayNames = useMemo(() => recipientDisplayNames((recipients ?? []) as Parameters<typeof recipientDisplayNames>[0]), [recipients]);
   const recipientOptions = useMemo<RecipientOption[]>(() => {
-    return (recipients ?? []).map((r: Recipients[number]) => {
-      const recipientLabel = typeof r.label === "string" ? r.label.trim() : "";
-      if (recipientLabel) {
-        return {
-          id: String(r.id),
-          label: recipientLabel,
-        };
-      }
-
-      const primary = r.account_name || r.full_name || "Recipient";
-      const secondary = r.direction === "aud"
-        ? (r.bank_name || r.account_number || "AUD account")
-        : (r.bank_type === "bank_melli" ? "Bank Melli" : (r.bank_name || "IRT account"));
-      return {
-        id: String(r.id),
-        label: `${primary} - ${secondary}`,
-      };
-    });
-  }, [recipients]);
+    return (recipients ?? [])
+      .filter((r: Recipients[number]) => !(r as { archived_at?: string | null }).archived_at)
+      .map((r: Recipients[number]) => {
+        const recipientLabel = typeof r.label === "string" ? r.label.trim() : "";
+        const shown = displayNames.get(String(r.id));
+        if (recipientLabel || (r.account_name || r.full_name)) {
+          const secondary = r.direction === "aud"
+            ? (r.bank_name || "AUD account")
+            : (r.bank_type === "bank_melli" ? "Bank Melli" : (r.bank_name || "IRT account"));
+          return { id: String(r.id), label: recipientLabel ? (shown || recipientLabel) : `${shown} - ${secondary}` };
+        }
+        return { id: String(r.id), label: shown || "Recipient" };
+      });
+  }, [recipients, displayNames]);
 
   const editingTx = useMemo(
     () => transactions.find((tx: Transactions[number]) => String(tx.id) === editingId) ?? null,
@@ -101,7 +99,7 @@ export function UserTransactionTimeline({ userId, transactions, recipients, bank
 
   const resolveRecipientLabel = (tx: Transactions[number]) => {
     const rec = normalizeRecipient(tx.recipients);
-    if (rec) return rec.label || rec.account_name || rec.full_name || "—";
+    if (rec) return displayNames.get(String(rec.id)) || rec.label || rec.account_name || rec.full_name || "—";
     if (tx.payment_link) return "Payment Link";
     return "—";
   };
