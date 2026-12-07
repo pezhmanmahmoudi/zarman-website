@@ -8,6 +8,7 @@ import tableStyles from "@/styles/admin/AdminTable.module.css";
 import formStyles from "@/styles/admin/AdminForms.module.css";
 import { archiveAssistedRecipientForUser, createAssistedRecipientForUser, getRecipientUsageForUser, updateAssistedRecipientForUser } from "@/app/actions/admin.actions";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
+import { recipientDisplayNames } from "@/lib/recipients/display-name";
 import { RecipientComplianceButtons } from "@/components/admin/RecipientComplianceButtons";
 import { RecipientScreening } from "@/components/admin/compliance/RecipientScreening";
 import { fetchRecipientsCompliance } from "@/lib/compliance/client";
@@ -161,6 +162,7 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
   const [usage, setUsage] = useState<Record<string, { transactions: number; requests: number }> | null>(null);
   const [screeningLoading, setScreeningLoading] = useState(true);
   const recipientKey = recipients.map(recipient => recipient.id).join(",");
+  const displayNames = useMemo(() => recipientDisplayNames(recipients), [recipients]);
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -645,7 +647,7 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
                     {isAud ? "AUD" : "IRT"}
                   </span>
                   <span className={cardStyles.itemCardHeaderName}>
-                    {r.label || `Recipient ${idx + 1}`}
+                    {displayNames.get(String(r.id)) || `Recipient ${idx + 1}`}
                   </span>
                   {r.archived_at && <span className={`${tableStyles.badge} ${tableStyles.badgeArchived}`}>Removed</span>}
                   {usage && (() => {
