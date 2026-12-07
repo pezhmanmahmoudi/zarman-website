@@ -1,3 +1,4 @@
+import { australianStreetAddressError, isAustraliaCountry } from "@/lib/address/street-address";
 import type { Recipient, RecipientRelationship } from "@/app/[locale]/dashboard/dashboard.types";
 
 type RecipientInput = Omit<Recipient, "id" | "user_id" | "created_at">;
@@ -164,6 +165,15 @@ export function normalizeRecipientInput(input: unknown): RecipientInputResult {
     if ("card_number" in data && !isPresent(data.card_number)) data.card_number = null;
     if (isPresent(data.bank_type) && data.bank_type !== "bank_melli" && data.bank_type !== "other") fail("bank_type", "Invalid bank type.");
     validate("irt_phone", /^\+?[0-9 ()-]{7,25}$/, "Enter a valid recipient phone number.");
+  }
+
+  // An address in Australia needs its street number for the AUSTRAC IFTI report. Also
+  // covers a toman recipient who lives in Australia (e.g. the customer's own account).
+  const addressKey = source.direction === "aud" ? "residential_address" : "irt_address";
+  const addressCountry = source.direction === "aud" ? (data.residential_country ?? "Australia") : data.irt_country;
+  if (isAustraliaCountry(addressCountry) && isPresent(data[addressKey])) {
+    const streetError = australianStreetAddressError(data[addressKey]);
+    if (streetError) fail(addressKey, streetError);
   }
 
   if (error) return { error, fieldErrors };
