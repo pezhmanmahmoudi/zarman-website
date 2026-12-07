@@ -222,6 +222,11 @@ export function ComplianceCheckButtons({
   const [altAddressIssuer, setAltAddressIssuer] = useState(initialAltAddressIssuer ?? "");
   const [altAddressDate, setAltAddressDate] = useState(initialAltAddressDate ?? "");
   const [altDocsError, setAltDocsError] = useState<string | null>(null);
+  // Whether alternative documents are already on file for this customer. A DVS
+  // marked complete another way (e.g. "in person") has none, so the form must
+  // still open to record them; once on file, the admin can reopen it to correct them.
+  const [altDocsOnFile, setAltDocsOnFile] = useState(Boolean(initialAltIdType && initialAltIdNumber));
+  const [editingAltDocs, setEditingAltDocs] = useState(false);
 
   const auCustomer  = isAustralia(country);
   const dvsCapable  = isDvsCapable(documentType);
@@ -336,6 +341,8 @@ export function ComplianceCheckButtons({
       checkedAt: new Date().toISOString(),
       outcome: "MANUAL_COMPLETED",
     });
+    setAltDocsOnFile(true);
+    setEditingAltDocs(false);
     return true;
   };
 
@@ -423,6 +430,7 @@ export function ComplianceCheckButtons({
   const dvsState = state.dvs;
   const dvsCompleted = dvsInfo.status === "completed";
   const dvsManualSelected = dvsMethod.startsWith("manual_");
+  const showAltDocsForm = needsAltDocs && (!dvsCompleted || !altDocsOnFile || editingAltDocs);
 
   return (
     <div className={`${styles.root}${layout === "customer" ? ` ${styles.customerLayout}` : ""}`}>
@@ -459,7 +467,29 @@ export function ComplianceCheckButtons({
               dir="ltr"
             />
 
-            {needsAltDocs && !dvsCompleted && (
+            {needsAltDocs && !showAltDocsForm && (
+              <div className={styles.altDocsBlock}>
+                <div className={styles.altDocsHeader}>Alternative documents on file</div>
+                <span>
+                  {(altIdType === AUSTRAC_ID_TYPE_OTHER ? altIdTypeOther : AUSTRAC_ID_TYPE_OPTIONS.find((o) => o.value === altIdType)?.label ?? altIdType) || "-"}
+                  {" · "}{altIdNumber || "-"}
+                </span>
+                <span>
+                  {(altAddressType === AUSTRAC_ID_TYPE_OTHER ? altAddressTypeOther : AUSTRAC_ID_TYPE_OPTIONS.find((o) => o.value === altAddressType)?.label ?? altAddressType) || "-"}
+                  {" · "}{altAddressReference || "-"}
+                </span>
+                <button
+                  type="button"
+                  className={`${styles.btn} ${styles.btnSecondary}`}
+                  onClick={() => setEditingAltDocs(true)}
+                  disabled={dvsState === "loading"}
+                >
+                  Edit documents
+                </button>
+              </div>
+            )}
+
+            {showAltDocsForm && (
               <div className={styles.altDocsBlock}>
                 <div className={styles.altDocsHeader}>Identity Document — ID type (1)</div>
                 <SelectBox
@@ -546,7 +576,7 @@ export function ComplianceCheckButtons({
               type="button"
               className={`${styles.btn} ${(dvsCompleted || dvsState === "success") ? styles.btnSuccess : styles.btnPrimary}`}
               onClick={() => run("dvs")}
-              disabled={dvsState === "loading" || (dvsManualSelected && dvsCompleted)}
+              disabled={dvsState === "loading" || (dvsManualSelected && dvsCompleted && !showAltDocsForm)}
               title="Run Document Verification Service check via RapidID"
             >
               {dvsState === "loading" ? (
@@ -559,7 +589,9 @@ export function ComplianceCheckButtons({
               {dvsState === "loading"
                 ? "Running DVS..."
                 : dvsManualSelected
-                  ? (dvsCompleted ? "DVS Completed" : "Mark DVS Completed")
+                  ? (showAltDocsForm && dvsCompleted
+                      ? "Save documents"
+                      : dvsCompleted ? "DVS Completed" : "Mark DVS Completed")
                   : "Run DVS"}
             </button>
 
