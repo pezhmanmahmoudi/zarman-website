@@ -388,7 +388,10 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[55] = asString(recipient?.bank_name);
   // Institution city is the bank branch city; legacy recipients fall back to the residential city.
   row[56] = asString(recipient?.bank_city) || beneficiaryCity;
-  row[57] = beneficiaryCountryValue || beneficiaryCountry;
+  // Institution country is where the bank account is held, not where the beneficiary lives:
+  // a toman (IRT) recipient's account is always in Iran, even if their own address is in
+  // Australia (Pezhman, 2026-12-07).
+  row[57] = recipient?.direction === "aud" ? (beneficiaryCountryValue || beneficiaryCountry) : "Iran";
 
   // Person/organisation accepting the transfer instruction from the ordering customer — Zarman Exchange
   row[59] = "ZARMAN EXCHANGE PTY LTD";
