@@ -1740,20 +1740,16 @@ export async function createAssistedRecipientForUser(payload: any) {
   return { success: true, recipientId: data?.id };
 }
 
-/** How many transactions and website requests used each of a customer's recipients. */
+/** How many transactions used each of a customer's recipients (website requests also create a transaction row). */
 export async function getRecipientUsageForUser(userId: string): Promise<{ data?: Record<string, { transactions: number; requests: number }>; error?: string }> {
   await requireAdmin();
   if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) return { error: "Invalid customer." };
   const db = makeServiceRoleClient();
-  const [tx, req] = await Promise.all([
-    db.from("transactions").select("recipient_id").eq("user_id", userId).not("recipient_id", "is", null),
-    db.from("exchange_requests").select("recipient_id").eq("user_id", userId).not("recipient_id", "is", null),
-  ]);
-  if (tx.error) return { error: tx.error.message };
-  if (req.error) return { error: req.error.message };
+  // exchange_requests has no recipient_id column; only transactions link to a saved recipient.
+  const { data, error } = await db.from("transactions").select("recipient_id").eq("user_id", userId).not("recipient_id", "is", null);
+  if (error) return { error: error.message };
   const usage: Record<string, { transactions: number; requests: number }> = {};
-  for (const row of tx.data ?? []) { const id = String(row.recipient_id); (usage[id] ??= { transactions: 0, requests: 0 }).transactions++; }
-  for (const row of req.data ?? []) { const id = String(row.recipient_id); (usage[id] ??= { transactions: 0, requests: 0 }).requests++; }
+  for (const row of data ?? []) { const id = String(row.recipient_id); (usage[id] ??= { transactions: 0, requests: 0 }).transactions++; }
   return { data: usage };
 }
 
