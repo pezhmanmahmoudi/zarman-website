@@ -7,7 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Download, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
-import { recordPepDeclaration, runCustomerInternalScreening } from "@/app/actions/compliance.actions";
+import { recordPepDeclaration, runCustomerInternalScreening, waiveCustomerVendorCheck } from "@/app/actions/compliance.actions";
 import { fetchCustomerCompliance } from "@/lib/compliance/client";
 import { MatchReview } from "@/components/admin/compliance/MatchReview";
 import { Chip, isMatch, isPending } from "@/components/admin/compliance/ScreeningChip";
@@ -29,6 +29,8 @@ export function CustomerScreeningPanel({ userId, dvs, onChanged }: { userId: str
   const [busy, setBusy] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [declaring, setDeclaring] = useState(false);
+  const [waiving, setWaiving] = useState(false);
+  const [waiveReason, setWaiveReason] = useState("");
   const [decl, setDecl] = useState<{ isPep: boolean; relation: "self" | "family" | "close_associate"; details: string }>({ isPep: false, relation: "self", details: "" });
 
   useEffect(() => {
@@ -70,6 +72,16 @@ export function CustomerScreeningPanel({ userId, dvs, onChanged }: { userId: str
       }
     } catch { setError("The vendor check did not complete."); }
     setBusy("");
+  }
+
+  async function saveWaiver() {
+    setBusy("waive"); setError("");
+    const result = await waiveCustomerVendorCheck({ userId, reason: waiveReason });
+    setBusy("");
+    if (result.error) { setError(result.error); return; }
+    if (result.data) setView(result.data);
+    setWaiving(false); setWaiveReason("");
+    onChanged?.();
   }
 
   async function saveDeclaration() {
@@ -123,7 +135,7 @@ export function CustomerScreeningPanel({ userId, dvs, onChanged }: { userId: str
           <span className={styles.rowLabel}>Sanctions</span>
           <span className={styles.chips}>
             <Chip record={view.sanctionsInternal} onOpen={toggle} label="DFAT" />
-            {view.vendor && <Chip record={view.vendor} onOpen={toggle} label="NameScan" />}
+            {view.vendor && view.vendor.outcome !== "waived" && <Chip record={view.vendor} onOpen={toggle} label="NameScan" />}
           </span>
         </div>
         <div className={styles.gridRow} role="row">
@@ -142,6 +154,12 @@ export function CustomerScreeningPanel({ userId, dvs, onChanged }: { userId: str
         {!view.selfDeclaration.answered && !declaring && <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setDeclaring(true)}>Record PEP answer</button>}
         {needsVendor && <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} disabled={!!busy} onClick={() => void runVendor()}>
           {busy === "vendor" ? <Loader2 size={12} className={styles.spinner} /> : <Download size={12} />}Run NameScan</button>}
+        {needsVendor && <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => setWaiving(current => !current)}>Waive…</button>}
+      </div>}
+
+      {waiving && needsVendor && <div className={styles.inlineForm}>
+        <input className={styles.input} placeholder="Why is the vendor lookup not needed?" value={waiveReason} onChange={event => setWaiveReason(event.target.value)} />
+        <div><button type="button" className={styles.btn} disabled={!!busy || waiveReason.trim().length < 5} onClick={() => void saveWaiver()}>Record waiver</button></div>
       </div>}
 
       {declaring && <div className={styles.inlineForm}>

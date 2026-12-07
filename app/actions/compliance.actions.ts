@@ -206,6 +206,21 @@ export async function waiveVendorCheck(input: { requestId: string; reason: strin
   });
 }
 
+/** Records a documented decision not to run the vendor PEP lookup at customer (onboarding) level. */
+export async function waiveCustomerVendorCheck(input: { userId: string; reason: string }): Promise<Result<CustomerComplianceView>> {
+  return run(async (admin, db) => {
+    const userId = uuidOf(input?.userId, "customer");
+    const reason = reasonOf(input.reason);
+    const view = await ensureCustomerCompliance(db, userId, admin.id, { run: false });
+    await insertScreening(db, {
+      requestId: null, profileId: userId, party: "customer", kind: "combined", method: "vendor_namescan", subjectName: view.customerName,
+      subjectDob: null, outcome: "waived", note: reason, performedBy: admin.id, decision: null,
+    });
+    await audit(db, admin, "ADMIN_VENDOR_CHECK_WAIVED", "profile", userId, { reason });
+    return ensureCustomerCompliance(db, userId, admin.id, { run: false });
+  });
+}
+
 /** Records the customer's PEP answer taken verbally or in person (when the KYC form had none). */
 export async function recordPepDeclaration(input: { userId: string; isPep: boolean; relation?: "self" | "family" | "close_associate" | null; details?: string }): Promise<Result<{ ok: true }>> {
   return run(async (admin, db) => {
