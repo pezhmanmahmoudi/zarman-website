@@ -1740,6 +1740,32 @@ export async function createAssistedRecipientForUser(payload: any) {
   return { success: true, recipientId: data?.id };
 }
 
+/**
+ * Removes a customer's saved recipient on the admin side. Like the customer's own
+ * "remove", the row is archived (not deleted) so past transactions keep their
+ * beneficiary details for AUSTRAC reporting; it just stops being offered for new transfers.
+ */
+export async function archiveAssistedRecipientForUser(input: { recipientId: string; restore?: boolean }) {
+  const admin = await requireAdmin();
+  const recipientId = typeof input?.recipientId === "string" ? input.recipientId : "";
+  if (!/^[0-9a-f-]{36}$/i.test(recipientId)) return { error: "Missing recipient ID." };
+  const db = makeServiceRoleClient();
+  const archivedAt = input.restore ? null : new Date().toISOString();
+  const { data, error } = await db.from("recipients").update({ archived_at: archivedAt }).eq("id", recipientId).select("id, user_id, label").maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "Recipient not found." };
+  await writeAuditLog({
+    actorId: admin.id,
+    actorEmail: admin.email ?? "",
+    action: input.restore ? "ASSISTED_RECIPIENT_RESTORED" : "ASSISTED_RECIPIENT_ARCHIVED",
+    targetType: "recipient",
+    targetId: recipientId,
+    oldValue: null,
+    newValue: { archived_at: archivedAt, user_id: data.user_id, label: data.label },
+  }).catch(() => {});
+  return { success: true as const, archivedAt };
+}
+
 export async function updateAssistedRecipientForUser(payload: any) {
   const admin = await requireAdmin();
   const recipientId = payload.id || payload.recipientId;

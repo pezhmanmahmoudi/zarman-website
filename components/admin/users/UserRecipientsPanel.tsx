@@ -2,11 +2,11 @@
 
 import React, { useEffect, useMemo, useState} from "react";
 import { useAdminTransition as useTransition } from "@/components/admin/ui/useAdminTransition";
-import { MapPin, Plus, Pencil, Save, X } from "lucide-react";
+import { MapPin, Plus, Pencil, Save, X, Trash2, RotateCcw } from "lucide-react";
 import cardStyles from "@/styles/admin/AdminCards.module.css";
 import tableStyles from "@/styles/admin/AdminTable.module.css";
 import formStyles from "@/styles/admin/AdminForms.module.css";
-import { createAssistedRecipientForUser, updateAssistedRecipientForUser } from "@/app/actions/admin.actions";
+import { archiveAssistedRecipientForUser, createAssistedRecipientForUser, updateAssistedRecipientForUser } from "@/app/actions/admin.actions";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { RecipientComplianceButtons } from "@/components/admin/RecipientComplianceButtons";
 import { RecipientScreening } from "@/components/admin/compliance/RecipientScreening";
@@ -43,6 +43,7 @@ interface Recipient {
   irt_country?: string | null;
   irt_phone?: string | null;
   created_at?: string | null;
+  archived_at?: string | null;
   updated_at?: string | null;
 }
 
@@ -388,6 +389,22 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
     setEditingRecipientId(null);
   };
 
+  const toggleArchive = (recipient: Recipient) => {
+    const restore = Boolean(recipient.archived_at);
+    const name = recipient.label || recipient.full_name || recipient.account_name || "this recipient";
+    if (!restore && !window.confirm(`Remove ${name}? The customer can no longer choose it for new transfers. Past transactions and reports keep its details.`)) return;
+    setStatus(null);
+    startTransition(async () => {
+      const res = await archiveAssistedRecipientForUser({ recipientId: recipient.id, restore });
+      if ("error" in res && res.error) {
+        setStatus({ type: "error", text: res.error });
+        return;
+      }
+      setStatus({ type: "success", text: restore ? "Recipient restored." : "Recipient removed." });
+      onRecipientCreated?.();
+    });
+  };
+
   const saveEdit = () => {
     if (!userId || !editingRecipientId) {
       setStatus({ type: "error", text: "User context is missing. Reload profile and try again." });
@@ -448,7 +465,7 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
           <span
             className={`${tableStyles.badge} ${tableStyles.badgeArchived}`}
           >
-            {recipients.length} saved
+            {recipients.filter(item => !item.archived_at).length} saved
           </span>
           <button
             type="button"
@@ -623,6 +640,7 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
                   <span className={cardStyles.itemCardHeaderName}>
                     {r.label || `Recipient ${idx + 1}`}
                   </span>
+                  {r.archived_at && <span className={`${tableStyles.badge} ${tableStyles.badgeArchived}`}>Removed</span>}
                 </div>
                 <span className={cardStyles.itemCardHeaderDate}>
                   Added:{" "}
@@ -647,10 +665,16 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
                       </button>
                     </>
                   ) : (
-                    <button type="button" className={formStyles.btnSecondary} onClick={() => startEdit(r)} disabled={isPending}>
-                      <Pencil size={14} />
-                      Edit
-                    </button>
+                    <>
+                      {!r.archived_at && <button type="button" className={formStyles.btnSecondary} onClick={() => startEdit(r)} disabled={isPending}>
+                        <Pencil size={14} />
+                        Edit
+                      </button>}
+                      <button type="button" className={r.archived_at ? formStyles.btnSecondary : formStyles.btnDanger} onClick={() => toggleArchive(r)} disabled={isPending}>
+                        {r.archived_at ? <RotateCcw size={14} /> : <Trash2 size={14} />}
+                        {r.archived_at ? "Restore" : "Remove"}
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
