@@ -1740,6 +1740,23 @@ export async function createAssistedRecipientForUser(payload: any) {
   return { success: true, recipientId: data?.id };
 }
 
+/** How many transactions and website requests used each of a customer's recipients. */
+export async function getRecipientUsageForUser(userId: string): Promise<{ data?: Record<string, { transactions: number; requests: number }>; error?: string }> {
+  await requireAdmin();
+  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId)) return { error: "Invalid customer." };
+  const db = makeServiceRoleClient();
+  const [tx, req] = await Promise.all([
+    db.from("transactions").select("recipient_id").eq("user_id", userId).not("recipient_id", "is", null),
+    db.from("exchange_requests").select("recipient_id").eq("user_id", userId).not("recipient_id", "is", null),
+  ]);
+  if (tx.error) return { error: tx.error.message };
+  if (req.error) return { error: req.error.message };
+  const usage: Record<string, { transactions: number; requests: number }> = {};
+  for (const row of tx.data ?? []) { const id = String(row.recipient_id); (usage[id] ??= { transactions: 0, requests: 0 }).transactions++; }
+  for (const row of req.data ?? []) { const id = String(row.recipient_id); (usage[id] ??= { transactions: 0, requests: 0 }).requests++; }
+  return { data: usage };
+}
+
 /**
  * Removes a customer's saved recipient on the admin side. Like the customer's own
  * "remove", the row is archived (not deleted) so past transactions keep their

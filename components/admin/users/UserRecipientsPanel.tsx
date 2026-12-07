@@ -6,7 +6,7 @@ import { MapPin, Plus, Pencil, Save, X, Trash2, RotateCcw } from "lucide-react";
 import cardStyles from "@/styles/admin/AdminCards.module.css";
 import tableStyles from "@/styles/admin/AdminTable.module.css";
 import formStyles from "@/styles/admin/AdminForms.module.css";
-import { archiveAssistedRecipientForUser, createAssistedRecipientForUser, updateAssistedRecipientForUser } from "@/app/actions/admin.actions";
+import { archiveAssistedRecipientForUser, createAssistedRecipientForUser, getRecipientUsageForUser, updateAssistedRecipientForUser } from "@/app/actions/admin.actions";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { RecipientComplianceButtons } from "@/components/admin/RecipientComplianceButtons";
 import { RecipientScreening } from "@/components/admin/compliance/RecipientScreening";
@@ -158,8 +158,15 @@ function splitLegacyAddress(raw: string): {
 export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: UserRecipientsPanelProps) {
   const [isPending, startTransition] = useTransition();
   const [screening, setScreening] = useState<Record<string, RecipientCompliance>>({});
+  const [usage, setUsage] = useState<Record<string, { transactions: number; requests: number }> | null>(null);
   const [screeningLoading, setScreeningLoading] = useState(true);
   const recipientKey = recipients.map(recipient => recipient.id).join(",");
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    getRecipientUsageForUser(userId).then(result => { if (!cancelled && result.data) setUsage(result.data); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [userId, recipientKey]);
   const applyScreening = (list: RecipientCompliance[]) => setScreening(Object.fromEntries(list.map(item => [item.recipientId, item])));
   const refreshScreening = async () => {
     if (!userId) return;
@@ -641,6 +648,14 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
                     {r.label || `Recipient ${idx + 1}`}
                   </span>
                   {r.archived_at && <span className={`${tableStyles.badge} ${tableStyles.badgeArchived}`}>Removed</span>}
+                  {usage && (() => {
+                    const used = usage[r.id] ?? { transactions: 0, requests: 0 };
+                    const total = used.transactions + used.requests;
+                    return <span className={`${tableStyles.badge} ${total ? tableStyles.badgeApproved : tableStyles.badgeArchived}`}
+                      title={`${used.transactions} transaction(s), ${used.requests} website request(s)`}>
+                      {total ? `Used ${total}×` : "Never used"}
+                    </span>;
+                  })()}
                 </div>
                 <span className={cardStyles.itemCardHeaderDate}>
                   Added:{" "}
