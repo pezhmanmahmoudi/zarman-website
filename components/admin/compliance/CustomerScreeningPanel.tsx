@@ -99,7 +99,9 @@ export function CustomerScreeningPanel({ userId, dvs, onChanged }: { userId: str
       {error ? <span className={styles.errorMsg}><AlertTriangle size={13} />{error}</span> : <span className={styles.meta}><Loader2 size={12} className={styles.spinner} /> Loading…</span>}</div>;
   }
 
-  const pepSignal = view.pepInternal?.outcome === "potential_match" || view.selfDeclaration.isPep === true;
+  // A "Yes" answer that an admin reviewed and cleared as a false positive is not a PEP signal.
+  const declarationCleared = view.selfDeclarationRecord?.outcome === "declared_yes" && view.selfDeclarationRecord.decision === "false_positive";
+  const pepSignal = view.pepInternal?.outcome === "potential_match" || (view.selfDeclaration.isPep === true && !declarationCleared);
   const vendorDone = !!view.vendor && view.vendor.outcome !== "failed";
   const needsVendor = pepSignal && !vendorDone;
   const notRun = !view.sanctionsInternal && !view.pepInternal;
