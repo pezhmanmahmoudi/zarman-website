@@ -37,7 +37,7 @@ type MobHeaderProps = {
 export default function MobHeader({
   isReady = true,
   isAuthenticated = false,
-  logoSrc = "/images/logo-no-text-light.svg",
+  logoSrc = "/images/brand/zarman-mark-small.svg",
   brandAriaLabel = "Zarman Exchange",
   navItems,
 }: MobHeaderProps) {
@@ -181,9 +181,8 @@ export default function MobHeader({
             <Image 
               src={logoSrc} 
               alt={isEn ? "Zarman Exchange" : "صرافی زرمان"}
-              width={110} 
-              height={32} 
-              style={{ height: '45px', width: 'auto' }}
+              width={38} 
+              height={38} 
               className={styles.logoImg} 
               priority 
               unoptimized

@@ -18,12 +18,13 @@ export default function Footer() {
         <div className={styles.brandSection}>
           <Link href={`/${locale}`} aria-label={isEn ? "Zarman Exchange home" : "صفحه اصلی صرافی زرمان"} className={styles.logoLink}>
             <Image
-              src="/images/logo-white-text-and-ring.svg"
-              alt={isEn ? "Zarman logo" : "لوگوی زرمان"}
-              width={220}
-              height={100}
+              src="/images/brand/zarman-mark.svg"
+              alt=""
+              width={72}
+              height={72}
               className={styles.logoImg}
             />
+            <span className={styles.logoName}>{isEn ? "Zarman Exchange" : "صرافی زرمان"}</span>
           </Link>
           <p className={styles.brandDesc}>
             {isEn

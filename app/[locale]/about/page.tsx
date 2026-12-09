@@ -130,7 +130,7 @@ export default async function AboutPage({
           <header className={styles.hero}>
             <div className={styles.brandLine}>
               <Image
-                src="/images/logo-no-text-light.svg"
+                src="/images/brand/zarman-mark-small.svg"
                 alt=""
                 width={48}
                 height={48}

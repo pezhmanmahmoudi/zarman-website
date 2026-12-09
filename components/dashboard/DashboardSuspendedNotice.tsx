@@ -29,7 +29,7 @@ export function DashboardSuspendedNotice({ profile }: { profile?: Profile | null
         <div className={styles.topBarInner}>
           <div className={styles.brand}>
             <Image
-              src="/images/logo-no-text-light.svg"
+              src="/images/brand/zarman-mark-small.svg"
               alt="Zarman"
               width={30}
               height={30}

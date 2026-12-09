@@ -120,7 +120,7 @@ export default async function ServicePage({
             <header className={styles.articleHero}>
               <div className={styles.brandLine}>
                 <Image
-                  src="/images/logo-no-text-light.svg"
+                  src="/images/brand/zarman-mark-small.svg"
                   alt=""
                   width={48}
                   height={48}

@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFOperator, PDFOperatorNames, PageSizes, appendBezierCurve, clip, closePath, degrees, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rectangle, rgb, setCharacterSpacing, type Color, type PDFFont, type PDFRef } from "pdf-lib";
+import { PDFDocument, PDFName, PDFOperator, PDFOperatorNames, PageSizes, appendBezierCurve, clip, closePath, degrees, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setCharacterSpacing, type Color, type PDFFont, type PDFRef } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -273,17 +273,20 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   doc.setProducer("Zarman Exchange");
   doc.setCreationDate(new Date(receipt.approvedAt));
   doc.setModificationDate(new Date(receipt.approvedAt));
-  const [interRegular, interSemiBold, interBold, sourceSerif, logoBytes] = await Promise.all([
+  const [interRegular, interSemiBold, interBold, sourceSerif, logoBytes, markBytes] = await Promise.all([
     readFile(join(process.cwd(), "public/fonts/Inter-Regular.ttf")),
     readFile(join(process.cwd(), "public/fonts/Inter-SemiBold.ttf")),
     readFile(join(process.cwd(), "public/fonts/Inter-Bold.ttf")),
     readFile(join(process.cwd(), "public/fonts/SourceSerif4-SemiBold.ttf")),
     readFile(join(process.cwd(), "public/images/logo-email.png")),
+    readFile(join(process.cwd(), "public/images/brand/zarman-mark-on-white.png")),
   ]);
   const embedFigures = (bytes: Uint8Array) => doc.embedFont(bytes, { subset: true, features: { tnum: true } });
   const regular = await embedFigures(interRegular), semibold = await embedFigures(interSemiBold), bold = await embedFigures(interBold);
   const display = await doc.embedFont(sourceSerif, { subset: true, features: { lnum: true } });
+  // The cobalt tile sits on the navy masthead; the bare cobalt Z is only used as the faint watermark on white.
   const logo = await doc.embedPng(logoBytes);
+  const mark = await doc.embedPng(markBytes);
 
   const reference = westernDigits(receipt.reference).trim();
   const sender = { name: englishName(receipt.sender.name), lines: receipt.sender.lines.map(englishLine) };
@@ -317,8 +320,8 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   const rule = (top: number, color = RULE, thickness = 0.6) => page.drawLine({ start: { x: MARGIN, y: pageHeight - top }, end: { x: contentRight, y: pageHeight - top }, thickness, color });
 
   const drawMasthead = () => {
-    const watermark = logo.scaleToFit(320, 350);
-    page.drawImage(logo, { x: (pageWidth - watermark.width) / 2, y: 118, ...watermark, opacity: 0.03 });
+    const watermark = mark.scaleToFit(320, 350);
+    page.drawImage(mark, { x: (pageWidth - watermark.width) / 2, y: 118, ...watermark, opacity: 0.035 });
     page.drawRectangle({ x: 0, y: pageHeight - BAND_HEIGHT, width: pageWidth, height: BAND_HEIGHT, color: NAVY });
     for (const facet of FACETS) page.drawSvgPath(facet, { x: 0, y: pageHeight, color: NAVY_FACET });
     for (let line = 0; line < 9; line++) {
@@ -335,11 +338,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
       const mix = index / 89;
       page.drawRectangle({ x: index * segment, y: pageHeight - 4, width: segment + 0.5, height: 4, color: rgb(0.29 - 0.08 * mix, 0.29 + 0.42 * mix, 0.76 + 0.13 * mix) });
     }
-    box(MARGIN, 22, 62, 62, 13, { fill: WHITE });
-    const markHeight = 57, markWidth = (markHeight * logo.width) / logo.height;
-    page.pushOperators(pushGraphicsState(), rectangle(MARGIN, pageHeight - 22 - 56, 62, 56), clip(), endPath());
-    page.drawImage(logo, { x: MARGIN + (62 - markWidth) / 2, y: pageHeight - 22 - 6 - markHeight, width: markWidth, height: markHeight });
-    page.pushOperators(popGraphicsState());
+    page.drawImage(logo, { x: MARGIN, y: pageHeight - 22 - 62, width: 62, height: 62 });
     const brandX = MARGIN + 76;
     text("Zarman Exchange", brandX, 42, { font: display, size: 17, color: WHITE });
     text("Zarman Exchange Pty Ltd", brandX, 57, { size: 8.2, color: LAVENDER });

@@ -96,7 +96,7 @@ export default function AdminLoginPage() {
         <div className={styles.logo}>
   <div style={{ width: "40px", height: "40px", flexShrink: 0 }}>
     <Image 
-      src="/images/logo-no-text-light.svg" 
+      src="/images/brand/zarman-mark-small.svg" 
       alt="Zarman Logo" 
       width={40} 
       height={40} 

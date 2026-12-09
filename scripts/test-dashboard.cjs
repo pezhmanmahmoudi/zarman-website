@@ -51,7 +51,7 @@ test("navigation has current-page semantics and language switching keeps the req
     const { DashboardSidebar } = harness.load("components/dashboard/DashboardSidebar.tsx"), { DashboardHeader } = harness.load("components/dashboard/DashboardHeader.tsx");
     const sidebar = renderToStaticMarkup(React.createElement(DashboardSidebar,{activeTab:"history"}));
     assert.equal((sidebar.match(/aria-current="page"/g)||[]).length,2);
-    assert.match(sidebar,/logo-no-text-light.svg/);
+    assert.match(sidebar,/brand\/zarman-mark-small.svg/);
     const header = renderToStaticMarkup(React.createElement(DashboardHeader,{activeTab:"history",profile:{kyc_status:"approved"},privateAmounts:false,onTogglePrivacy(){}}));
     assert.match(header,new RegExp(`/${locale === "fa" ? "en" : "fa"}/dashboard/requests/fixture-request\\?from=history`));
     assert.doesNotMatch(header,/aria-pressed/); // Do not offer an ineffective privacy toggle on detail pages.

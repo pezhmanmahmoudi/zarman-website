@@ -260,7 +260,7 @@ for (const locale of ["en", "fa"]) {
     for (const tab of ["transfer", "history", "recipients", "profile", "feedback"]) assert.ok(html.includes(`/${locale}/dashboard?tab=${tab}`));
     assert.match(html, locale === "fa" ? /گیرندگان/ : /Recipients/);
     assert.equal(images.length, 2);
-    assert.equal(images[0].src, "/images/logo-no-text-light.svg");
+    assert.equal(images[0].src, "/images/brand/zarman-mark-small.svg");
     assert.equal(images[0].alt, "Zarman");
     assert.equal(images[1].style.transform, "none");
     assert.ok(captured.every(item => item.layoutId === undefined && item.transition.duration === 0));

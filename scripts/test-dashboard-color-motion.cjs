@@ -230,7 +230,7 @@ test("the circular logo runs one flourish within seven seconds when visible and 
   assert.notEqual(first.orbit.key, h.render({ stage: 1, replayKey: "ZE88495" }).orbit.key);
   assert.equal(first.tree.props.dir, "ltr");
   assert.equal(first.tree.props["aria-hidden"], "true");
-  const logo = descendants(first.art, node => node.props.src === "/images/logo-no-text-light.svg");
+  const logo = descendants(first.art, node => node.props.src === "/images/brand/zarman-mark.svg");
   assert.equal(logo.length, 1);
   assert.equal(logo[0].props.style.transform, "none");
   assert.equal(logo[0].props.alt, "");
@@ -241,7 +241,7 @@ test("logo motion is decorative and respects every pause preference while retain
     const h = orbitHarness(options), { art } = h.render({ motionEnabled: true });
     assert.equal(art.props["data-orbit-motion"], "still");
     for (const node of descendants(art, node => String(node.type).startsWith("motion."))) assert.equal(node.props.transition.duration, 0);
-    assert.equal(descendants(art, node => node.props.src === "/images/logo-no-text-light.svg").length, 1);
+    assert.equal(descendants(art, node => node.props.src === "/images/brand/zarman-mark.svg").length, 1);
   }
   for (const props of [{ motionEnabled: false }, { quiet: true }]) assert.equal(orbitHarness().render(props).art.props["data-orbit-motion"], "still");
   for (const [stage, safe] of [[-1, 0], [99, 4], [NaN, 0]]) assert.equal(orbitHarness().render({ stage }).tree.props["data-stage"], safe);

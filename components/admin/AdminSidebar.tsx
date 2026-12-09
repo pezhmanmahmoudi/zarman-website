@@ -85,7 +85,7 @@ export function AdminSidebar({ adminEmail, pendingKyc, pendingTx, pendingFeedbac
         <div className={styles.sidebarBrand}>
           <Link href="/admin/dashboard" className={styles.sidebarBrand} onClick={() => setMobileOpen(false)} aria-label="Zarman admin overview">
             <span className={styles.brandIconWrapper}>
-              <Image src="/images/logo-no-text-light.svg" alt="" width={28} height={28} />
+              <Image src="/images/brand/zarman-mark-small.svg" alt="" width={40} height={40} />
             </span>
             <span className={styles.brandText}>
               <span className={styles.brandName}>Zarman</span>

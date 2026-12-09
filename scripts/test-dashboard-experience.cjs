@@ -550,7 +550,7 @@ test("the circular logo replaces the old ribbon and currency ornaments in both l
   const h=dashboardHarness(), {TransferJourneyVisual}=h.load("components/dashboard/TransferJourneyVisual.tsx");
   for(const locale of ["en","fa"]){
     const html=markup(React.createElement(TransferJourneyVisual,{stage:2,from:"AUD",to:"IRT",locale}));
-    assert.match(html,/data-stage="2"/);assert.match(html,/src="\/images\/logo-no-text-light\.svg"/);
+    assert.match(html,/data-stage="2"/);assert.match(html,/src="\/images\/brand\/zarman-mark\.svg"/);
     assert.match(html,/data-logo-orbit="true"/);assert.match(html,/data-duration="7"/);
     assert.match(html,/dir="ltr"/);assert.match(html,/transform:none/);
     assert.doesNotMatch(html,/ZARMAN CONNECTION|>AUD<|>IRT<|AUSTRALIA|IRAN|signatureRibbon/);
