@@ -16,7 +16,7 @@
 .sidebar { border-right: 1px solid #233049; }
 .sidebarHeader { padding: 1.5rem 1.25rem 1.25rem; flex-shrink: 0; }
 .sidebarBrand { display: flex; align-items: center; gap: .75rem; text-decoration: none; }
-.brandIconWrapper { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #354460; border-radius: 12px; background: #21304b; }
+.brandIconWrapper { display: grid; place-items: center; width: 40px; height: 40px; }
 .brandText { display: flex; flex-direction: column; gap: 1px; }
 .brandName { font-size: 1.125rem; font-weight: 700; letter-spacing: -.04em; color: #fff; }
 .brandSub { font-size: .6875rem; color: #9aaac3; }

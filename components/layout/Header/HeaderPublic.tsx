@@ -30,12 +30,11 @@ export default function HeaderPublic({
       <div className="h-inner">
         <Link href={`/${locale}`} className="h-logo-wrap" aria-label={locale === "fa" ? "صفحه اصلی صرافی زرمان" : "Zarman Exchange home"}>
           <Image
-            src="/images/logo-no-text-light.svg"
+            src="/images/brand/zarman-mark-small.svg"
             alt={locale === "fa" ? "صرافی زرمان" : "Zarman Exchange"}
             className="h-logo-img"
-            width={200}
-            height={60}
-            style={{ height: '60px', width: 'auto' }}
+            width={44}
+            height={44}
             priority
             unoptimized
           />

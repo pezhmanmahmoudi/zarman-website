@@ -151,11 +151,11 @@ html:not([data-header-tone="dark"]) .h-inner .h-btn-light:hover {
 }
 
 .h-logo-img {
-  height: 60px;
-  width: auto;
+  height: 44px;
+  width: 44px;
   display: block;
   object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(56, 72, 245, 0.18));
+  filter: drop-shadow(0 4px 10px rgba(30, 73, 226, 0.22));
 }
 
 /* Auth title (dashboard) */

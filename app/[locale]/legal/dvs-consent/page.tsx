@@ -30,7 +30,7 @@ export default async function DVSConsentPage({ params }: { params: Promise<{ loc
 
         <div className={styles.logoContainer}>
           <Image
-            src="/images/logo-no-text-light.svg"
+            src="/images/brand/zarman-mark-small.svg"
             alt="Zarman Logo"
             width={80}
             height={80}

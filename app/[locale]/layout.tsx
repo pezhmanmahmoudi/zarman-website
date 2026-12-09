@@ -8,7 +8,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/react";
 import { LocaleProvider } from "@/context/LocaleContext";
 import BrowserTint from "@/components/layout/BrowserTint";
-import { SITE_URL, SOCIAL_IMAGE } from "@/lib/seo";
+import { SITE_URL, socialImage } from "@/lib/seo";
 
 // Android/desktop Chrome fire this once, often before React hydrates. Keep it for the
 // "Install app" button without suppressing the browser's own install UI.
@@ -49,8 +49,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
     manifest: isEn ? "/api/manifest/en" : "/manifest.webmanifest",
     appleWebApp: { capable: true, title: "ZarmanEx", statusBarStyle: "default" },
     // Child pages supply their own URL, canonical and translation set.
-    openGraph: { type: "website", siteName: brand, title: brand, description, locale: isEn ? "en_AU" : "fa_IR", images: [{ url: SOCIAL_IMAGE, width: 1200, height: 630, alt: "Zarman Exchange | صرافی زرمان" }] },
-    twitter: { card: "summary_large_image", title: brand, description, images: [SOCIAL_IMAGE] },
+    openGraph: { type: "website", siteName: brand, title: brand, description, locale: isEn ? "en_AU" : "fa_IR", images: [{ url: socialImage(locale), width: 1200, height: 630, alt: "Zarman Exchange | صرافی زرمان" }] },
+    twitter: { card: "summary_large_image", title: brand, description, images: [socialImage(locale)] },
     category: "finance",
     verification: { ...(google ? { google } : {}), ...(bing ? { other: { "msvalidate.01": bing } } : {}) },
   };

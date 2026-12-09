@@ -43,7 +43,7 @@ export default function AuthShell({ locale, title, accent, quiet, legal = true, 
 
       <header className={styles.topBar}>
         <Link href={`/${locale}`} className={styles.brand} aria-label="Zarman Exchange home">
-          <Image src="/images/logo-no-text-light.svg" alt="" width={30} height={30} priority className={styles.brandLogo} />
+          <Image src="/images/brand/zarman-mark-small.svg" alt="" width={30} height={30} priority className={styles.brandLogo} />
           <span className={styles.brandName}>Zarman <span>Exchange</span></span>
         </Link>
         <Link href={`/${locale}`} className={styles.home}>

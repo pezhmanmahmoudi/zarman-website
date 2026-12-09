@@ -148,7 +148,7 @@ export default async function BlogArticlePage({
             <header className={articleStyles.articleHeader}>
               <div className={articleStyles.brandLine}>
                 <Image
-                  src="/images/logo-no-text-light.svg"
+                  src="/images/brand/zarman-mark-small.svg"
                   alt=""
                   width={48}
                   height={48}

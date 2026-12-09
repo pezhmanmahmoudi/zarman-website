@@ -6,7 +6,8 @@ export const locales = ["fa", "en"] as const;
 export type SiteLocale = (typeof locales)[number];
 export const organizationId = `${SITE_URL}/#organization`;
 export const websiteId = `${SITE_URL}/#website`;
-export const SOCIAL_IMAGE = `${SITE_URL}/images/layout-logo.png`;
+/** Link-preview card shown when a page is shared (Telegram, WhatsApp, Instagram, Facebook), per language. */
+export const socialImage = (locale: string) => `${SITE_URL}/images/social-card-${locale === "en" ? "en" : "fa"}.png`;
 
 export function localizedUrl(locale: string, path = "") {
   return `${SITE_URL}/${locale}${path === "/" ? "" : path}`;
@@ -46,7 +47,7 @@ export function getPageMetadata({
   const fullTitle = /Zarman|زرمان/i.test(title) ? title : `${title} | ${brand}`;
   const url = localizedUrl(locale, path);
   const languages = languageAlternates(path, alternatePaths);
-  const image = { url: SOCIAL_IMAGE, width: 1200, height: 630, alt: "Zarman Exchange | صرافی زرمان", type: "image/png" };
+  const image = { url: socialImage(locale), width: 1200, height: 630, alt: "Zarman Exchange | صرافی زرمان", type: "image/png" };
   return {
     title: { absolute: fullTitle },
     description,

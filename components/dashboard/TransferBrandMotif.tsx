@@ -95,8 +95,8 @@ function LogoOrbit({ stage, animate, loading, compact, quiet }: { stage: number;
       transition={looping ? breathe(2.4) : intro ? { duration: 1.1, ease: settle } : still}
       style={{ boxShadow: `0 0 0 1px ${tone.border}80, 0 0 0 8px #ffffff35, 0 8px 28px ${tone.glow}55, inset 0 1px 0 #fff`, opacity: quiet ? 0.75 : 1 }}>
       <div className="absolute inset-2 rounded-full border border-white" />
-      <Image src="/images/logo-no-text-light.svg" alt="" width={112} height={112} draggable={false}
-        className="relative block h-auto w-[76%] object-contain" style={{ transform: "none" }} />
+      <Image src="/images/brand/zarman-mark.svg" alt="" width={112} height={112} draggable={false}
+        className="relative block h-auto w-[60%] object-contain" style={{ transform: "none" }} />
     </motion.div>
   </div>;
 }

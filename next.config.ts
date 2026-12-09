@@ -13,8 +13,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "./public/fonts/**/*.ttf",
-      "./public/images/logo-no-text-light.svg",
       "./public/images/logo-email.png",
+      "./public/images/brand/zarman-mark-on-white.png",
     ],
   },
   // Exclude nested leftover folder from compilation

@@ -491,8 +491,8 @@
 .boardLogo {
   width: 100%;
   height: auto;
-  max-width: 100px;
-  filter: drop-shadow(0 6px 14px rgba(79, 70, 229, 0.25));
+  max-width: 84px;
+  filter: drop-shadow(0 6px 14px rgba(30, 73, 226, 0.25));
 }
 
 .rateCol {
@@ -655,7 +655,7 @@
     height: 120px;
   }
   .boardLogo {
-    max-width: 80px;
+    max-width: 72px;
   }
   .title {
     font-size: var(--text-display-l);
