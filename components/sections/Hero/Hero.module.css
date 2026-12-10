@@ -404,7 +404,7 @@
   max-width: 480px;
 }
 
-/* Rate board, Dec 2026 brand: clear glass card, flat cobalt logo panel, navy
+/* Rate board, Dec 2026 brand: clear glass card, cobalt logo tile on a clear panel, navy
    numbers. Green stays only on the live dot. */
 .widgetHeader {
   display: flex;
@@ -482,8 +482,10 @@
 
 .logoSection {
   width: 184px;
-  /* Same cobalt as the logo tile, so the mark sits on it seamlessly. */
-  background: #1e49e2;
+  /* Clear: the cobalt logo tile sits on the card's glass, split from the
+     rates by a hairline. */
+  background: transparent;
+  border-inline-end: 1px solid rgba(15, 23, 42, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -494,7 +496,7 @@
 .boardLogo {
   width: 100%;
   height: auto;
-  max-width: 148px;
+  max-width: 120px;
 }
 
 .rateCol {
@@ -652,9 +654,11 @@
     width: 100%;
     padding: var(--space-4);
     height: 150px;
+    border-inline-end: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   }
   .boardLogo {
-    max-width: 128px;
+    max-width: 104px;
   }
   .title {
     font-size: var(--text-display-l);

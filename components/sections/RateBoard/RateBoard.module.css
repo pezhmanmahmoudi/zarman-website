@@ -49,7 +49,7 @@
 }
 
 /* Dec 2026 brand, same as the home rate board: clear glass card (--glass-*
-   tokens) with a flat cobalt logo panel. */
+   tokens) with the cobalt logo tile on a clear panel. */
 .card {
   display: flex;
   overflow: hidden;
@@ -76,13 +76,15 @@
   flex: none;
   overflow: hidden;
   padding: 16px;
-  /* Same cobalt as the logo tile, so the mark sits on it seamlessly. */
-  background: #1e49e2;
+  /* Clear: the cobalt logo tile sits on the card's glass, split from the
+     rates by a hairline. */
+  background: transparent;
+  border-inline-end: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .logo {
   position: relative;
-  width: 136px;
+  width: 112px;
   height: auto;
 }
 
@@ -90,8 +92,8 @@
   position: relative;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background: rgba(30, 73, 226, 0.08);
+  color: #1e49e2;
   font-family: var(--font-en-stack, var(--font-primary));
   font-size: 0.72rem;
   font-weight: 700;
@@ -270,7 +272,7 @@
   }
 
   .logo {
-    width: 88px;
+    width: 76px;
   }
 
   .pair {
