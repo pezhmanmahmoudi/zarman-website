@@ -186,6 +186,18 @@ const GREEN = hex("#0B7A58"), GREEN_TINT = hex("#DDF3EA");
 const OCHRE = hex("#C4683F"), OCHRE_SHADE = hex("#A5502F"), OCHRE_FLUTE = hex("#94472A"), OCHRE_LIGHT = hex("#E3A077"), SUN = hex("#F4AE66");
 const SLATE = hex("#6676B0"), SLATE_SHADE = hex("#4C5A95"), SNOW_SHADE = hex("#D3DEF3");
 
+// The Z mark as vector paths (public/images/brand/zarman-mark.svg, 256-unit box), so it
+// stays crisp at any zoom; a raster logo looked jagged in PDF viewers that scale
+// images without smoothing. Its arcs are pre-converted to cubic curves, because
+// pdf-lib draws these large-radius arcs too curved.
+const MARK = {
+  tile: "M57.6 0L198.4 0C230.21 0 256 25.79 256 57.6L256 198.4C256 230.21 230.21 256 198.4 256L57.6 256C25.79 256 0 230.21 0 198.4L0 57.6C-0 25.79 25.79 0 57.6 0Z",
+  diagonal: "M64.04 64L91.96 64C102.31 82.25 113.69 99.9 126.04 116.86L119.5 125.24C102.57 103.47 84.03 83 64.04 64ZM191.96 192L164.04 192C153.69 173.75 142.31 156.1 129.96 139.14L136.5 130.76C153.43 152.53 171.97 173 191.96 192Z",
+  sand: "M109.4 70.5L146.6 70.5C149.32 70.5 150.99 73.46 149.58 75.77C143.19 86.24 136.46 96.5 129.38 106.52C128.71 107.47 127.29 107.47 126.62 106.52C119.54 96.5 112.81 86.24 106.42 75.77C105.01 73.46 106.68 70.5 109.4 70.5ZM146.6 185.5L109.4 185.5C106.68 185.5 105.01 182.54 106.42 180.23C112.81 169.76 119.54 159.5 126.62 149.48C127.29 148.53 128.71 148.53 129.38 149.48C136.46 159.5 143.19 169.76 149.58 180.23C150.99 182.54 149.32 185.5 146.6 185.5Z",
+  z: "M69.04 38L186.96 38C189.72 38 191.96 40.24 191.96 43L191.96 63.31C191.96 63.75 191.78 64.17 191.46 64.47C152.43 101.67 119.05 144.38 92.38 191.25C92.19 191.59 92.43 192 92.82 192L191.16 192C191.6 192 191.96 192.36 191.96 192.8L191.96 213C191.96 215.76 189.72 218 186.96 218L69.04 218C66.28 218 64.04 215.76 64.04 213L64.04 192.69C64.04 192.25 64.22 191.83 64.54 191.53C103.57 154.33 136.95 111.62 163.62 64.75C163.81 64.41 163.57 64 163.18 64L64.84 64C64.4 64 64.04 63.64 64.04 63.2L64.04 43C64.04 40.24 66.28 38 69.04 38Z",
+};
+const COBALT = hex("#1E49E2"), TURQUOISE = hex("#2ACBB4"), SAND = hex("#FF9482"), SAND_ON_WHITE = hex("#FF6B55");
+
 type Shade = [number, number, number];
 const SKY_WARM: Shade = [251, 228, 207], SKY_COOL: Shade = [214, 226, 246], SKY_TOP: Shade = [255, 255, 255];
 const LAND_WARM: Shade = [232, 196, 160], LAND_COOL: Shade = [190, 203, 232];
@@ -273,20 +285,15 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   doc.setProducer("Zarman Exchange");
   doc.setCreationDate(new Date(receipt.approvedAt));
   doc.setModificationDate(new Date(receipt.approvedAt));
-  const [interRegular, interSemiBold, interBold, sourceSerif, logoBytes, markBytes] = await Promise.all([
+  const [interRegular, interSemiBold, interBold, sourceSerif] = await Promise.all([
     readFile(join(process.cwd(), "public/fonts/Inter-Regular.ttf")),
     readFile(join(process.cwd(), "public/fonts/Inter-SemiBold.ttf")),
     readFile(join(process.cwd(), "public/fonts/Inter-Bold.ttf")),
     readFile(join(process.cwd(), "public/fonts/SourceSerif4-SemiBold.ttf")),
-    readFile(join(process.cwd(), "public/images/logo-email.png")),
-    readFile(join(process.cwd(), "public/images/brand/zarman-mark-on-white.png")),
   ]);
   const embedFigures = (bytes: Uint8Array) => doc.embedFont(bytes, { subset: true, features: { tnum: true } });
   const regular = await embedFigures(interRegular), semibold = await embedFigures(interSemiBold), bold = await embedFigures(interBold);
   const display = await doc.embedFont(sourceSerif, { subset: true, features: { lnum: true } });
-  // The cobalt tile sits on the navy masthead; the bare cobalt Z is only used as the faint watermark on white.
-  const logo = await doc.embedPng(logoBytes);
-  const mark = await doc.embedPng(markBytes);
 
   const reference = westernDigits(receipt.reference).trim();
   const sender = { name: englishName(receipt.sender.name), lines: receipt.sender.lines.map(englishLine) };
@@ -298,6 +305,19 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   const pageWidth = page.getWidth(), pageHeight = page.getHeight();
   const contentWidth = pageWidth - MARGIN * 2, contentRight = pageWidth - MARGIN;
   const contentBottom = pageHeight - FOOTER_HEIGHT - 10;
+
+  // The cobalt tile sits on the navy masthead; the bare cobalt Z is only used as the faint watermark on white.
+  const drawMark = (x: number, top: number, size: number, options: { tile?: boolean; opacity?: number } = {}) => {
+    const { tile = false, opacity } = options;
+    const scale = size / 256, y = pageHeight - top;
+    if (tile) page.drawSvgPath(MARK.tile, { x, y, scale, color: COBALT, opacity });
+    // On the tile the Z is drawn at 73.3% around the centre, as in the SVG.
+    const inner = tile ? 0.733 : 1, offset = tile ? 128 * (1 - inner) * scale : 0;
+    const at = { x: x + offset, y: y - offset, scale: scale * inner, opacity };
+    page.drawSvgPath(MARK.diagonal, { ...at, color: TURQUOISE });
+    page.drawSvgPath(MARK.sand, { ...at, color: tile ? SAND : SAND_ON_WHITE });
+    page.drawSvgPath(MARK.z, { ...at, color: tile ? WHITE : COBALT });
+  };
 
   const text = (value: string, x: number, top: number, options: { font?: PDFFont; size?: number; color?: Color; align?: "left" | "right" | "center" } = {}) => {
     const { font = regular, size = 9, color = INK, align = "left" } = options;
@@ -320,8 +340,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   const rule = (top: number, color = RULE, thickness = 0.6) => page.drawLine({ start: { x: MARGIN, y: pageHeight - top }, end: { x: contentRight, y: pageHeight - top }, thickness, color });
 
   const drawMasthead = () => {
-    const watermark = mark.scaleToFit(320, 350);
-    page.drawImage(mark, { x: (pageWidth - watermark.width) / 2, y: 118, ...watermark, opacity: 0.035 });
+    drawMark((pageWidth - 320) / 2, pageHeight - 118 - 320, 320, { opacity: 0.035 });
     page.drawRectangle({ x: 0, y: pageHeight - BAND_HEIGHT, width: pageWidth, height: BAND_HEIGHT, color: NAVY });
     for (const facet of FACETS) page.drawSvgPath(facet, { x: 0, y: pageHeight, color: NAVY_FACET });
     for (let line = 0; line < 9; line++) {
@@ -338,7 +357,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
       const mix = index / 89;
       page.drawRectangle({ x: index * segment, y: pageHeight - 4, width: segment + 0.5, height: 4, color: rgb(0.29 - 0.08 * mix, 0.29 + 0.42 * mix, 0.76 + 0.13 * mix) });
     }
-    page.drawImage(logo, { x: MARGIN, y: pageHeight - 22 - 62, width: 62, height: 62 });
+    drawMark(MARGIN, 22, 62, { tile: true });
     const brandX = MARGIN + 76;
     text("Zarman Exchange", brandX, 42, { font: display, size: 17, color: WHITE });
     text("Zarman Exchange Pty Ltd", brandX, 57, { size: 8.2, color: LAVENDER });
