@@ -115,7 +115,6 @@ export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, update
 
       <div className={styles.card}>
         <div className={styles.logoPanel} aria-hidden="true">
-          <span className={styles.sheen} />
           <Image src="/images/brand/zarman-mark.svg" alt="" width={96} height={96} className={styles.logo} />
           <span className={styles.pair}>AUD · IRT</span>
         </div>

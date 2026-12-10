@@ -404,22 +404,26 @@
   max-width: 480px;
 }
 
+/* Rate board, Dec 2026 brand: clear glass card, flat cobalt logo panel, navy
+   numbers. Green stays only on the live dot. */
 .widgetHeader {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
   align-self: center;
-  background-color: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-rim);
   padding: 8px 16px;
   border-radius: 12px;
-  box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.35), 0 2px 6px rgba(15, 23, 42, 0.08);
+  box-shadow: var(--glass-highlight), 0 12px 28px -14px rgba(10, 26, 69, 0.3);
   opacity: 1 !important;
   position: relative;
   z-index: 2;
 }
-.hero .widgetHeader .status { color: #047857; font-weight: 700; }
+.hero .widgetHeader .status { color: #0a1a45; font-weight: 700; }
 
 
 .pulseDot {
@@ -447,19 +451,24 @@
   font-family: var(--font-primary);
   font-size: var(--text-body-sm);
   font-weight: var(--font-weight-bold);
-  color: #047857;
+  color: #0a1a45;
 }
 
 .splitCard {
   display: flex;
   flex-direction: row;
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-rim);
   border-radius: var(--radius-xl);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 30px 60px -30px rgba(30, 41, 99, 0.35), 0 18px 36px -18px rgba(15, 23, 42, 0.12);
+  box-shadow:
+    var(--glass-highlight),
+    0 0 0 1px rgba(11, 16, 32, 0.04),
+    0 30px 60px -30px rgba(10, 26, 69, 0.35),
+    0 18px 36px -18px rgba(15, 23, 42, 0.12);
   overflow: hidden;
   min-height: 240px;
-  background-image: radial-gradient(circle at 70% 20%, rgba(124, 58, 237, 0.04) 0%, transparent 60%);
 }
 
 .ratesData {
@@ -473,8 +482,8 @@
 
 .logoSection {
   width: 150px;
-  background: linear-gradient(135deg, #eef0ff 0%, #e0e7ff 100%);
-  border-left: 1px solid var(--color-border-ghost);
+  /* Same cobalt as the logo tile, so the mark sits on it seamlessly. */
+  background: #1e49e2;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -485,8 +494,7 @@
 .boardLogo {
   width: 100%;
   height: auto;
-  max-width: 84px;
-  filter: drop-shadow(0 6px 14px rgba(30, 73, 226, 0.25));
+  max-width: 96px;
 }
 
 .rateCol {
@@ -507,7 +515,7 @@
 .label {
   font-family: var(--font-primary);
   font-size: var(--text-body-sm);
-  color: var(--color-text-secondary);
+  color: #2e3852;
   font-weight: var(--font-weight-medium);
 }
 
@@ -515,7 +523,7 @@
   font-family: "IRANSansX", var(--font-primary);
   font-size: var(--text-display-l);
   font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
+  color: #0a1a45;
   line-height: 1;
   letter-spacing: -0.01em;
 }
@@ -523,7 +531,7 @@
 .currency {
   font-size: var(--text-body-sm);
   font-weight: var(--font-weight-regular);
-  color: var(--color-text-tertiary);
+  color: #2e3852;
   margin-inline-start: var(--space-2);
 }
 
@@ -537,13 +545,12 @@
   gap: 10px;
   direction: inherit;
 
-  /* ایجاد عمق و حالت شیشه‌ای مات به جای رنگ تخت */
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-
-  /* حاشیه‌های ظریف برای القای حس برش با دقت بالا (Etched UI) */
-  border: 1px solid rgba(15, 23, 42, 0.06);
-  border-top: 1px solid rgba(15, 23, 42, 0.08);
+  /* Same clear glass as the rate card above it. */
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-highlight);
   border-radius: 0 0 var(--radius-xl) var(--radius-xl);
   padding: 14px 24px;
 
@@ -552,7 +559,7 @@
 }
 
 .clockIcon {
-  color: #94A3B8;
+  color: #2e3852;
   stroke-width: 1.5px;
   flex-shrink: 0;
 }
@@ -561,15 +568,15 @@
   font-family: var(--font-primary);
   font-size: var(--text-caption);
   font-weight: 500;
-  color: #94A3B8;
+  color: #2e3852;
   white-space: nowrap;
 }
 
 .lastUpdatedTime {
   font-family: var(--font-en), sans-serif;
   font-size: 13px;
-  font-weight: 500;
-  color: #059669;
+  font-weight: 600;
+  color: #0a1a45;
   letter-spacing: 0.5px;
 }
 
@@ -643,13 +650,11 @@
   }
   .logoSection {
     width: 100%;
-    border-left: none;
-    border-bottom: 1px solid var(--color-border-ghost);
     padding: var(--space-6);
     height: 120px;
   }
   .boardLogo {
-    max-width: 72px;
+    max-width: 80px;
   }
   .title {
     font-size: var(--text-display-l);
@@ -718,15 +723,13 @@
    the colour showing through. */
 @media (max-width: 1024px) {
   .content {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.42));
-    -webkit-backdrop-filter: blur(16px) saturate(150%) brightness(1.08);
-    backdrop-filter: blur(16px) saturate(150%) brightness(1.08);
-    border: 1px solid rgba(255, 255, 255, 0.6);
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    border: 1px solid var(--glass-rim);
     border-radius: 28px;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      inset 0 -1px 0 rgba(255, 255, 255, 0.35),
-      inset 0 0 0 1px rgba(255, 255, 255, 0.28),
+      var(--glass-highlight),
       0 0 0 1px rgba(11, 16, 32, 0.04),
       0 24px 48px -24px rgba(50, 50, 93, 0.35),
       0 12px 24px -18px rgba(0, 0, 0, 0.18);

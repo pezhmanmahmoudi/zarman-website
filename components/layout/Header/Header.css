@@ -45,24 +45,27 @@
   gap: var(--space-6);
   padding: 0 var(--space-6);
   
-  /* Light frosted glass: the home page is light (white sections, pastel waves),
-     so the header uses the same material as the rate card instead of the dark
-     surface token. Colours are scoped here; the global dark tokens are untouched. */
+  /* Clear light glass, the same as the hero panel (--glass-* tokens in
+     styles/tokens.css): --hdr-glass is the average white of --glass-fill, so at
+     the top of the page the bar matches it exactly, and it densifies on scroll.
+     Colours are scoped here; the global dark tokens are untouched. */
   --hdr-text: #1E2550;         /* same navy as the hero headline */
-  --hdr-muted: #4B5578;
-  --hdr-accent: #3848f5;
-  --hdr-glass: 0.74;
-  background: rgba(255, 255, 255, var(--hdr-glass));
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  --hdr-muted: #2e3852;       /* darker grey: the bar is clear glass */
+  --hdr-accent: #1e49e2;       /* brand cobalt */
+  --hdr-glass: 0.5;
+  background: linear-gradient(160deg,
+    rgba(255, 255, 255, calc(var(--hdr-glass) + 0.08)),
+    rgba(255, 255, 255, calc(var(--hdr-glass) - 0.08)));
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
 
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--glass-rim);
   border-radius: var(--radius-lg);
 
   box-shadow:
-    0 10px 30px -12px rgba(56, 72, 245, 0.25), /* soft indigo-tinted lift, not black */
-    0 1px 2px rgba(30, 37, 80, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+    var(--glass-highlight),
+    0 10px 30px -12px rgba(30, 73, 226, 0.22), /* soft cobalt-tinted lift, not black */
+    0 1px 2px rgba(30, 37, 80, 0.06);
 
   transition: background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
@@ -82,12 +85,12 @@
 @property --hdr-glass {
   syntax: "<number>";
   inherits: true;
-  initial-value: 0.74;
+  initial-value: 0.5;
 }
 
 @supports (animation-timeline: scroll()) {
   @keyframes h-glass-densify {
-    from { --hdr-glass: 0.74; }
+    from { --hdr-glass: 0.5; }
     to { --hdr-glass: 0.92; }
   }
   .h-inner {
@@ -100,9 +103,9 @@
 .h-inner:hover {
   border-color: rgba(255, 255, 255, 1);
   box-shadow:
-    0 16px 40px -12px rgba(56, 72, 245, 0.3),
-    0 1px 2px rgba(30, 37, 80, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+    var(--glass-highlight),
+    0 16px 40px -12px rgba(30, 73, 226, 0.28),
+    0 1px 2px rgba(30, 37, 80, 0.06);
 }
 
 /* Over dark sections (set by useHeaderTone): dark navy glass, as before the
@@ -136,9 +139,9 @@ html:not([data-header-tone="dark"]) .h-inner .h-btn-light {
 html:not([data-header-tone="dark"]) .h-inner .h-btn-light:hover {
   color: var(--hdr-accent);
   background: #ffffff;
-  border-color: rgba(56, 72, 245, 0.35);
+  border-color: rgba(30, 73, 226, 0.35);
   filter: none;
-  box-shadow: 0 8px 18px -8px rgba(56, 72, 245, 0.35);
+  box-shadow: 0 8px 18px -8px rgba(30, 73, 226, 0.35);
 }
 
 /* Logo */

@@ -106,22 +106,23 @@
   display: flex; flex-direction: column; gap: 22px;
   padding: 28px 28px 20px;
   border-radius: 28px;
-  background: rgba(255, 255, 255, 0.84);
-  -webkit-backdrop-filter: blur(26px) saturate(180%);
-  backdrop-filter: blur(26px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  /* Clear light glass, the same as the home hero panel (--glass-* tokens). */
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-rim);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    var(--glass-highlight),
     0 0 0 1px rgba(11, 16, 32, 0.04),
     0 32px 64px -32px rgba(50, 50, 93, 0.38),
     0 18px 36px -24px rgba(0, 0, 0, 0.22);
   animation: cardIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.legal { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 6px; padding-top: 16px; border-top: 1px solid rgba(11, 16, 32, 0.06); font-size: 12.5px; }
-.legal a { color: #7a8394; text-decoration: none; }
+.legal { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 6px; padding-top: 16px; border-top: 1px solid rgba(11, 16, 32, 0.08); font-size: 12.5px; }
+.legal a { color: #2e3852; text-decoration: none; } /* darker grey: the card is clear glass */
 .legal a:hover { color: #0b1020; text-decoration: underline; text-underline-offset: 3px; }
-.legal span { width: 3px; height: 3px; border-radius: 50%; background: #c3c8d2; }
+.legal span { width: 3px; height: 3px; border-radius: 50%; background: #8a93a6; }
 
 /* ── Tablet & phone: just the logo and the card over the silk ── */
 @media (max-width: 1023px) {
