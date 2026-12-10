@@ -17,7 +17,7 @@ function compile(file, dependencies = {}) {
   return compiledModule.exports;
 }
 
-const receipts = compile("lib/requests/receipt.ts");
+const receipts = compile("lib/requests/receipt.ts", { "./receipt-scene": compile("lib/requests/receipt-scene.ts") });
 const config = compile("lib/requests/notification-config.ts");
 const googleReview = compile("lib/google-review.ts");
 export const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": config, "../google-review": googleReview });
