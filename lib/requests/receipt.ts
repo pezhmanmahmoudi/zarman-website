@@ -181,8 +181,10 @@ export function englishName(value: string): string {
 // ── Drawing constants ─────────────────────────────────────────────────────
 
 const hex = (value: string) => rgb(parseInt(value.slice(1, 3), 16) / 255, parseInt(value.slice(3, 5), 16) / 255, parseInt(value.slice(5, 7), 16) / 255);
-const NAVY = hex("#26287A"), NAVY_LINE = hex("#373BA0"), NAVY_FACET = hex("#2F3290"), INDIGO = hex("#4A4BC2");
-const LAVENDER = hex("#D9DDEC"), WHITE = hex("#FFFFFF"), INK = hex("#141833"), MUTED = hex("#5A6280"), RULE = hex("#E2E5F1"), RULE_STRONG = hex("#BCC4E5");
+// Brand navy family built on the cobalt hue: navy ground, tone-on-tone facets, a slightly
+// lighter line, and pale blue for secondary text on navy.
+const NAVY = hex("#0A1A45"), NAVY_LINE = hex("#1B3176"), NAVY_FACET = hex("#0F235C");
+const LAVENDER = hex("#C0D1F6"), WHITE = hex("#FFFFFF"), INK = hex("#141833"), MUTED = hex("#5A6280"), RULE = hex("#E2E5F1"), RULE_STRONG = hex("#BCC4E5");
 const GREEN = hex("#0B7A58"), GREEN_TINT = hex("#DDF3EA");
 
 // The Z mark as vector paths (public/images/brand/zarman-mark.svg, 256-unit box), so it
@@ -309,11 +311,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
       }
       page.drawSvgPath(wave, { x: 0, y: pageHeight, borderColor: NAVY_LINE, borderWidth: 0.35 });
     }
-    const segment = pageWidth / 90;
-    for (let index = 0; index < 90; index++) {
-      const mix = index / 89;
-      page.drawRectangle({ x: index * segment, y: pageHeight - 4, width: segment + 0.5, height: 4, color: rgb(0.29 - 0.08 * mix, 0.29 + 0.42 * mix, 0.76 + 0.13 * mix) });
-    }
+    page.drawRectangle({ x: 0, y: pageHeight - 4, width: pageWidth, height: 4, color: COBALT });
     drawMark(MARGIN, 22, 62, { tile: true });
     const brandX = MARGIN + 76;
     text("Zarman Exchange", brandX, 42, { font: display, size: 17, color: WHITE });
@@ -455,7 +453,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
     noticeY += 4;
   }
   const sealX = contentRight - 48, sealTop = top + 50, sealY = pageHeight - sealTop;
-  for (const [size, borderWidth] of [[47, 1.4], [44, 0.4], [30, 0.7]] as const) page.drawCircle({ x: sealX, y: sealY, size, borderColor: INDIGO, borderWidth });
+  for (const [size, borderWidth] of [[47, 1.4], [44, 0.4], [30, 0.7]] as const) page.drawCircle({ x: sealX, y: sealY, size, borderColor: COBALT, borderWidth });
   const tilt = -0.18;
   const ring = "ZARMAN EXCHANGE PTY LTD  •  IRAN  •  AUSTRALIA  •  ";
   const ringSize = 6, ringRadius = 34.5, ringLength = semibold.widthOfTextAtSize(ring, ringSize);
@@ -466,7 +464,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
     page.drawText(char, {
       x: sealX + ringRadius * Math.sin(angle) - (width / 2) * Math.cos(angle),
       y: sealY + ringRadius * Math.cos(angle) + (width / 2) * Math.sin(angle),
-      font: semibold, size: ringSize, color: INDIGO, rotate: degrees((-angle * 180) / Math.PI),
+      font: semibold, size: ringSize, color: COBALT, rotate: degrees((-angle * 180) / Math.PI),
     });
     advance += width;
   }
@@ -475,12 +473,12 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
     page.drawText(value, {
       x: sealX - half * Math.cos(tilt) - offset * Math.sin(tilt),
       y: sealY + half * Math.sin(tilt) - offset * Math.cos(tilt),
-      font, size, color: INDIGO, rotate: degrees((-tilt * 180) / Math.PI),
+      font, size, color: COBALT, rotate: degrees((-tilt * 180) / Math.PI),
     });
   };
   page.drawSvgPath("M-6 0L-2 4L6 -5", {
     x: sealX + 12 * Math.sin(tilt), y: sealY + 12 * Math.cos(tilt),
-    borderColor: INDIGO, borderWidth: 1.8, rotate: degrees((-tilt * 180) / Math.PI),
+    borderColor: COBALT, borderWidth: 1.8, rotate: degrees((-tilt * 180) / Math.PI),
   });
   stampLine("SETTLED", 3, bold, 9);
   stampLine(new Date(receipt.approvedAt).toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", day: "2-digit", month: "short", year: "numeric" }).toUpperCase(), 13, semibold, 5.8);
