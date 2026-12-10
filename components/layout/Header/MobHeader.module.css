@@ -76,8 +76,18 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(30, 37, 80, 0.12);
-  background: transparent;
+  /* Same blue fill as the primary "Log in" button (Button .primary), so the
+     two controls on the bar match. */
+  border: 1px solid transparent;
+  background:
+    radial-gradient(1000px 240px at 18% 22%, rgba(24, 51, 224, 0.932) 0%, rgba(0, 0, 0, 0) 58%),
+    linear-gradient(135deg, #2318c2 0%, #403ae5 22%, #1720a1 48%, #4988e7 76%, #4a3eee 100%);
+  background-size: 240% 240%;
+  background-position: 16% 24%;
+  box-shadow:
+    0 15px 35px -15px rgba(67, 56, 202, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -91,13 +101,12 @@
 
 .burger:active {
   transform: scale(0.9);
-  background: rgba(30, 73, 226, 0.08);
 }
 
 .burgerLine {
   width: 22px;
   height: 2px;
-  background-color: #1E2550; /* navy on the light bar; the open X stays white over the dark drawer */
+  background-color: #ffffff; /* white on the blue button; the open X uses the drawer's text colour */
   border-radius: var(--radius-pill);
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s ease;
   transform-origin: center;
@@ -106,6 +115,7 @@
 .burgerActive {
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
 }
 
 .burgerActive .burgerLine {
@@ -339,7 +349,7 @@
     left: var(--space-4);
     right: var(--space-4);
     border-radius: var(--radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--glass-rim);
   }
 }
 
@@ -397,9 +407,6 @@
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), var(--highlight-top);
 }
-:global(html[data-header-tone="dark"]) .burger {
-  border-color: var(--color-border-ghost);
-}
-:global(html[data-header-tone="dark"]) .burgerLine {
-  background-color: var(--color-text-primary);
+:global(html[data-header-tone="dark"]) .burger:not(.burgerActive) {
+  border-color: rgba(255, 255, 255, 0.12);
 }

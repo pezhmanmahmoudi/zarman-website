@@ -71,8 +71,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  width: 132px;
+  gap: 10px;
+  width: 168px;
   flex: none;
   overflow: hidden;
   padding: 16px;
@@ -82,7 +82,7 @@
 
 .logo {
   position: relative;
-  width: 92px;
+  width: 136px;
   height: auto;
 }
 
@@ -265,12 +265,12 @@
 
 @media (max-width: 520px) {
   .logoPanel {
-    width: 76px;
-    padding: 10px;
+    width: 104px;
+    padding: 8px;
   }
 
   .logo {
-    width: 52px;
+    width: 88px;
   }
 
   .pair {
