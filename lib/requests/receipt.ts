@@ -1,8 +1,9 @@
-import { PDFDocument, PDFName, PDFOperator, PDFOperatorNames, PageSizes, appendBezierCurve, clip, closePath, degrees, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setCharacterSpacing, type Color, type PDFFont, type PDFRef } from "pdf-lib";
+import { LineCapStyle, PDFDocument, PageSizes, appendBezierCurve, clip, closePath, concatTransformationMatrix, degrees, endPath, lineTo, moveTo, popGraphicsState, pushGraphicsState, rgb, setCharacterSpacing, type Color, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { RECEIPT_SCENE, SCENE_LABEL_X, SCENE_WIDTH } from "./receipt-scene";
 
 /** Amounts as the manager approved them at settlement, replaced if the manager
  * later amends the transfer. No banking credentials or identity documents. */
@@ -183,8 +184,6 @@ const hex = (value: string) => rgb(parseInt(value.slice(1, 3), 16) / 255, parseI
 const NAVY = hex("#26287A"), NAVY_LINE = hex("#373BA0"), NAVY_FACET = hex("#2F3290"), INDIGO = hex("#4A4BC2");
 const LAVENDER = hex("#D9DDEC"), WHITE = hex("#FFFFFF"), INK = hex("#141833"), MUTED = hex("#5A6280"), RULE = hex("#E2E5F1"), RULE_STRONG = hex("#BCC4E5");
 const GREEN = hex("#0B7A58"), GREEN_TINT = hex("#DDF3EA");
-const OCHRE = hex("#C4683F"), OCHRE_SHADE = hex("#A5502F"), OCHRE_FLUTE = hex("#94472A"), OCHRE_LIGHT = hex("#E3A077"), SUN = hex("#F4AE66");
-const SLATE = hex("#6676B0"), SLATE_SHADE = hex("#4C5A95"), SNOW_SHADE = hex("#D3DEF3");
 
 // The Z mark as vector paths (public/images/brand/zarman-mark.svg, 256-unit box), so it
 // stays crisp at any zoom; a raster logo looked jagged in PDF viewers that scale
@@ -198,10 +197,6 @@ const MARK = {
 };
 const COBALT = hex("#1E49E2"), TURQUOISE = hex("#2ACBB4"), SAND = hex("#FF9482"), SAND_ON_WHITE = hex("#FF6B55");
 
-type Shade = [number, number, number];
-const SKY_WARM: Shade = [251, 228, 207], SKY_COOL: Shade = [214, 226, 246], SKY_TOP: Shade = [255, 255, 255];
-const LAND_WARM: Shade = [232, 196, 160], LAND_COOL: Shade = [190, 203, 232];
-
 const MARGIN = 44;
 const BAND_HEIGHT = 128;
 const FOOTER_HEIGHT = 46;
@@ -210,22 +205,6 @@ const LEGAL_REGISTRATION = "AUSTRAC registration IND100907570";
 
 // Tone-on-tone facets echoing the crystal "Z" in the logo.
 const FACETS = ["M430 0L514 0L472 64Z", "M514 0L472 64L556 64Z", "M598 0L556 64L640 64Z", "M472 64L430 128L514 128Z", "M556 64L514 128L598 128Z"];
-const ULURU = {
-  width: 210, height: 62, peakX: 105,
-  body: "M0 62C6 58 10 46 15 36C20 25 28 16 40 12C58 6 82 4 108 3C138 2 165 4 180 11C191 16 197 28 201 40C204 48 207 57 210 62Z",
-  shade: "M0 62C6 58 10 46 15 36C40 45 70 49 105 49C140 49 175 45 201 40C204 48 207 57 210 62Z",
-  flutes: "M30 20C27 34 28 48 31 62M48 13C44 30 46 48 49 62M70 8C66 26 68 46 71 62M92 6C89 26 90 46 93 62M116 5C113 24 115 46 117 62M140 5C137 24 139 46 141 62M162 8C160 26 161 46 163 62M182 15C180 30 181 48 184 62",
-  light: "M24 20C36 11 62 7 108 5C140 4 168 6 182 13",
-};
-const DAMAVAND = {
-  width: 176, height: 92, peakX: 89,
-  body: "M0 92C26 86 46 72 62 52C72 39 80 20 86 6C87 3 90 3 92 6C98 20 106 39 116 52C132 72 150 86 176 92Z",
-  shade: "M90 5C98 20 106 39 116 52C132 72 150 86 176 92L98 92C100 70 93 40 90 5Z",
-  snow: "M71 36C77 23 83 12 86 6C87 3 90 3 92 6C96 13 102 25 108 38L102 34L98 44L92 33L87 46L81 34L77 41Z",
-  snowShade: "M90 5C96 13 102 25 108 38L102 34L98 44L92 33Z",
-  streaks: "M64 52L60 60M72 50L69 62M104 50L108 62M114 54L120 64",
-};
-
 function wrapText(text: string, font: PDFFont, size: number, maxWidth: number): string[] {
   const lines: string[] = [];
   let line = "";
@@ -253,28 +232,6 @@ function fitSize(text: string, font: PDFFont, size: number, maxWidth: number, mi
 
 const amountText = (money: ReceiptMoney) =>
   money.amount.toLocaleString("en-AU", { minimumFractionDigits: money.currency === "AUD" ? 2 : 0, maximumFractionDigits: 2 });
-
-const blend = (from: Shade, to: Shade, amount: number): Shade =>
-  [0, 1, 2].map(channel => from[channel] + (to[channel] - from[channel]) * amount) as Shade;
-
-/** A smooth two-dimensional colour field as a PDF mesh, a few hundred bytes
- * where drawn strips would add hundreds of kilobytes and show seams. */
-function colourField(doc: PDFDocument, area: { x: number; y: number; width: number; height: number }, shadeAt: (across: number, down: number) => Shade): PDFRef {
-  const columns = 13, rows = 7, bytes = new Uint8Array(columns * rows * 7);
-  let offset = 0;
-  for (let row = 0; row < rows; row++) {
-    for (let column = 0; column < columns; column++) {
-      const across = column / (columns - 1), down = row / (rows - 1);
-      const x = Math.round(across * 65535), y = Math.round((1 - down) * 65535);
-      bytes.set([x >> 8, x & 255, y >> 8, y & 255, ...shadeAt(across, down).map(Math.round)], offset);
-      offset += 7;
-    }
-  }
-  return doc.context.register(doc.context.stream(bytes, {
-    ShadingType: 5, ColorSpace: "DeviceRGB", BitsPerCoordinate: 16, BitsPerComponent: 8, VerticesPerRow: columns,
-    Decode: [area.x, area.x + area.width, area.y, area.y + area.height, 0, 1, 0, 1, 0, 1],
-  }));
-}
 
 export async function renderTransferReceipt(receipt: TransferReceipt): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -396,76 +353,33 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   drawAmount("left", "AMOUNT SENT", receipt.sent, NAVY);
   drawAmount("right", "AMOUNT DELIVERED", receipt.received, GREEN);
 
-  // The landscape reads left to right: the sender's mountain, then the recipient's.
+  // The landscape reads left to right: the sender's city, then the recipient's.
+  // Sydney sits on the left as drawn, so transfers from Iran mirror the scene.
   const fromAustralia = receipt.sent.currency === "AUD";
-  const sceneTop = cardTop + 128, sceneHeight = cardBottom - sceneTop;
-  const groundLine = sceneTop + sceneHeight - 32, mountainBase = groundLine + 8;
-  const warmth = (across: number) => (fromAustralia ? across : 1 - across);
-  const sceneArea = { x: MARGIN, y: pageHeight - cardBottom, width: contentWidth, height: sceneHeight };
-  const sky = colourField(doc, sceneArea, (across, down) => blend(SKY_TOP, blend(SKY_WARM, SKY_COOL, warmth(across)), Math.min(1, down * 1.15) ** 1.4));
-  const land = colourField(doc, sceneArea, across => blend(LAND_WARM, LAND_COOL, warmth(across)));
-  page.node.normalizedEntries().Resources.set(PDFName.of("Shading"), doc.context.obj({ Sky: sky, Land: land }));
-  const paint = (name: string) => PDFOperator.of(PDFOperatorNames.ShadingFill, [PDFName.of(name)]);
-
+  const sceneTop = cardTop + 128;
   const corner = 14, handle = (corner * 2) / 3;
   const sceneRight = MARGIN + contentWidth, sceneBottom = pageHeight - cardBottom, sceneRoof = pageHeight - sceneTop;
+  const across = contentWidth / SCENE_WIDTH;
   page.pushOperators(
     pushGraphicsState(),
     moveTo(MARGIN, sceneRoof), lineTo(sceneRight, sceneRoof), lineTo(sceneRight, sceneBottom + corner),
     appendBezierCurve(sceneRight, sceneBottom + corner - handle, sceneRight - corner + handle, sceneBottom, sceneRight - corner, sceneBottom),
     lineTo(MARGIN + corner, sceneBottom),
     appendBezierCurve(MARGIN + corner - handle, sceneBottom, MARGIN, sceneBottom + corner - handle, MARGIN, sceneBottom + corner),
-    closePath(), clip(), endPath(), paint("Sky"),
+    closePath(), clip(), endPath(),
+    concatTransformationMatrix(fromAustralia ? across : -across, 0, 0, 1, fromAustralia ? MARGIN : sceneRight, 0),
   );
-
-  const sideOf = (shapeWidth: number, side: "left" | "right") => (side === "left" ? MARGIN + 28 : sceneRight - 28 - shapeWidth);
-  const uluruSide = fromAustralia ? "left" : "right", damavandSide = fromAustralia ? "right" : "left";
-  const uluruX = sideOf(ULURU.width * 0.92, uluruSide), damavandX = sideOf(DAMAVAND.width, damavandSide);
-
-  // The sun sits on the outer side of Uluru, clear of the exchange rate.
-  const sunX = uluruX + (ULURU.width * 0.92) * (fromAustralia ? 0.2 : 0.8), sunY = pageHeight - (mountainBase - 62);
-  for (let ring = 0; ring < 15; ring++) page.drawCircle({ x: sunX, y: sunY, size: 13 + ring * 2.5, color: SUN, opacity: 0.05 });
-  page.drawCircle({ x: sunX, y: sunY, size: 12, color: SUN, opacity: 0.9 });
-
-  page.drawSvgPath(`M0 30C60 12 120 26 190 18C260 9 330 24 400 15C450 9 480 18 ${contentWidth} 12V60H0Z`, { x: MARGIN, y: pageHeight - (groundLine - 30), color: NAVY, opacity: 0.05 });
-
-  const uluruAnchor = { x: uluruX, y: pageHeight - (mountainBase - ULURU.height * 0.92), scale: 0.92 };
-  page.drawSvgPath(ULURU.body, { ...uluruAnchor, color: OCHRE });
-  page.drawSvgPath(ULURU.shade, { ...uluruAnchor, color: OCHRE_SHADE, opacity: 0.38 });
-  page.drawSvgPath(ULURU.flutes, { ...uluruAnchor, borderColor: OCHRE_FLUTE, borderWidth: 1, borderOpacity: 0.55 });
-  page.drawSvgPath(ULURU.light, { ...uluruAnchor, borderColor: OCHRE_LIGHT, borderWidth: 1.3 });
-
-  const damavandAnchor = { x: damavandX, y: pageHeight - (mountainBase - DAMAVAND.height) };
-  page.drawSvgPath(DAMAVAND.body, { ...damavandAnchor, color: SLATE });
-  page.drawSvgPath(DAMAVAND.shade, { ...damavandAnchor, color: SLATE_SHADE });
-  page.drawSvgPath(DAMAVAND.snow, { ...damavandAnchor, color: WHITE });
-  page.drawSvgPath(DAMAVAND.snowShade, { ...damavandAnchor, color: SNOW_SHADE });
-  page.drawSvgPath(DAMAVAND.streaks, { ...damavandAnchor, borderColor: WHITE, borderWidth: 1.1 });
-
-  const groundY = (x: number) => groundLine + 3 + 3.2 * Math.sin(x * 0.013) + 1.8 * Math.sin(x * 0.034 + 1);
-  page.pushOperators(pushGraphicsState(), moveTo(MARGIN, sceneBottom));
-  for (let step = 0; step <= 60; step++) {
-    const x = (step / 60) * contentWidth;
-    page.pushOperators(lineTo(MARGIN + x, pageHeight - groundY(x)));
+  for (const shape of RECEIPT_SCENE) {
+    page.drawSvgPath(shape.d, shape.stroke
+      ? { x: 0, y: sceneRoof, borderColor: hex(shape.stroke), borderWidth: shape.width, borderOpacity: shape.opacity, borderLineCap: LineCapStyle.Round }
+      : { x: 0, y: sceneRoof, color: hex(shape.fill ?? "#FFFFFF"), opacity: shape.opacity });
   }
-  page.pushOperators(lineTo(sceneRight, sceneBottom), closePath(), clip(), endPath(), paint("Land"), popGraphicsState());
-
-  // A stream rising near the sender's mountain and broadening towards the
-  // recipient's carries the eye across the land.
-  const flowLength = contentWidth - 150, upper: string[] = [], lower: string[] = [];
-  for (let step = 0; step <= 60; step++) {
-    const along = step / 60;
-    const x = fromAustralia ? 75 + along * flowLength : contentWidth - 75 - along * flowLength;
-    const y = groundLine + 11 + 3.4 * Math.sin(along * 9.5 + 0.6);
-    const halfWidth = 2.2 * Math.sin(Math.PI * along ** 1.7);
-    upper.push(`${x.toFixed(2)} ${(y - halfWidth).toFixed(2)}`);
-    lower.unshift(`${x.toFixed(2)} ${(y + halfWidth).toFixed(2)}`);
-  }
-  page.drawSvgPath(`M${[...upper, ...lower].join("L")}Z`, { x: MARGIN, y: pageHeight, color: WHITE, opacity: 0.62 });
   page.pushOperators(popGraphicsState());
 
-  label(`FROM ${fromAustralia ? "AUSTRALIA" : "IRAN"}`, MARGIN + 28 + (fromAustralia ? ULURU.width * 0.46 : DAMAVAND.width / 2), groundLine + 27, { align: "center", color: NAVY });
-  label(`TO ${fromAustralia ? "IRAN" : "AUSTRALIA"}`, sceneRight - 28 - (fromAustralia ? DAMAVAND.width / 2 : ULURU.width * 0.46), groundLine + 27, { align: "center", color: NAVY });
+  const labelX = (sceneX: number, mirrored: boolean) => MARGIN + (mirrored ? SCENE_WIDTH - sceneX : sceneX) * across;
+  const labelTop = sceneTop + 129;
+  label(`FROM ${fromAustralia ? "AUSTRALIA" : "IRAN"}`, labelX(fromAustralia ? SCENE_LABEL_X.sydney : SCENE_LABEL_X.persepolis, !fromAustralia), labelTop, { align: "center", color: NAVY });
+  label(`TO ${fromAustralia ? "IRAN" : "AUSTRALIA"}`, labelX(fromAustralia ? SCENE_LABEL_X.persepolis : SCENE_LABEL_X.sydney, !fromAustralia), labelTop, { align: "center", color: NAVY });
   if (receipt.rate && receipt.rate > 0) {
     label("EXCHANGE RATE", pageWidth / 2, sceneTop + 20, { align: "center" });
     text(`1 AUD = ${receipt.rate.toLocaleString("en-AU")} Toman`, pageWidth / 2, sceneTop + 37, { font: display, size: 12.5, color: NAVY, align: "center" });
@@ -543,7 +457,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
   const sealX = contentRight - 48, sealTop = top + 50, sealY = pageHeight - sealTop;
   for (const [size, borderWidth] of [[47, 1.4], [44, 0.4], [30, 0.7]] as const) page.drawCircle({ x: sealX, y: sealY, size, borderColor: INDIGO, borderWidth });
   const tilt = -0.18;
-  const ring = "ZARMAN EXCHANGE PTY LTD  •  FROM ULURU TO DAMAVAND  •  ";
+  const ring = "ZARMAN EXCHANGE PTY LTD  •  IRAN  •  AUSTRALIA  •  ";
   const ringSize = 6, ringRadius = 34.5, ringLength = semibold.widthOfTextAtSize(ring, ringSize);
   let advance = 0;
   for (const char of ring) {
@@ -578,7 +492,7 @@ export async function renderTransferReceipt(receipt: TransferReceipt): Promise<U
     text("ZARMAN EXCHANGE PTY LTD   ".repeat(11), pageWidth / 2, pageHeight - FOOTER_HEIGHT + 8, { size: 3.4, color: LAVENDER, align: "center" });
     page.drawRectangle({ x: 0, y: 0, width: pageWidth, height: 32, color: NAVY });
     text("www.zarman.com.au  ·  info@zarman.com.au  ·  +61 497 851 631", MARGIN, pageHeight - 13, { size: 8.5, color: WHITE });
-    text(pages.length > 1 ? `Page ${index + 1} of ${pages.length}` : "From Uluru to Damavand", contentRight, pageHeight - 13, { font: semibold, size: 8.5, color: LAVENDER, align: "right" });
+    text(pages.length > 1 ? `Page ${index + 1} of ${pages.length}` : "Money transfers between Iran and Australia", contentRight, pageHeight - 13, { font: semibold, size: 8.5, color: LAVENDER, align: "right" });
   });
   return doc.save();
 }

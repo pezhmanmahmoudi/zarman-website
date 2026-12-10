@@ -8,10 +8,14 @@ import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { completion, delivery, templates } from "./fixtures/request-email-template.mjs";
 
 const require = createRequire(import.meta.url);
-const source = await readFile(resolve("lib/requests/receipt.ts"), "utf8");
-const compiled = { exports: {} };
-const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
-vm.runInThisContext(`(function(require,module,exports){${js}\n})`, { filename: "lib/requests/receipt.ts" })(require, compiled, compiled.exports);
+async function compileModule(file, dependencies = {}) {
+  const source = await readFile(resolve(file), "utf8");
+  const compiledModule = { exports: {} };
+  const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  vm.runInThisContext(`(function(require,module,exports){${js}\n})`, { filename: file })((id) => dependencies[id] ?? require(id), compiledModule, compiledModule.exports);
+  return compiledModule.exports;
+}
+const compiled = { exports: await compileModule("lib/requests/receipt.ts", { "./receipt-scene": await compileModule("lib/requests/receipt-scene.ts") }) };
 
 const code = "SAMPLE-ZE123456";
 const receipt = { ...completion, reference_code: code, completed_at: "2026-10-09T01:00:00Z",

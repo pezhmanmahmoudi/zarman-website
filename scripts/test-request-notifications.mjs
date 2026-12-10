@@ -22,7 +22,7 @@ function compile(file, dependencies = {}) {
   }, compiledModule, compiledModule.exports);
   return compiledModule.exports;
 }
-const receipts = compile("lib/requests/receipt.ts");
+const receipts = compile("lib/requests/receipt.ts", { "./receipt-scene": compile("lib/requests/receipt-scene.ts") });
 const configuration = compile("lib/requests/notification-config.ts");
 const googleReview = compile("lib/google-review.ts");
 const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": configuration, "../google-review": googleReview });
