@@ -265,6 +265,22 @@
   }
 }
 
+/* Up to 1024px the board sits below the wave, over plain white, so a live blur
+   behind it shows nothing yet costs work on every scroll frame. Same look
+   without the blur; the card fill is a touch more opaque just in case. */
+@media (max-width: 1024px) {
+  .pill,
+  .card,
+  .footer {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .card {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.68));
+  }
+}
+
 @media (max-width: 520px) {
   .logoPanel {
     width: 104px;

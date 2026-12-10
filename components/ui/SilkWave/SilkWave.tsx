@@ -19,8 +19,9 @@
  *   jagged, stripy strands at 1x; 1.25 elsewhere) and the
  *   render scale drops automatically if frames get slow.
  * - On 120 Hz+ screens it draws every other refresh (still 60+ fps).
- * - Pauses while the tab is hidden or the canvas is off-screen; one still
- *   frame for users who prefer reduced motion.
+ * - Pauses while the tab is hidden, the canvas is off-screen or the page is
+ *   scrolling (so glass panels above it don't re-blur every frame mid-scroll);
+ *   one still frame for users who prefer reduced motion.
  * - Falls back to a static CSS band when WebGL2 is unavailable.
  */
 
@@ -262,6 +263,8 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       let frame = 0;
       let visible = !document.hidden;
       let onScreen = true;
+      let scrolling = false;
+      let scrollTimer = 0;
       let running = false;
       let elapsed = 6; // small head start so the first frame is mid-motion
       let last = 0;
@@ -324,7 +327,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       };
 
       const update = () => {
-        const shouldRun = !reduceMotion && visible && onScreen;
+        const shouldRun = !reduceMotion && visible && onScreen && !scrolling;
         if (shouldRun && !running) {
           running = true;
           last = 0;
@@ -354,6 +357,22 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       };
       document.addEventListener("visibilitychange", onVisibility);
 
+      // Hold the wave still while the page scrolls. Redrawing it during a scroll makes
+      // every glass panel above it re-blur each frame, which made phone scrolling
+      // stutter. The slow wave picks up where it left off once scrolling stops.
+      const onScroll = () => {
+        if (!scrolling) {
+          scrolling = true;
+          update();
+        }
+        window.clearTimeout(scrollTimer);
+        scrollTimer = window.setTimeout(() => {
+          scrolling = false;
+          update();
+        }, 200);
+      };
+      window.addEventListener("scroll", onScroll, { passive: true });
+
       resize();
       draw();
       setReady(true);
@@ -365,6 +384,8 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
         resizeObserver.disconnect();
         intersection.disconnect();
         document.removeEventListener("visibilitychange", onVisibility);
+        window.removeEventListener("scroll", onScroll);
+        window.clearTimeout(scrollTimer);
         gl.deleteBuffer(buffer);
         gl.deleteProgram(program);
         gl.deleteShader(vs);

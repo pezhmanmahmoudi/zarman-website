@@ -743,6 +743,21 @@
   .hero .subtitle {
     color: #2e3852;
   }
+
+  /* Here the rate board sits below the wave, over plain white, so a live blur
+     behind it shows nothing yet costs work on every scroll frame (it made
+     scrolling stutter). Same look without the blur; the fill is a touch more
+     opaque in case a tall tablet screen puts the wave's tail behind it. */
+  .widgetHeader,
+  .splitCard,
+  .lastUpdated {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .splitCard {
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.68));
+  }
 }
 
 @media (max-width: 480px) {
