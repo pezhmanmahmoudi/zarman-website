@@ -62,22 +62,18 @@
   pointer-events: none;
 }
 
-/* Single-column layouts: the copy is centred and spans the full width, so keep
-   the wave to a band across the top (behind the header). It eases out before the
-   headline: solid for most of its height, with a short eased fade only at the
-   very bottom (Pezhman wanted far less white wash). The layer runs 25% past
-   the right edge so the band's cyan edge, which showed as a separate ribbon on
-   phones, sits off-screen. */
+/* Single-column layouts: the wave covers the first screen with no white wash.
+   On portrait screens SilkWave tilts it (portraitStretch) so it runs diagonally
+   behind the frosted copy panel and leaves through the side edge near the bottom
+   corner, like the desktop sweep (Dec 2026). The last few pixels fade only as a
+   safety net, in case a ripple carries the band that far down. */
 @media (max-width: 1024px) {
   .wave {
     bottom: auto;
-    right: -25%;
-    height: clamp(460px, 120vw, 600px);
-    --fade: linear-gradient(to bottom,
-      #000 0%, #000 80%,
-      rgba(0, 0, 0, 0.85) 86%, rgba(0, 0, 0, 0.55) 92%, rgba(0, 0, 0, 0.2) 97%, transparent 100%);
-    -webkit-mask-image: var(--fade);
-    mask-image: var(--fade);
+    height: 100vh;
+    height: 100svh;
+    -webkit-mask-image: linear-gradient(to bottom, #000 95%, transparent);
+    mask-image: linear-gradient(to bottom, #000 95%, transparent);
   }
 }
 
@@ -715,23 +711,30 @@
   color: #3b4763;
 }
 
-/* Single-column layouts put the copy on the silk band, where no single text
-   colour reads well over every strand. The copy sits on the same frosted glass
-   as the login and sign-up card (AuthShell .card), so the brand colours stay
-   clean and legible. */
+/* Single-column layouts put the copy over the silk. The copy sits on clear,
+   Apple-style frosted glass: light enough to see the wave move behind it, with a
+   white rim and top highlight so the panel reads as glass. The text keeps solid
+   brand colours; the subtitle is a touch darker here so it stays legible over
+   the colour showing through. */
 @media (max-width: 1024px) {
   .content {
-    background: rgba(255, 255, 255, 0.84);
-    -webkit-backdrop-filter: blur(26px) saturate(180%);
-    backdrop-filter: blur(26px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.75);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.42));
+    -webkit-backdrop-filter: blur(16px) saturate(150%) brightness(1.08);
+    backdrop-filter: blur(16px) saturate(150%) brightness(1.08);
+    border: 1px solid rgba(255, 255, 255, 0.6);
     border-radius: 28px;
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.28),
       0 0 0 1px rgba(11, 16, 32, 0.04),
-      0 32px 64px -32px rgba(50, 50, 93, 0.38),
-      0 18px 36px -24px rgba(0, 0, 0, 0.22);
+      0 24px 48px -24px rgba(50, 50, 93, 0.35),
+      0 12px 24px -18px rgba(0, 0, 0, 0.18);
     padding: 28px 22px 24px;
+  }
+
+  .hero .subtitle {
+    color: #2e3852;
   }
 }
 
