@@ -186,13 +186,18 @@ type SilkWaveProps = {
   palette?: string[];
   /** Extra sideways shift on narrow (<700px) canvases; negative pulls the wave into view. */
   narrowShift?: number;
+  /** Vertical stretch of the sweep on portrait (taller than wide) canvases. Lower values
+      tilt the band further, so it crosses a phone or tablet screen diagonally and leaves
+      through a side edge instead of filling the screen. Unset: the canvas's aspect ratio
+      (1 to 2.2). */
+  portraitStretch?: number;
   /** Animation speed multiplier (1 = calibrated default). */
   speed?: number;
   className?: string;
   style?: React.CSSProperties;
 };
 
-export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, speed = 1, className, style }: SilkWaveProps) {
+export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, portraitStretch, speed = 1, className, style }: SilkWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
@@ -279,7 +284,8 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
         // Keep the sweep's angle and position sensible from wide desktops to tall phones.
         const aspect = h / w;
         const shift = canvas.clientWidth < 700 ? narrowShift : 0;
-        gl.uniform2f(uFrame, (aspect < 1 ? 0.12 : -0.02) + shift, Math.min(Math.max(aspect, 1), 2.2));
+        const stretch = aspect > 1 && portraitStretch ? portraitStretch : Math.min(Math.max(aspect, 1), 2.2);
+        gl.uniform2f(uFrame, (aspect < 1 ? 0.12 : -0.02) + shift, stretch);
       };
 
       const draw = () => {
@@ -372,7 +378,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       cancelIdle();
       teardown?.();
     };
-  }, [mirror, paletteKey, speed, narrowShift]);
+  }, [mirror, paletteKey, speed, narrowShift, portraitStretch]);
 
   if (fallback) {
     const p = paletteKey.split(",");

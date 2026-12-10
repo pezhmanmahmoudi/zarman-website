@@ -185,3 +185,19 @@
     --text-caption: 0.775rem;      /* ~14px - فقط برای فوتر و کپی‌رایت */
   }
 }
+/* =========================================
+   Light glass (Apple-style, Dec 2026)
+   Clear frosted glass for light surfaces over the silk wave: the home hero
+   panel, the header bars, the home message strip and the login/sign-up card.
+   Light enough to see the wave move behind it, with a white rim and top
+   highlight so it reads as glass. Pair the fill with the filter.
+   ========================================= */
+:root {
+  --glass-fill: linear-gradient(160deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.42));
+  --glass-filter: blur(16px) saturate(150%) brightness(1.08);
+  --glass-rim: rgba(255, 255, 255, 0.6);
+  --glass-highlight:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}

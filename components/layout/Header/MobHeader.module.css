@@ -8,14 +8,15 @@
   height: 60px; /* ارتفاع ثابت برای هدر ساختاری مجاز است */
   z-index: 10000;
   
-  /* Light frosted glass, matching the desktop header (Header.css). */
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  /* Clear light glass, the same as the hero panel and the desktop header
+     (--glass-* tokens in styles/tokens.css). */
+  background: var(--glass-fill);
+  backdrop-filter: var(--glass-filter);
+  -webkit-backdrop-filter: var(--glass-filter);
 
   border-radius: var(--radius-lg);
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 10px 30px -12px rgba(56, 72, 245, 0.25), 0 1px 2px rgba(30, 37, 80, 0.06), inset 0 1px 0 #fff;
+  border: 1px solid var(--glass-rim);
+  box-shadow: var(--glass-highlight), 0 10px 30px -12px rgba(30, 73, 226, 0.22), 0 1px 2px rgba(30, 37, 80, 0.06);
   
   transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -75,8 +76,18 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 1px solid rgba(30, 37, 80, 0.12);
-  background: transparent;
+  /* Same blue fill as the primary "Log in" button (Button .primary), so the
+     two controls on the bar match. */
+  border: 1px solid transparent;
+  background:
+    radial-gradient(1000px 240px at 18% 22%, rgba(24, 51, 224, 0.932) 0%, rgba(0, 0, 0, 0) 58%),
+    linear-gradient(135deg, #2318c2 0%, #403ae5 22%, #1720a1 48%, #4988e7 76%, #4a3eee 100%);
+  background-size: 240% 240%;
+  background-position: 16% 24%;
+  box-shadow:
+    0 15px 35px -15px rgba(67, 56, 202, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -90,13 +101,12 @@
 
 .burger:active {
   transform: scale(0.9);
-  background: rgba(56, 72, 245, 0.08);
 }
 
 .burgerLine {
   width: 22px;
   height: 2px;
-  background-color: #1E2550; /* navy on the light bar; the open X stays white over the dark drawer */
+  background-color: #ffffff; /* white on the blue button; the open X uses the drawer's text colour */
   border-radius: var(--radius-pill);
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s ease;
   transform-origin: center;
@@ -105,6 +115,7 @@
 .burgerActive {
   background: transparent;
   border-color: transparent;
+  box-shadow: none;
 }
 
 .burgerActive .burgerLine {
@@ -338,7 +349,7 @@
     left: var(--space-4);
     right: var(--space-4);
     border-radius: var(--radius-lg);
-    border: 1px solid rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--glass-rim);
   }
 }
 
@@ -384,9 +395,9 @@
   backdrop-filter: none;
 }
 :global(html:not([data-header-tone="dark"])) .headerPill .pillSecondary:hover {
-  color: #3848f5;
+  color: #1e49e2;
   background: #ffffff;
-  border-color: rgba(56, 72, 245, 0.35);
+  border-color: rgba(30, 73, 226, 0.35);
   filter: none;
 }
 
@@ -396,9 +407,6 @@
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), var(--highlight-top);
 }
-:global(html[data-header-tone="dark"]) .burger {
-  border-color: var(--color-border-ghost);
-}
-:global(html[data-header-tone="dark"]) .burgerLine {
-  background-color: var(--color-text-primary);
+:global(html[data-header-tone="dark"]) .burger:not(.burgerActive) {
+  border-color: rgba(255, 255, 255, 0.12);
 }

@@ -102,7 +102,7 @@ export default function Hero() {
         }
       `}</style></noscript>
       <div className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} narrowShift={-0.24} />
+        <SilkWave mirror={!isEn} portraitStretch={0.75} />
       </div>
 
       <div className={styles.container}>
@@ -218,7 +218,7 @@ export default function Hero() {
                           <span className={styles.currency}>{isEn ? "Toman" : "تومان"}</span>
                         </>
                       ) : (
-                        <span style={{ fontSize: 'var(--text-card-title)', color: 'var(--warning)' }}>{isEn ? "Contact us" : "تماس بگیرید"}</span>
+                        <span style={{ fontSize: 'var(--text-card-title)', color: '#0a1a45' }}>{isEn ? "Contact us" : "تماس بگیرید"}</span>
                       )}
                     </strong>
                   </div>
@@ -238,7 +238,7 @@ export default function Hero() {
                           <span className={styles.currency}>{isEn ? "Toman" : "تومان"}</span>
                         </>
                       ) : (
-                        <span style={{ fontSize: 'var(--text-card-title)', color: 'var(--warning)' }}>{isEn ? "Contact us" : "تماس بگیرید"}</span>
+                        <span style={{ fontSize: 'var(--text-card-title)', color: '#0a1a45' }}>{isEn ? "Contact us" : "تماس بگیرید"}</span>
                       )}
                     </strong>
                   </div>
