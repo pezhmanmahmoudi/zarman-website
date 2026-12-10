@@ -160,7 +160,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
   };
 
   return (
-    <MarketProviders initialData={snapshot} initialFinanceConfig={financeConfig} withSmoothScroll={false}>
+    <MarketProviders initialData={snapshot} initialFinanceConfig={financeConfig}>
       <script
         type="application/ld+json"
         suppressHydrationWarning

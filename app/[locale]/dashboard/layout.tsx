@@ -36,7 +36,7 @@ async function DashboardBootstrap({ children }: { children: ReactNode }) {
   ]);
 
   return (
-    <MarketProviders initialData={rateSnapshot} initialFinanceConfig={financeConfig} withSmoothScroll={false}>
+    <MarketProviders initialData={rateSnapshot} initialFinanceConfig={financeConfig}>
       <Suspense fallback={<DashboardLoading fullPage />}><DashboardShell initialAccount={initialAccount}>{children}</DashboardShell></Suspense>
     </MarketProviders>
   );
