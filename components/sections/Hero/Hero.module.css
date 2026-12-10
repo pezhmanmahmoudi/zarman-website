@@ -13,12 +13,12 @@
   --color-bg-base: #ffffff;
   --color-bg-surface: #ffffff;
   --color-bg-surface-hover: #f8fafc;
-  --color-text-primary: #0a1a3f;
+  --color-text-primary: #0a1a45; /* brand navy, cobalt hue */
   --color-text-secondary: #475569;
   --color-text-tertiary: #64748b;
   --color-border-ghost: rgba(15, 23, 42, 0.08);
   --color-border-ghost-light: rgba(15, 23, 42, 0.14);
-  --color-accent-secondary: #4f46e5;
+  --color-accent-secondary: #1e49e2; /* brand cobalt, the logo tile */
   color-scheme: light;
   background-color: #ffffff;
   color: var(--color-text-primary);
@@ -124,7 +124,7 @@
   align-items: center;
   gap: 12px;
   margin: 0 0 var(--space-4);
-  color: #4338ca;
+  color: #1e49e2;
   font-family: var(--font-primary);
   font-size: clamp(0.96rem, 1.05vw, 1.08rem);
   font-weight: 700;
@@ -142,8 +142,12 @@
   bottom: 0;
   width: 100%;
   height: 1.5px;
-  background: linear-gradient(90deg, rgba(102, 126, 234, 0.95) 0%, rgba(96, 165, 250, 0.82) 42%, rgba(45, 212, 191, 0.58) 75%, rgba(45, 212, 191, 0) 100%);
-  box-shadow: 0 0 26px rgba(96, 165, 250, 0.3);
+  background: linear-gradient(90deg, rgba(30, 73, 226, 0.85) 0%, rgba(30, 73, 226, 0.35) 60%, rgba(30, 73, 226, 0) 100%);
+}
+
+/* In Persian the label starts on the right, so the rule fades towards the left. */
+:global([dir="rtl"]) .eyebrow::after {
+  background: linear-gradient(270deg, rgba(30, 73, 226, 0.85) 0%, rgba(30, 73, 226, 0.35) 60%, rgba(30, 73, 226, 0) 100%);
 }
 
 :global([dir="ltr"]) .eyebrow::before {
@@ -154,8 +158,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(191, 219, 254, 1) 0%, rgba(96, 165, 250, 0.9) 38%, rgba(96, 165, 250, 0.25) 72%);
-  box-shadow: 0 0 18px rgba(96, 165, 250, 0.7);
+  background: #1e49e2;
   z-index: 1;
 }
 
@@ -163,11 +166,7 @@
   font-family: var(--font-en-stack);
   font-weight: 800;
   letter-spacing: 0.22em;
-  background: linear-gradient(95deg, #312e81 0%, #4338ca 40%, #4f46e5 70%, #0891b2 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
+  color: #1e49e2;
 }
 
 :global([dir="rtl"]) .eyebrow {
@@ -186,8 +185,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(191, 219, 254, 1) 0%, rgba(96, 165, 250, 0.9) 38%, rgba(96, 165, 250, 0.25) 72%);
-  box-shadow: 0 0 18px rgba(96, 165, 250, 0.7);
+  background: #1e49e2;
   z-index: 1;
 }
 
@@ -229,7 +227,7 @@
 }
 
 .infoIcon {
-  color: #7c89ff;
+  color: #547feb;
   opacity: 0.95;
   width: 11px !important;
   height: 11px !important;
@@ -359,16 +357,16 @@
 
 /* The shared secondary button is styled for dark surfaces; give it a light outline here. */
 .hero .btnSecondary {
-  color: #4338ca;
+  color: #1e49e2;
   background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(79, 70, 229, 0.28);
+  border: 1px solid rgba(30, 73, 226, 0.28);
   box-shadow: 0 8px 20px -14px rgba(30, 41, 99, 0.35);
 }
 
 .hero .btnSecondary:hover {
-  color: #3730a3;
+  color: #1233b1;
   background: #ffffff;
-  border-color: rgba(79, 70, 229, 0.5);
+  border-color: rgba(30, 73, 226, 0.5);
   box-shadow: 0 16px 32px -18px rgba(30, 41, 99, 0.45);
 }
 
@@ -707,15 +705,27 @@
   }
 }
 
-/* Stripe-style dynamic text colour: the accent line and subtitle multiply
-   with whatever is behind them. On white they show their own colour; over
-   the wave they pick up its hue and get darker, so they stay readable. */
+/* Solid brand colours, no blend modes: the text keeps its own colour over the
+   wave instead of mixing with it (Dec 2026). */
 .hero .titleAccent {
-  color: #3730a3;
-  mix-blend-mode: multiply;
+  color: #1e49e2;
 }
 
 .hero .subtitle {
-  color: #334155;
-  mix-blend-mode: multiply;
+  color: #3b4763;
+}
+
+/* Single-column layouts put the copy on the silk band, where no single text
+   colour reads well over every strand. A frosted white panel behind the copy,
+   like the frosted header above it, keeps the brand colours clean and legible. */
+@media (max-width: 1024px) {
+  .content {
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: blur(18px) saturate(1.15);
+    backdrop-filter: blur(18px) saturate(1.15);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    border-radius: 24px;
+    box-shadow: 0 12px 32px rgba(10, 26, 69, 0.08);
+    padding: 28px 20px 24px;
+  }
 }
