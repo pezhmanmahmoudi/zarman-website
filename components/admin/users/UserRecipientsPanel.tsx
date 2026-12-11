@@ -654,7 +654,7 @@ export function UserRecipientsPanel({ userId, recipients, onRecipientCreated }: 
                     const used = usage[r.id] ?? { transactions: 0, requests: 0 };
                     const total = used.transactions + used.requests;
                     return <span className={`${tableStyles.badge} ${total ? tableStyles.badgeApproved : tableStyles.badgeArchived}`}
-                      title={`${used.transactions} transaction(s), ${used.requests} website request(s)`}>
+                      title={`${used.transactions} transaction(s)`}>
                       {total ? `Used ${total}×` : "Never used"}
                     </span>;
                   })()}
