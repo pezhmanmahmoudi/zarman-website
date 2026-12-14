@@ -13,6 +13,7 @@ import { useHydrated } from "./useHydrated";
 import {
   buildWhatsAppUrl,
   WHATSAPP_MESSAGE_SIGNUP_HELP,
+  WHATSAPP_OUTAGE,
 } from "@/lib/constants/contact";
 import { useLocale } from "@/context/LocaleContext";
 import { useT } from "@/hooks/useT";
@@ -237,7 +238,9 @@ export default function MobHeader({
                     {t.auth.register}
                   </Button>
                   <Button href={whatsappUrl} target="_blank" variant="secondary" fullWidth onClick={close}>
-                    {locale === "fa" ? "پشتیبانی در واتس‌اپ" : "WhatsApp Support"}
+                    {WHATSAPP_OUTAGE
+                      ? (locale === "fa" ? "پشتیبانی در تلگرام" : "Telegram Support")
+                      : (locale === "fa" ? "پشتیبانی در واتس‌اپ" : "WhatsApp Support")}
                   </Button>
                 </>
               )}

@@ -13,6 +13,7 @@ import {
   BadgePercent,
   CircleCheck,
   Lock,
+  MessageCircleWarning,
   Pause,
   Play,
   ShieldCheck,
@@ -34,6 +35,7 @@ const ICON_MAP: Record<StripIconType, LucideIcon> = {
   lock: Lock,
   users: Users,
   check: CircleCheck,
+  alert: MessageCircleWarning,
 };
 
 const COUNT = STRIP_MESSAGES.length;
