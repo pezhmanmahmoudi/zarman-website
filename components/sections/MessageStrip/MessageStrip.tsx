@@ -172,6 +172,7 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
           })}
         </div>
 
+        {COUNT > 1 && (
         <div className={styles.controls}>
           <div
             className={styles.dots}
@@ -214,6 +215,7 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
             )}
           </button>
         </div>
+        )}
       </div>
     </div>
   );
