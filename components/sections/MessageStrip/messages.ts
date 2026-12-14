@@ -5,12 +5,15 @@
  *  • Add / remove objects from the array below.
  *  • `fa`   Persian text shown when locale === "fa"
  *  • `en`   English text shown when locale === "en"
- *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check"
+ *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check" | "alert"
+ *    ("alert" is for temporary service notices, such as an outage; remove the notice once it is over)
  *
  * The card grows to fit the longest message, so nothing is truncated; keeping
  * each string under ~90 characters keeps it to one line on desktop.
  * Messages are displayed in array order, cycling continuously.
  */
+
+import { WHATSAPP_OUTAGE } from "@/lib/constants/contact";
 
 export type StripIconType =
   | "shield"
@@ -19,7 +22,8 @@ export type StripIconType =
   | "percent"
   | "lock"
   | "users"
-  | "check";
+  | "check"
+  | "alert";
 
 export interface StripMessage {
   id: number;
@@ -28,7 +32,7 @@ export interface StripMessage {
   icon: StripIconType;
 }
 
-export const STRIP_MESSAGES: StripMessage[] = [
+const REGULAR_MESSAGES: StripMessage[] = [
   {
     id: 1,
     fa: "زرمان یک Remittance Dealer ثبت‌شده در AUSTRAC با ABN معتبر است.",
@@ -78,3 +82,17 @@ export const STRIP_MESSAGES: StripMessage[] = [
     icon: "shield",
   },
 ];
+
+// Temporary notice for the WhatsApp outage of 14 Dec 2026. While WHATSAPP_OUTAGE is on
+// (lib/constants/contact.ts) the strip shows only this notice and stops rotating, so
+// nobody misses it. Turning the switch off brings the regular messages back.
+const WHATSAPP_OUTAGE_NOTICE: StripMessage = {
+  id: 0,
+  fa: "واتس‌اپ دچار اختلال شده است؛ تا رفع آن، از طریق پشتیبانی تلگرام با ما در تماس باشید.",
+  en: "WhatsApp is currently down. Until it is fixed, please contact us through Telegram support.",
+  icon: "alert",
+};
+
+export const STRIP_MESSAGES: StripMessage[] = WHATSAPP_OUTAGE
+  ? [WHATSAPP_OUTAGE_NOTICE]
+  : REGULAR_MESSAGES;
