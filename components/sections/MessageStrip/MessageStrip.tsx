@@ -13,7 +13,6 @@ import {
   BadgePercent,
   CircleCheck,
   Lock,
-  MessageCircleWarning,
   Pause,
   Play,
   ShieldCheck,
@@ -35,7 +34,6 @@ const ICON_MAP: Record<StripIconType, LucideIcon> = {
   lock: Lock,
   users: Users,
   check: CircleCheck,
-  alert: MessageCircleWarning,
 };
 
 const COUNT = STRIP_MESSAGES.length;
@@ -172,7 +170,6 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
           })}
         </div>
 
-        {COUNT > 1 && (
         <div className={styles.controls}>
           <div
             className={styles.dots}
@@ -215,7 +212,6 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
             )}
           </button>
         </div>
-        )}
       </div>
     </div>
   );
