@@ -110,7 +110,7 @@ export default function Hero() {
 
           <div className={styles.content}>
             <h1 className={styles.eyebrow}>
-              {isEn ? "Zarman Exchange" : "صرافی زرمان"}
+              {isEn ? "Zarman Exchange" : "صرافی زرمان · حواله استرالیا به ایران"}
             </h1>
             {isEn ? (
               <h2 className={styles.title}>
