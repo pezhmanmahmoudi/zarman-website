@@ -194,11 +194,13 @@ type SilkWaveProps = {
   portraitStretch?: number;
   /** Animation speed multiplier (1 = calibrated default). */
   speed?: number;
+  /** Optional lower cap on pixel density, for small or secondary canvases. */
+  maxPixelRatio?: number;
   className?: string;
   style?: React.CSSProperties;
 };
 
-export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, portraitStretch, speed = 1, className, style }: SilkWaveProps) {
+export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, portraitStretch, speed = 1, maxPixelRatio, className, style }: SilkWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
@@ -258,7 +260,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const coarse = window.matchMedia("(pointer: coarse)").matches;
-      const maxDpr = coarse ? 2 : 1.25;
+      const maxDpr = Math.min(coarse ? 2 : 1.25, maxPixelRatio ?? Infinity);
       let renderScale = 1; // lowered automatically if frames are slow
       let frame = 0;
       let visible = !document.hidden;
@@ -399,7 +401,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       cancelIdle();
       teardown?.();
     };
-  }, [mirror, paletteKey, speed, narrowShift, portraitStretch]);
+  }, [mirror, paletteKey, speed, narrowShift, portraitStretch, maxPixelRatio]);
 
   if (fallback) {
     const p = paletteKey.split(",");

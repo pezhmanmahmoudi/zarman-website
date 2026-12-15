@@ -35,7 +35,8 @@
 .actions > *,
 .meta > span,
 .stripContainer,
-.rateWidget {
+.rateWidget,
+.clockSlot {
   visibility: hidden;
   opacity: 0;
   animation: forceReveal 0.1s 2.5s forwards;
@@ -47,7 +48,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .eyebrow, .title, .subtitle, .actions > *, .meta > span,
-  .stripContainer, .rateWidget {
+  .stripContainer, .rateWidget, .clockSlot {
     visibility: visible;
     opacity: 1;
     animation: none;
@@ -396,42 +397,199 @@
   order: 2; /* تعیین جایگاه دوم در دسکتاپ (جلوی محتوا) */
 }
 
-.rateWidget {
+/* Rate board (Dec 2026): a calm white card. Its only colour is the hero's own
+   silk wave, running live through a band at the top; below it, the logo, the
+   two rates in navy and the update date. Nothing else competes with the wave. */
+.boardStack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   width: 100%;
-  max-width: 480px;
+  max-width: 440px;
 }
 
-/* Rate board, Dec 2026 brand: clear glass card, cobalt logo tile on a clear panel, navy
-   numbers. Green stays only on the live dot. */
-.widgetHeader {
+.rateWidget {
+  position: relative;
+  width: 100%;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    0 30px 60px -30px rgba(10, 26, 69, 0.35),
+    0 16px 32px -20px rgba(15, 23, 42, 0.14);
+}
+
+.boardBand {
+  position: relative;
+  height: 112px;
+  overflow: hidden;
+  /* Shown until the wave starts (and if WebGL is unavailable). */
+  background: linear-gradient(90deg, #4f46e5, #a33fd8 45%, #e46fc0 75%, #fda4af);
+}
+:global([dir="rtl"]) .boardBand {
+  background: linear-gradient(270deg, #4f46e5, #a33fd8 45%, #e46fc0 75%, #fda4af);
+}
+
+.boardBody {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 28px 22px;
+  text-align: center;
+}
+
+/* The logo tile sits on the band's lower edge. */
+.boardLogo {
+  width: 64px;
+  height: 64px;
+  margin-top: -32px;
+  border-radius: 16px;
+  box-shadow: 0 0 0 4px #fff, 0 10px 24px -10px rgba(30, 73, 226, 0.55);
+}
+
+.status,
+.hero .status {
+  margin: 14px 0 0;
+  font-family: var(--font-primary);
+  font-size: 18px;
+  font-weight: 800;
+  color: #0a1a45;
+  line-height: 1.4;
+}
+
+.ratesData {
+  display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  align-items: stretch;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.ratesData::before {
+  content: "";
+  grid-column: 2;
+  grid-row: 1;
+  background: rgba(15, 23, 42, 0.09);
+}
+
+.rateCol {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.rateCol:first-child { grid-column: 1; }
+.rateCol:last-child { grid-column: 3; }
+
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b6480;
+}
+
+/* Line key: matches the colour of each rate's line in the chart below. */
+.labelMark {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1e49e2;
+}
+.labelMarkBuy { background: #06b6d4; }
+
+/* 30-day trend of both rates, one point per day, on a shared scale. */
+.spark {
+  width: calc(100% + 56px);
+  margin: 20px -28px 0;
+}
+
+.sparkSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  clip-path: inset(-10% 0 -10% 0);
+  animation: sparkRevealRtl 1.4s cubic-bezier(0.22, 1, 0.36, 1) 1.6s both;
+}
+.sparkLtr { animation-name: sparkRevealLtr; }
+
+@keyframes sparkRevealRtl {
+  from { clip-path: inset(-10% 0 -10% 100%); }
+  to   { clip-path: inset(-10% 0 -10% 0); }
+}
+@keyframes sparkRevealLtr {
+  from { clip-path: inset(-10% 100% -10% 0); }
+  to   { clip-path: inset(-10% 0 -10% 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sparkSvg { animation: none; }
+}
+
+.sparkSell,
+.sparkBuy {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sparkSell { stroke: #1e49e2; }
+.sparkBuy { stroke: #06b6d4; }
+
+.sparkEnds {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 28px 0;
+  font-family: var(--font-primary);
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a91a8;
+}
+
+.value {
+  font-family: "IRANSansX", var(--font-primary);
+  font-size: 34px;
+  font-weight: var(--font-weight-bold);
+  color: #0a1a45;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.valueNote {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.currency {
+  font-family: var(--font-primary);
+  font-size: 12px;
+  font-weight: 500;
+  color: #5b6480;
+}
+
+.lastUpdated {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
-  align-self: center;
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  border: 1px solid var(--glass-rim);
-  padding: 8px 16px;
-  border-radius: 12px;
-  box-shadow: var(--glass-highlight), 0 12px 28px -14px rgba(10, 26, 69, 0.3);
-  opacity: 1 !important;
-  position: relative;
-  z-index: 2;
+  gap: 8px;
+  direction: inherit;
+  margin-top: 22px;
+  padding-top: 16px;
+  width: 100%;
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
 }
-.hero .widgetHeader .status { color: #0a1a45; font-weight: 700; }
-
 
 .pulseDot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   background-color: #10b981;
   border-radius: 50%;
   position: relative;
+  flex-shrink: 0;
 }
 
 .pulseDot::after {
@@ -447,144 +605,20 @@
   0% { transform: scale(0.5); opacity: 1; }
   100% { transform: scale(2); opacity: 0; }
 }
-.status {
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  font-weight: var(--font-weight-bold);
-  color: #0a1a45;
-}
-
-.splitCard {
-  display: flex;
-  flex-direction: row;
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  border: 1px solid var(--glass-rim);
-  border-radius: var(--radius-xl);
-  box-shadow:
-    var(--glass-highlight),
-    0 0 0 1px rgba(11, 16, 32, 0.04),
-    0 30px 60px -30px rgba(10, 26, 69, 0.35),
-    0 18px 36px -18px rgba(15, 23, 42, 0.12);
-  overflow: hidden;
-  min-height: 240px;
-}
-
-.ratesData {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: var(--space-6) var(--space-8);
-  gap: var(--space-6);
-}
-
-.logoSection {
-  width: 184px;
-  /* Clear: the cobalt logo tile sits on the card's glass, split from the
-     rates by a hairline. */
-  background: transparent;
-  border-inline-end: 1px solid rgba(15, 23, 42, 0.08);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-4);
-  position: relative;
-}
-
-.boardLogo {
-  width: 100%;
-  height: auto;
-  max-width: 120px;
-}
-
-.rateCol {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: var(--space-2);
-}
-
-.rateDivider {
-  height: 1px;
-  width: 70%;
-  margin: 0 auto;
-  background: linear-gradient(90deg, transparent, var(--color-border-ghost-light), transparent);
-}
-
-.label {
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  color: #2e3852;
-  font-weight: var(--font-weight-medium);
-}
-
-.value {
-  font-family: "IRANSansX", var(--font-primary);
-  font-size: var(--text-display-l);
-  font-weight: var(--font-weight-bold);
-  color: #0a1a45;
-  line-height: 1;
-  letter-spacing: -0.01em;
-}
-
-.currency {
-  font-size: var(--text-body-sm);
-  font-weight: var(--font-weight-regular);
-  color: #2e3852;
-  margin-inline-start: var(--space-2);
-}
-
-/* ====================================================
-   Last-update footer strip (Premium Redesign)
-   ==================================================== */
-.lastUpdated {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  direction: inherit;
-
-  /* Same clear glass as the rate card above it. */
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  border: 1px solid var(--glass-rim);
-  box-shadow: var(--glass-highlight);
-  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-  padding: 14px 24px;
-
-  opacity: 0;
-  animation: fadeInStrip 0.6s ease 0.35s forwards;
-}
-
-.clockIcon {
-  color: #2e3852;
-  stroke-width: 1.5px;
-  flex-shrink: 0;
-}
 
 .lastUpdatedLabel {
   font-family: var(--font-primary);
   font-size: var(--text-caption);
   font-weight: 500;
-  color: #2e3852;
+  color: #5b6480;
   white-space: nowrap;
 }
 
 .lastUpdatedTime {
-  font-family: var(--font-en), sans-serif;
+  font-family: var(--font-primary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: #0a1a45;
-  letter-spacing: 0.5px;
-}
-
-@keyframes fadeInStrip {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* Responsive Overrides */
@@ -647,25 +681,18 @@
   .eyebrow {
     margin-bottom: 24px;
   }
-  .splitCard {
-    flex-direction: column;
-  }
-  .logoSection {
-    width: 100%;
-    padding: var(--space-4);
-    height: 150px;
-    border-inline-end: 0;
-    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
-  }
-  .boardLogo {
-    max-width: 104px;
-  }
   .title {
     font-size: var(--text-display-l);
   }
-  .value {
-    font-size: var(--text-section-title);
-  }
+  .boardBand { height: 92px; }
+  .boardBody { padding: 0 18px 18px; }
+  .boardLogo { width: 56px; height: 56px; margin-top: -28px; border-radius: 14px; }
+  .status, .hero .status { font-size: 16px; margin-top: 12px; }
+  .ratesData { margin-top: 18px; }
+  .spark { width: calc(100% + 36px); margin: 16px -18px 0; }
+  .sparkEnds { margin-inline: 18px; }
+  .value { font-size: 28px; }
+  .lastUpdated { margin-top: 18px; padding-top: 14px; }
 
   .tooltipText {
     width: min(290px, calc(100vw - 28px));
@@ -744,20 +771,6 @@
     color: #2e3852;
   }
 
-  /* Here the rate board sits below the wave, over plain white, so a live blur
-     behind it shows nothing yet costs work on every scroll frame (it made
-     scrolling stutter). Same look without the blur; the fill is a touch more
-     opaque in case a tall tablet screen puts the wave's tail behind it. */
-  .widgetHeader,
-  .splitCard,
-  .lastUpdated {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-
-  .splitCard {
-    background: linear-gradient(160deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.68));
-  }
 }
 
 @media (max-width: 480px) {
