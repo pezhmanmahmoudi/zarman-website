@@ -12,13 +12,13 @@ type City = {
   zone: string;
   fa: string;
   en: string;
-  // Calendar for the Persian page: Iranian dates for Tehran, Gregorian for Sydney.
-  faCalendar: "persian" | "gregory";
+  // Iranian (Solar Hijri) dates for Tehran, Gregorian for Sydney, in both languages.
+  calendar: "persian" | "gregory";
 };
 
 const CITIES: City[] = [
-  { key: "syd", zone: "Australia/Sydney", fa: "سیدنی", en: "Sydney", faCalendar: "gregory" },
-  { key: "thr", zone: "Asia/Tehran", fa: "تهران", en: "Tehran", faCalendar: "persian" },
+  { key: "syd", zone: "Australia/Sydney", fa: "سیدنی", en: "Sydney", calendar: "gregory" },
+  { key: "thr", zone: "Asia/Tehran", fa: "تهران", en: "Tehran", calendar: "persian" },
 ];
 
 function partsIn(zone: string, now: Date) {
@@ -66,7 +66,7 @@ export default function WorldClocks({ isEn }: { isEn: boolean }) {
     <div className={styles.clocks} aria-label={isEn ? "Time in Sydney and Tehran" : "ساعت سیدنی و تهران"}>
       {CITIES.map((city) => {
         const t = now ? partsIn(city.zone, now) : null;
-        const locale = isEn ? "en-AU" : `fa-IR-u-ca-${city.faCalendar}`;
+        const locale = `${isEn ? "en-AU" : "fa-IR"}-u-ca-${city.calendar}`;
         const time = now
           ? now.toLocaleTimeString(isEn ? "en-AU" : "fa-IR", {
               timeZone: city.zone,
