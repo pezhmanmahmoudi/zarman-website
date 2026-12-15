@@ -88,7 +88,7 @@ export default function WorldClocks({ isEn }: { isEn: boolean }) {
             <Face h={t?.h ?? 10} m={t?.m ?? 10} s={t?.s ?? 0} night={t ? t.h < 6 || t.h >= 18 : false} />
             <div className={styles.text}>
               <span className={styles.name}>{isEn ? city.en : city.fa}</span>
-              <time className={styles.time} dir="ltr" suppressHydrationWarning>
+              <time className={styles.time} suppressHydrationWarning>
                 {time || " "}
               </time>
               <span className={styles.date} suppressHydrationWarning>

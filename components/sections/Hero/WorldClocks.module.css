@@ -79,7 +79,12 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
   text-align: start;
+  /* Hours before minutes in both languages. Done in CSS, not with dir="ltr":
+     the site's global [dir="ltr"] rule would switch the digits to Inter. */
+  direction: ltr;
+  unicode-bidi: isolate;
 }
+:global([dir="rtl"]) .time { text-align: end; }
 
 .date {
   font-family: var(--font-primary);
