@@ -35,7 +35,8 @@
 .actions > *,
 .meta > span,
 .stripContainer,
-.rateWidget {
+.rateWidget,
+.clockSlot {
   visibility: hidden;
   opacity: 0;
   animation: forceReveal 0.1s 2.5s forwards;
@@ -47,7 +48,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .eyebrow, .title, .subtitle, .actions > *, .meta > span,
-  .stripContainer, .rateWidget {
+  .stripContainer, .rateWidget, .clockSlot {
     visibility: visible;
     opacity: 1;
     animation: none;
@@ -399,10 +400,16 @@
 /* Rate board (Dec 2026): a calm white card. Its only colour is the hero's own
    silk wave, running live through a band at the top; below it, the logo, the
    two rates in navy and the update date. Nothing else competes with the wave. */
+.boardStack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+}
+
 .rateWidget {
   position: relative;
   width: 100%;
-  max-width: 440px;
   border-radius: 28px;
   overflow: hidden;
   background: #fff;
@@ -477,10 +484,70 @@
 .rateCol:last-child { grid-column: 3; }
 
 .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-family: var(--font-primary);
   font-size: 13px;
   font-weight: 600;
   color: #5b6480;
+}
+
+/* Line key: matches the colour of each rate's line in the chart below. */
+.labelMark {
+  width: 12px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1e49e2;
+}
+.labelMarkBuy { background: #06b6d4; }
+
+/* 30-day trend of both rates, one point per day, on a shared scale. */
+.spark {
+  width: calc(100% + 56px);
+  margin: 20px -28px 0;
+}
+
+.sparkSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  clip-path: inset(-10% 0 -10% 0);
+  animation: sparkRevealRtl 1.4s cubic-bezier(0.22, 1, 0.36, 1) 1.6s both;
+}
+.sparkLtr { animation-name: sparkRevealLtr; }
+
+@keyframes sparkRevealRtl {
+  from { clip-path: inset(-10% 0 -10% 100%); }
+  to   { clip-path: inset(-10% 0 -10% 0); }
+}
+@keyframes sparkRevealLtr {
+  from { clip-path: inset(-10% 100% -10% 0); }
+  to   { clip-path: inset(-10% 0 -10% 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sparkSvg { animation: none; }
+}
+
+.sparkSell,
+.sparkBuy {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sparkSell { stroke: #1e49e2; }
+.sparkBuy { stroke: #06b6d4; }
+
+.sparkEnds {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 28px 0;
+  font-family: var(--font-primary);
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a91a8;
 }
 
 .value {
@@ -622,6 +689,8 @@
   .boardLogo { width: 56px; height: 56px; margin-top: -28px; border-radius: 14px; }
   .status, .hero .status { font-size: 16px; margin-top: 12px; }
   .ratesData { margin-top: 18px; }
+  .spark { width: calc(100% + 36px); margin: 16px -18px 0; }
+  .sparkEnds { margin-inline: 18px; }
   .value { font-size: 28px; }
   .lastUpdated { margin-top: 18px; padding-top: 14px; }
 
