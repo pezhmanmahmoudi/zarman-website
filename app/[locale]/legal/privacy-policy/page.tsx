@@ -49,7 +49,7 @@ export default async function PrivacyPolicyPage({ params }: { params: Promise<{ 
             <strong>ZARMAN EXCHANGE PTY LTD</strong> (ABN: 70 692 742 957) (referred to as “we”, “us”, or “our”) is committed to protecting your privacy. We are bound by the <em>Privacy Act 1988 (Cth)</em> (Privacy Act) and the Australian Privacy Principles (APPs).
           </p>
           <p>
-            This Privacy Policy outlines how we collect, use, hold, and disclose your personal information. It also covers your rights to access and correct your information and how to make a complaint. This policy is available free of charge on our website: <a href="https://zarman.com.au">zarman.com.au</a>
+            This Privacy Policy outlines how we collect, use, hold, and disclose your personal information. It also covers your rights to access and correct your information and how to make a complaint. This policy is available free of charge on our website: <a href="https://www.zarman.com.au">zarman.com.au</a>
           </p>
 
           <h2>2. What Personal Information We Collect</h2>

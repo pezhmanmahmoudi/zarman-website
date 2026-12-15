@@ -36,8 +36,24 @@ export const services: Service[] = [
 <h2>Why Use Zarman for Student Payments?</h2>
 <p>Student payments often have strict deadlines set by universities. Share the due date and payment instructions with our team before arranging the transfer. We will confirm the expected processing time and the documents needed. Any loyalty discount depends on approved transaction volume and current pricing settings.</p>
 
-<h2>How to Get Started</h2>
-<p><a href="/en/register">Register a free account</a>, complete the requested identity verification, and submit your first transaction request. Our support team is available on WhatsApp for any questions.</p>
+<h2>How to Request a Student Payment</h2>
+<ol>
+  <li><strong>Create an account:</strong> <a href="/en/register">register for free</a> and complete identity verification.</li>
+  <li><strong>Complete your profile:</strong> enter your full profile details, including your address.</li>
+  <li><strong>Submit a transaction request:</strong> attach the institution's invoice or payment link and note the payment deadline.</li>
+  <li><strong>Confirm the details:</strong> before you transfer funds, confirm the quoted rate, any fees and the expected settlement time with our team.</li>
+</ol>
+
+<h2>What Should You Prepare?</h2>
+<p>For tuition, keep the invoice or offer letter that shows the amount, the payee and the due date. For OSHC or a rental bond, keep the insurer's invoice or the lease details. Our team may ask for other documents depending on the payment.</p>
+
+<h2>Related Guides</h2>
+<ul>
+  <li><a href="/en/rates">Today's AUD to toman rate</a></li>
+  <li><a href="/en/blog/send-money-iran-to-australia">Send money from Iran to Australia: toman to AUD</a></li>
+  <li><a href="/en/blog/aud-to-irt-exchange-rate-guide">AUD to toman: how to compare transfer quotes</a></li>
+</ul>
+<p>Our support team is available on WhatsApp for any questions.</p>
 `,
   },
   {
@@ -66,8 +82,22 @@ export const services: Service[] = [
 <h2>Why Timing Matters</h2>
 <p>Many healthcare exam registrations have payment deadlines tied to exam booking windows. Share the official booking deadline, invoice and accepted payment methods with our team. Confirm availability and the expected settlement time before relying on a transfer for an exam booking.</p>
 
-<h2>Get Started</h2>
-<p><a href="/en/register">Create your account</a> and submit your first payment request. Use payee details and fee information supplied by the relevant examination or registration body, then confirm the payment requirements with our team.</p>
+<h2>How to Request an Exam or Registration Payment</h2>
+<ol>
+  <li><strong>Create an account:</strong> <a href="/en/register">register</a> and complete identity verification.</li>
+  <li><strong>Complete your profile:</strong> enter your full profile details, including your address.</li>
+  <li><strong>Submit a payment request:</strong> attach the payment link or invoice issued by the examination or registration body.</li>
+  <li><strong>Confirm the details:</strong> confirm the payment requirements, the quoted rate, any fees and the expected settlement time with our team.</li>
+</ol>
+
+<h2>What to Check Before You Pay</h2>
+<p>Use the payee details and fee information supplied by the examination or registration body. Check the currency on the invoice, the exact amount and the booking deadline, and share all three with our team when you submit your request.</p>
+
+<h2>Related Guides</h2>
+<ul>
+  <li><a href="/en/rates">Today's AUD to toman rate</a></li>
+  <li><a href="/en/blog/send-money-iran-to-australia">Send money from Iran to Australia: toman to AUD</a></li>
+</ul>
 `,
   },
   {
@@ -89,8 +119,23 @@ export const services: Service[] = [
 <h2>Compliance and Documentation</h2>
 <p>Depending on the transaction, you may be asked for source-of-funds information, sale or inheritance documents and recipient details. The required checks and documents are assessed for each request.</p>
 
+<h2>What Information Is Needed?</h2>
+<ul>
+  <li><strong>Amount and direction:</strong> how much you want to move, and whether it is from Iran to Australia or from Australia to Iran</li>
+  <li><strong>Purpose:</strong> for example a property sale, an inheritance or savings when relocating</li>
+  <li><strong>Source of funds:</strong> documents that show where the money came from</li>
+  <li><strong>Recipient:</strong> the full details of the person or account receiving the funds</li>
+</ul>
+
 <h2>Start a Large Transfer</h2>
 <p><a href="/en/register">Register</a> and complete KYC verification, then contact our team directly via WhatsApp to discuss your transfer requirements and receive a personalised quote.</p>
+
+<h2>Related Guides</h2>
+<ul>
+  <li><a href="/en/blog/send-money-iran-to-australia">Send money from Iran to Australia: toman to AUD</a></li>
+  <li><a href="/en/blog/send-money-australia-to-iran">How to send money to Iran from Australia</a></li>
+  <li><a href="/en/blog/can-you-send-money-to-iran">Can you send money to Iran from Australia?</a></li>
+</ul>
 `,
   },
   {
@@ -116,6 +161,12 @@ export const services: Service[] = [
 
 <h2>Enterprise Onboarding</h2>
 <p>Business onboarding may require company registration details, information about owners and controllers, invoices and the purpose of payments. Our team will explain the checks needed for your circumstances. <a href="/en/register">Register your business</a> or contact us to discuss your specific requirements.</p>
+
+<h2>Related Guides</h2>
+<ul>
+  <li><a href="/en/blog/can-you-send-money-to-iran">Can you send money to Iran from Australia?</a></li>
+  <li><a href="/en/rates">Today's AUD to toman rate</a></li>
+</ul>
 `,
   },
 
@@ -145,8 +196,23 @@ export const services: Service[] = [
 <h2>چرا زرمان برای پرداخت‌های دانشجویی؟</h2>
 <p>پرداخت‌های دانشجویی اغلب مهلت‌های سختی دارند. پیش از حواله، مهلت و اطلاعات پرداخت را به تیم ما ارائه کنید تا زمان مورد انتظار پردازش و مدارک موردنیاز مشخص شود.</p>
 
-<h2>چگونه شروع کنم؟</h2>
-<p><a href="/fa/register">ثبت‌نام رایگان</a> کنید، احراز هویت را تکمیل نمایید و اولین درخواست تراکنش خود را ثبت کنید.</p>
+<h2>چگونه درخواست پرداخت دانشجویی ثبت کنم؟</h2>
+<ol>
+  <li><strong>ساخت حساب:</strong> در زرمان <a href="/fa/register">ثبت‌نام رایگان</a> کنید و احراز هویت را کامل کنید.</li>
+  <li><strong>تکمیل پروفایل:</strong> اطلاعات پروفایل خود را، از جمله نشانی، کامل وارد کنید.</li>
+  <li><strong>ثبت درخواست:</strong> درخواست تراکنش را ثبت کنید و فاکتور یا لینک پرداخت دانشگاه را همراه با مهلت پرداخت بفرستید.</li>
+  <li><strong>تأیید جزئیات:</strong> پیش از واریز، نرخ، کارمزد احتمالی و زمان تقریبی تسویه را با تیم زرمان تأیید کنید.</li>
+</ol>
+
+<h2>چه مدارکی آماده کنم؟</h2>
+<p>اگر شهریه می‌پردازید، فاکتور یا نامه پذیرش دانشگاه را که مبلغ، گیرنده و مهلت پرداخت در آن آمده است آماده کنید. برای بیمه OSHC یا ودیعه اجاره هم صورت‌حساب شرکت بیمه یا مشخصات قرارداد اجاره را آماده داشته باشید. ممکن است تیم ما بسته به نوع پرداخت، مدارک دیگری هم بخواهد.</p>
+
+<h2>راهنماهای مرتبط</h2>
+<ul>
+  <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
+  <li><a href="/fa/blog/enteghal-pool-az-iran-be-australia">انتقال پول از ایران به استرالیا؛ تومان به دلار</a></li>
+  <li><a href="/fa/blog/rahnamaye-nerkh-aud-irt">نرخ دلار استرالیا به تومان؛ راهنمای مقایسه هزینه حواله</a></li>
+</ul>
 `,
   },
   {
@@ -175,8 +241,22 @@ export const services: Service[] = [
 <h2>چرا زمان‌بندی مهم است؟</h2>
 <p>بسیاری از ثبت‌نام‌های آزمون پزشکی مهلت‌های سختی دارند. مهلت رسمی ثبت‌نام، فاکتور و روش‌های پرداخت را با تیم ما در میان بگذارید. پیش از اتکا به حواله برای رزرو آزمون، امکان پرداخت و زمان مورد انتظار تسویه را تأیید کنید.</p>
 
-<h2>شروع کنید</h2>
-<p><a href="/fa/register">حساب کاربری بسازید</a> و اولین درخواست پرداخت را ثبت کنید.</p>
+<h2>چگونه درخواست پرداخت آزمون یا رجیستری ثبت کنم؟</h2>
+<ol>
+  <li><strong>ساخت حساب:</strong> در زرمان <a href="/fa/register">حساب کاربری بسازید</a> و احراز هویت را کامل کنید.</li>
+  <li><strong>تکمیل پروفایل:</strong> اطلاعات پروفایل خود را، از جمله نشانی، کامل وارد کنید.</li>
+  <li><strong>ثبت درخواست:</strong> درخواست تراکنش را ثبت کنید و لینک پرداخت یا فاکتوری را که سازمان آزمون یا رجیستری صادر کرده است بفرستید.</li>
+  <li><strong>تأیید جزئیات:</strong> شرایط پرداخت، نرخ، کارمزد احتمالی و زمان تقریبی تسویه را با تیم زرمان تأیید کنید.</li>
+</ol>
+
+<h2>پیش از پرداخت چه چیزهایی را بررسی کنم؟</h2>
+<p>مشخصات گیرنده و مبلغ را فقط از سایت یا فاکتور رسمی سازمان آزمون یا رجیستری بردارید. واحد ارز فاکتور، مبلغ دقیق و مهلت رزرو آزمون را بررسی کنید و هر سه را هنگام ثبت درخواست برای تیم ما بفرستید.</p>
+
+<h2>راهنماهای مرتبط</h2>
+<ul>
+  <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
+  <li><a href="/fa/blog/enteghal-pool-az-iran-be-australia">انتقال پول از ایران به استرالیا؛ تومان به دلار</a></li>
+</ul>
 `,
   },
   {
@@ -198,8 +278,23 @@ export const services: Service[] = [
 <h2>مستندات و انطباق قانونی</h2>
 <p>بسته به تراکنش، ممکن است اطلاعات منشأ وجه، مدارک فروش یا ارث و مشخصات گیرنده درخواست شود. بررسی‌ها و مدارک موردنیاز برای هر درخواست تعیین می‌شود.</p>
 
+<h2>برای بررسی درخواست چه اطلاعاتی لازم است؟</h2>
+<ul>
+  <li><strong>مبلغ و جهت حواله:</strong> چه مبلغی را می‌خواهید منتقل کنید و حواله از ایران به استرالیاست یا از استرالیا به ایران</li>
+  <li><strong>هدف حواله:</strong> برای نمونه فروش ملک، دریافت ارث یا انتقال پس‌انداز هنگام مهاجرت</li>
+  <li><strong>منشأ وجه:</strong> مدارکی که نشان می‌دهد پول از کجا به دست آمده است</li>
+  <li><strong>گیرنده:</strong> مشخصات کامل شخص یا حسابی که وجه را دریافت می‌کند</li>
+</ul>
+
 <h2>شروع انتقال سرمایه</h2>
 <p><a href="/fa/register">ثبت‌نام</a> کنید و احراز هویت را تکمیل نمایید، سپس از طریق واتساپ با تیم ما تماس بگیرید تا نرخ شخصی‌سازی‌شده دریافت کنید.</p>
+
+<h2>راهنماهای مرتبط</h2>
+<ul>
+  <li><a href="/fa/blog/enteghal-pool-az-iran-be-australia">انتقال پول از ایران به استرالیا؛ تومان به دلار</a></li>
+  <li><a href="/fa/blog/havaleh-az-australia-be-iran">انتقال پول از استرالیا به ایران؛ مراحل و زمان حواله</a></li>
+  <li><a href="/fa/blog/karmozd-va-saghf-enteghal-pool">کارمزد و سقف انتقال پول از استرالیا به ایران</a></li>
+</ul>
 `,
   },
   {
@@ -225,6 +320,12 @@ export const services: Service[] = [
 
 <h2>ورود مشتریان سازمانی</h2>
 <p>برای پذیرش مشتری تجاری ممکن است اطلاعات ثبت شرکت، مالکان و کنترل‌کنندگان، فاکتورها و هدف پرداخت‌ها درخواست شود. تیم ما بررسی‌های لازم برای شرایط شما را توضیح می‌دهد. <a href="/fa/register">کسب‌وکار خود را ثبت</a> کنید یا برای بحث درباره نیازهای خاص با ما تماس بگیرید.</p>
+
+<h2>راهنماهای مرتبط</h2>
+<ul>
+  <li><a href="/fa/blog/karmozd-va-saghf-enteghal-pool">کارمزد و سقف انتقال پول از استرالیا به ایران</a></li>
+  <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
+</ul>
 `,
   },
 ];
