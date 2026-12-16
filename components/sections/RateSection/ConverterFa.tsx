@@ -3,6 +3,7 @@
 import { formatLocalizedNumber, normaliseAmountDigits, localiseAmountDraft } from "@/lib/numbers";
 
 import React, { useState } from "react";
+import FeeChangeNotice from "@/components/ui/FeeChangeNotice/FeeChangeNotice";
 import { useParams } from "next/navigation";
 import styles from "./ConverterFa.module.css";
 import Button from "@/components/ui/Button/Button";
@@ -217,6 +218,7 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.notesContainer}>
+        <FeeChangeNotice locale={locale} tone="dark" />
         <div className={styles.noteItem}>
           <Info size={16} strokeWidth={2} />
           <span>{isEn ? "This is an estimate. Review your final rate, fees and recipient amount before confirming a request." : "این مبلغ برآورد است. نرخ نهایی، کارمزد و مبلغ دریافتی را پیش از تأیید درخواست بررسی کنید."}</span>

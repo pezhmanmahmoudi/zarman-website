@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { Check, ServerCrash, PauseCircle } from "lucide-react";
 import { DashboardIdentityCard } from "./DashboardIdentityCard";
+import FeeChangeNotice from "@/components/ui/FeeChangeNotice/FeeChangeNotice";
 import { DashboardLottieScene } from "./DashboardLottieScene";
 import { TransferRecipientPicker, EDUCATION_RECIPIENT_ID } from "./TransferRecipientPicker";
 import { InstitutionPaymentFields, type InstitutionPaymentErrors } from "./InstitutionPaymentFields";
@@ -488,6 +489,7 @@ export function DashboardRequestHub({
                 <div role="group" aria-label={t.hub.txType} className={transfer.routeGrid}>{(["sell_aud", "buy_aud"] as const).map(direction => <button key={direction} type="button" disabled={isSubmitting} aria-pressed={txType === direction} onClick={() => setTxType(direction)} className={transfer.routeButton}>{direction === "sell_aud" ? text("Australia to Iran", "استرالیا به ایران") : text("Iran to Australia", "ایران به استرالیا")}</button>)}</div>
                 <div className={transfer.amountGrid}>{(txType === "sell_aud" ? ["aud", "toman"] as const : ["toman", "aud"] as const).map(amountField)}</div>
                 {appliedFee > 0 && <p className="m-0 text-xs leading-relaxed text-[#626a76]">{txType === "buy_aud" ? t.hub.feeAddedBuy.replace("{{fee}}", formatNumberUI(financeConfig.applied_fee, locale)) : t.hub.feeDeductedSell.replace("{{fee}}", formatNumberUI(financeConfig.applied_fee, locale))}</p>}
+                <FeeChangeNotice locale={locale} />
               </>}
               {step === 1 && <>
                 <TransferRecipientPicker key={recipientDirection} recipients={filteredRecipients} direction={recipientDirection} selectedId={selectedRecipientId} locale={locale} status={recipientStatus} disabled={isSubmitting} onSelect={handleRecipientChange} onAdd={() => handleRecipientChange(NEW_RECIPIENT_VALUE)} onAddSelf={() => handleRecipientChange(SELF_DESTINATION_RECIPIENT_VALUE)} onRetry={() => { setRecipientStatus("loading"); setRecipientAttempt(value => value + 1); }}/>

@@ -52,6 +52,7 @@ const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id
   if (id === "@/lib/requests/quote-money") return quoteMoney;
   if (id === "@/lib/constants/contact") return { buildWhatsAppUrl: () => "" };
   if (id === "@/components/ui/SelectBox/SelectBox") return { SelectBox: () => null };
+  if (id === "@/components/ui/FeeChangeNotice/FeeChangeNotice") return { __esModule: true, default: () => null };
   if (id === "@/components/ui/Button/Button") {
     return { default: ({ children, disabled }) => React.createElement("button", { disabled }, children), __esModule: true };
   }
