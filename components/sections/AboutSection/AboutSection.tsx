@@ -4,7 +4,7 @@ import React, { useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import Reveal, { useNearView } from "@/components/ui/Reveal/Reveal";
 import styles from "./About.module.css";
 import Button from "@/components/ui/Button/Button";
 import { WHATSAPP_MESSAGE_TRANSFER_HELP, buildWhatsAppUrl } from "@/lib/constants/contact";
@@ -27,7 +27,7 @@ const AboutGlobe = dynamic(() => import("./AboutGlobe"), {
 // with the page; the placeholder keeps the same box so nothing shifts.
 function NearbyAboutGlobe() {
   const ref = useRef<HTMLDivElement>(null);
-  const near = useInView(ref, { once: true, margin: "800px 0px" });
+  const near = useNearView(ref, { margin: "800px 0px" });
 
   return (
     <div ref={ref} style={{ width: "100%", height: "100%" }}>
@@ -40,11 +40,8 @@ function NearbyAboutGlobe() {
   );
 }
 
-const EASE = [0.16, 1, 0.3, 1] as const;
-const VIEWPORT = { once: true, amount: 0.45 } as const;
 
 export default function About() {
-  const reduceMotion = useReducedMotion();
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
 
@@ -64,32 +61,35 @@ export default function About() {
 
             <div className={`${styles.layoutGrid} ${isEn ? styles.layoutGridEn : ""}`}>
               <div className={`${styles.contentArea} ${isEn ? styles.contentAreaEn : ""}`}>
-                <motion.span
+                <Reveal
+                  as="span"
                   className={styles.highlightText}
-                  viewport={VIEWPORT}
-                  initial={reduceMotion ? { opacity: 1, x: 0 } : { opacity: 0, x: 20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.9, ease: EASE, delay: 0.15 }}
+                  amount={0.45}
+                  from={{ x: 20 }}
+                  duration={0.9}
+                  delay={0.15}
                 >
                   {isEn ? "About Zarman" : "درباره زرمان"}
-                </motion.span>
+                </Reveal>
 
-                <motion.h2
+                <Reveal
+                  as="h2"
                   className={`${styles.mainTitle} ${isEn ? styles.mainTitleEn : ""}`}
-                  viewport={VIEWPORT}
-                  initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 40 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 1.0, ease: EASE, delay: 0.28 }}
+                  amount={0.45}
+                  from={{ y: 40 }}
+                  duration={1.0}
+                  delay={0.28}
                 >
                   {isEn ? "A Bridge of Trust Between Two Countries" : "پل اعتماد میان دو کشور"}
-                </motion.h2>
+                </Reveal>
 
-                <motion.p
+                <Reveal
+                  as="p"
                   className={`${styles.bodyText} ${isEn ? styles.bodyTextEn : ""}`}
-                  viewport={VIEWPORT}
-                  initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 26 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 1.05, ease: EASE, delay: 0.42 }}
+                  amount={0.45}
+                  from={{ y: 26 }}
+                  duration={1.05}
+                  delay={0.42}
                >
                   {isEn ? (
                     <>
@@ -104,14 +104,15 @@ export default function About() {
                       این خدمات توسط شرکت ZARMAN EXCHANGE PTY LTD با شماره ABN 70 692 742 957 ارائه می‌شود. انجام درخواست‌ها منوط به احراز هویت و بررسی تراکنش است. <Link href="/fa/about">اطلاعات شرکت و ثبت ارائه‌دهنده حواله را بخوانید.</Link>
                     </>
                   )}
-              </motion.p>
+              </Reveal>
 
-              <motion.div
+              <Reveal
+                as="div"
                 className={styles.actions}
-                viewport={VIEWPORT}
-                initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 22 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.95, ease: EASE, delay: 0.58 }}
+                amount={0.45}
+                from={{ y: 22 }}
+                duration={0.95}
+                delay={0.58}
               >
                   <Button href={`/${locale}/register`} variant="primary" size="lg" className={styles.actionBtn}>
                     {isEn ? "Get Started" : "شروع ثبت‌نام"}
@@ -127,20 +128,21 @@ export default function About() {
                   >
                     {isEn ? "Contact Us" : "تماس با ما"}
                   </Button>
-                </motion.div>
+                </Reveal>
               </div>
 
-              <motion.div
+              <Reveal
+                as="div"
                 className={`${styles.globeArea} ${isEn ? styles.globeAreaEn : ""}`}
-                viewport={{ once: true, amount: 0.25 }}
-                initial={reduceMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 1.2, ease: EASE, delay: 0.34 }}
+                amount={0.25}
+                from={{ y: 24 }}
+                duration={1.2}
+                delay={0.34}
               >
                 <div className={`${styles.globeWrapper} ${isEn ? styles.globeWrapperEn : ""}`}>
                   <NearbyAboutGlobe />
                 </div>
-              </motion.div>
+              </Reveal>
             </div>
           </div>
         </div>

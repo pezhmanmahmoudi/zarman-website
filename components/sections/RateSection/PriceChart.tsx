@@ -1,34 +1,19 @@
 "use client";
 
-import { formatLocalizedNumber } from "@/lib/numbers";
-
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import LazyPlot from "./PriceChartLazyPlot";
 import styles from "./PriceChart.module.css";
 import { useRates } from "@/context/RateContext";
 import type { ChartDataPoint } from "@/lib/rates-types";
 
-type Timeframe = "1W" | "1M" | "3M" | "1Y" | "3Y" | "ALL";
+export type Timeframe = "1W" | "1M" | "3M" | "1Y" | "3Y" | "ALL";
 
-type PreparedChartPoint = ChartDataPoint & {
+export type PreparedChartPoint = ChartDataPoint & {
   timestamp: number;
   value: number;
 };
 
-type CustomTooltipProps = {
-  active?: boolean;
-  payload?: Array<{ payload: PreparedChartPoint }>;
-  isEn: boolean;
-};
 
 const TABS_FA: Array<{ id: Timeframe; label: string }> = [
   { id: "1W", label: "۱ هفته" },
@@ -54,29 +39,8 @@ function parseDateToTimestamp(date: string) {
   return new Date(`${date}T12:00:00Z`).getTime();
 }
 
-function formatDateForTooltip(date: string) {
-  const d = new Date(`${date}T12:00:00Z`);
-  return d.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
-function formatDateForXAxis(date: string, timeframe: Timeframe) {
-  const d = new Date(`${date}T12:00:00Z`);
-  if (timeframe === "1W" || timeframe === "1M") {
-    return d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
-  } else if (timeframe === "3M" || timeframe === "1Y") {
-    return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
-  } else {
-    return d.toLocaleDateString("en-US", { year: "numeric" });
-  }
-}
 
-function formatPrice(num: number, isEn: boolean) {
-  return formatLocalizedNumber(Number(num), isEn ? "en" : "fa");
-}
 
 // 🚀 جادوی ریاضی برای حل مشکل نمودار هفتگی
 function calculateNiceTicks(rawMin: number, rawMax: number, maxTicks = 6) {
@@ -122,26 +86,6 @@ function calculateNiceTicks(rawMin: number, rawMax: number, maxTicks = 6) {
   return { min: niceMin, max: niceMax, ticks };
 }
 
-const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, isEn }) => {
-  if (active && payload && payload.length > 0) {
-    const data = payload[0].payload;
-    return (
-      <div className={styles.tooltip}>
-        <div className={styles.tooltipRow}>
-          <span className={styles.tooltipLabel}>{isEn ? "Sell Rate" : "نرخ فروش"}</span>
-          <span className={styles.tooltipDate}>
-            {formatDateForTooltip(data.date)}
-          </span>
-        </div>
-        <div className={styles.tooltipValueRow}>
-          <span className={styles.tooltipValue}>{formatPrice(data.value, isEn)}</span>
-          <span className={styles.tooltipCurrency}>{isEn ? "Toman" : "تومان"}</span>
-        </div>
-      </div>
-    );
-  }
-  return null;
-};
 
 export default function PriceChart() {
   const { locale } = useParams<{ locale: string }>();
@@ -223,80 +167,7 @@ export default function PriceChart() {
         {chartData.length === 0 ? (
           <div className={styles.emptyState}>{isEn ? "No data available for this range." : "داده‌ای برای این بازه یافت نشد."}</div>
         ) : (
-          <ResponsiveContainer width="100%" height={380}>
-            <AreaChart
-              data={chartData}
-              margin={{ top: 20, right: 0, left: 15, bottom: 5 }}
-            >
-              <defs>
-                <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-
-              <CartesianGrid
-                strokeDasharray="4 4"
-                vertical={false}
-                stroke="#1d2d47"
-              />
-
-              <XAxis
-                dataKey="date"
-                tickFormatter={(val) => formatDateForXAxis(val, timeframe)}
-                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
-                tickLine={false}
-                tickMargin={14}
-                minTickGap={40}
-                padding={{ left: 10, right: 10 }}
-                tick={{
-                  fill: "#94a3b8",
-                  fontSize: 11,
-                  fontFamily: "var(--font-primary)",
-                }}
-              />
-
-              <YAxis
-                domain={[yAxisConfig.min, yAxisConfig.max]}
-                ticks={yAxisConfig.ticks}
-                orientation="right"
-                width={75}
-                tickFormatter={(value) => formatPrice(Number(value), isEn)}
-                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
-                tickLine={false}
-                tickMargin={12}
-                tick={{
-                  fill: "#94a3b8",
-                  fontSize: 11,
-                  fontFamily: "var(--font-primary)",
-                }}
-              />
-
-              <Tooltip
-                content={<CustomTooltip isEn={isEn} />}
-                cursor={{
-                  stroke: "rgba(255, 255, 255, 0.15)",
-                  strokeWidth: 1,
-                  strokeDasharray: "4 4",
-                }}
-              />
-
-              <Area
-                type="monotone"
-                dataKey="value"
-                stroke="#4f46e5"
-                strokeWidth={2.5}
-                fill="url(#priceAreaFill)"
-                fillOpacity={1}
-                activeDot={{
-                  r: 6,
-                  fill: "#4f46e5",
-                  stroke: "#090e17",
-                  strokeWidth: 2,
-                }}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <LazyPlot data={chartData} yAxis={yAxisConfig} timeframe={timeframe} isEn={isEn} />
         )}
       </div>
     </div>

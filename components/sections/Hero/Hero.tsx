@@ -2,11 +2,9 @@
 
 import { formatLocalizedNumber } from "@/lib/numbers";
 
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { useParams } from "next/navigation";
 import Image from "next/image";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
 import Button from "@/components/ui/Button/Button";
 import { Info } from "lucide-react";
 import styles from "./Hero.module.css";
@@ -83,7 +81,6 @@ function buildSpark(data: ChartDataPoint[], isEn: boolean) {
 }
 
 export default function Hero() {
-  const heroRef = useRef<HTMLElement | null>(null);
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
   const { currentRates, chartDataDaily, isLoading } = useRates();
@@ -112,65 +109,9 @@ export default function Hero() {
     }
   })();
 
-  useGSAP(
-    () => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      // استفاده از autoAlpha به جای opacity برای کنترل هوشمند رندر در مرورگر
-      const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.8 } });
-
-      tl.fromTo(`.${styles.eyebrow}`,
-          { autoAlpha: 0, y: 20 },
-          { autoAlpha: 1, y: 0 }
-        )
-        .fromTo(`.${styles.title}`,
-          { autoAlpha: 0, y: 25 },
-          { autoAlpha: 1, y: 0 },
-          "-=0.6"
-        )
-        .fromTo(`.${styles.subtitle}`,
-          { autoAlpha: 0, y: 20 },
-          { autoAlpha: 1, y: 0 },
-          "-=0.6"
-        )
-        .fromTo(`.${styles.actions} > *`,
-          { autoAlpha: 0, y: 15 },
-          { autoAlpha: 1, y: 0, stagger: 0.15 },
-          "-=0.6"
-        )
-        .fromTo(`.${styles.stripContainer}`,
-          { autoAlpha: 0, y: 15 },
-          { autoAlpha: 1, y: 0 },
-          "-=0.6"
-        )
-        .fromTo(`.${styles.rateWidget}`,
-          { autoAlpha: 0, x: -20, scale: 0.96 },
-          { autoAlpha: 1, x: 0, scale: 1, duration: 1.2 },
-          "-=0.5"
-        )
-        .fromTo(`.${styles.clockSlot}`,
-          { autoAlpha: 0, y: 12 },
-          { autoAlpha: 1, y: 0, duration: 0.8 },
-          "-=0.8"
-        )
-        .fromTo(`.${styles.meta} > span`,
-          { autoAlpha: 0, y: 10 },
-          { autoAlpha: 1, y: 0, stagger: 0.08 },
-          "-=0.6"
-        );
-    },
-    { scope: heroRef }
-  );
 
   return (
-    <section id="hero" ref={heroRef} className={styles.hero} aria-label={isEn ? "Zarman Exchange" : "معرفی زرمان"}>
-      <noscript><style>{`
-        .${styles.hero} .${styles.eyebrow}, .${styles.hero} .${styles.title},
-        .${styles.hero} .${styles.subtitle}, .${styles.hero} .${styles.actions} > *,
-        .${styles.hero} .${styles.meta} > span, .${styles.hero} .${styles.stripContainer},
-        .${styles.hero} .${styles.rateWidget}, .${styles.hero} .${styles.clockSlot} {
-          visibility: visible !important; opacity: 1 !important; animation: none !important;
-        }
-      `}</style></noscript>
+    <section id="hero" className={styles.hero} aria-label={isEn ? "Zarman Exchange" : "معرفی زرمان"}>
       <div className={styles.wave} aria-hidden="true">
         <SilkWave mirror={!isEn} portraitStretch={0.75} />
       </div>
