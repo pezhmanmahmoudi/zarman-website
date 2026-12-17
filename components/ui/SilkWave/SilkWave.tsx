@@ -502,6 +502,9 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
   if (fallback && fallback.image) {
     return (
       <canvas
+        // A new element: the live canvas already holds a (lost) WebGL context, and a
+        // canvas can't switch to 2D drawing.
+        key="still"
         ref={stillRef}
         aria-hidden="true"
         className={className}
@@ -541,6 +544,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
 
   return (
     <canvas
+      key="live"
       ref={canvasRef}
       aria-hidden="true"
       className={className}
