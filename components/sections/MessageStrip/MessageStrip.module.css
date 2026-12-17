@@ -33,6 +33,7 @@
 .tone_lock    { --tone: #818cf8; }
 .tone_zap     { --tone: #38bdf8; }
 .tone_users   { --tone: #f472b6; }
+.tone_calendar { --tone: #fbbf24; }
 
 /* ── Card ──────────────────────────────────────────────────── */
 .card {
@@ -416,3 +417,4 @@
 .light .tone_lock    { --tone: #4f46e5; }
 .light .tone_zap     { --tone: #0284c7; }
 .light .tone_users   { --tone: #db2777; }
+.light .tone_calendar { --tone: #d97706; }

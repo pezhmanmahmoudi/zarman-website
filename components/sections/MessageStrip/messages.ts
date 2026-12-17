@@ -1,3 +1,5 @@
+import { getFeeChangeNotice } from "@/lib/fee-change-notice";
+
 /**
  * MessageStrip — configurable message list
  *
@@ -5,7 +7,8 @@
  *  • Add / remove objects from the array below.
  *  • `fa`   Persian text shown when locale === "fa"
  *  • `en`   English text shown when locale === "en"
- *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check"
+ *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check" | "calendar"
+ *    ("calendar" is for dated announcements, such as a fee change)
  *
  * The card grows to fit the longest message, so nothing is truncated; keeping
  * each string under ~90 characters keeps it to one line on desktop.
@@ -19,7 +22,8 @@ export type StripIconType =
   | "percent"
   | "lock"
   | "users"
-  | "check";
+  | "check"
+  | "calendar";
 
 export interface StripMessage {
   id: number;
@@ -28,7 +32,7 @@ export interface StripMessage {
   icon: StripIconType;
 }
 
-export const STRIP_MESSAGES: StripMessage[] = [
+const REGULAR_MESSAGES: StripMessage[] = [
   {
     id: 1,
     fa: "زرمان یک Remittance Dealer ثبت‌شده در AUSTRAC با ABN معتبر است.",
@@ -78,3 +82,15 @@ export const STRIP_MESSAGES: StripMessage[] = [
     icon: "shield",
   },
 ];
+
+// Fee-change announcement (December 2026 to January 2027): shown first while it is
+// current, then it drops out by itself (see lib/fee-change-notice.ts).
+function feeChangeMessage(): StripMessage | null {
+  const fa = getFeeChangeNotice("fa");
+  const en = getFeeChangeNotice("en");
+  return fa && en ? { id: 100, fa: fa.short, en: en.short, icon: "calendar" } : null;
+}
+
+const FEE_MESSAGE = feeChangeMessage();
+
+export const STRIP_MESSAGES: StripMessage[] = FEE_MESSAGE ? [FEE_MESSAGE, ...REGULAR_MESSAGES] : REGULAR_MESSAGES;
