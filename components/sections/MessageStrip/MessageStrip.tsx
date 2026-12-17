@@ -11,6 +11,7 @@ import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { useParams } from "next/navigation";
 import {
   BadgePercent,
+  CalendarClock,
   CircleCheck,
   Lock,
   Pause,
@@ -34,6 +35,7 @@ const ICON_MAP: Record<StripIconType, LucideIcon> = {
   lock: Lock,
   users: Users,
   check: CircleCheck,
+  calendar: CalendarClock,
 };
 
 const COUNT = STRIP_MESSAGES.length;
