@@ -10,8 +10,11 @@
  * 10–20 s per cycle.
  *
  * Performance:
- * - WebGL starts only once the browser is idle after first paint, then fades in,
- *   so it never competes with page load.
+ * - WebGL starts only after the page has loaded and the browser is idle, then
+ *   fades in, so it never competes with page load.
+ * - Browsers that render WebGL on the CPU (no graphics chip) get a pre-rendered
+ *   still of the wave (public/images/silk, made from this shader); devices that
+ *   stay under ~20 fps even at the lowest quality keep their current frame still.
  * - Pixels outside the band skip all noise work (most of the canvas is white).
  * - Fibre detail finer than ~3 screen pixels is filtered out (it would only
  *   shimmer), which also saves work.
@@ -22,7 +25,7 @@
  * - Pauses while the tab is hidden, the canvas is off-screen or the page is
  *   scrolling (so glass panels above it don't re-blur every frame mid-scroll);
  *   one still frame for users who prefer reduced motion.
- * - Falls back to a static CSS band when WebGL2 is unavailable.
+ * - Without WebGL2: the same pre-rendered still, or a CSS band where none fits.
  */
 
 import React, { useEffect, useRef, useState } from "react";
@@ -166,18 +169,52 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   return shader;
 }
 
-// Run once the browser is idle so WebGL setup never delays first paint.
+// Run once the page has finished loading and the browser is idle, so WebGL setup
+// never competes with the page's own scripts, images and first paint.
 function whenIdle(cb: () => void): () => void {
   const w = window as Window & {
     requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
     cancelIdleCallback?: (id: number) => void;
   };
-  if (w.requestIdleCallback) {
-    const id = w.requestIdleCallback(cb, { timeout: 1200 });
-    return () => w.cancelIdleCallback?.(id);
+  let idleId = 0;
+  let timer = 0;
+  const schedule = () => {
+    if (w.requestIdleCallback) idleId = w.requestIdleCallback(cb, { timeout: 1500 });
+    else timer = window.setTimeout(cb, 200);
+  };
+  if (document.readyState === "complete") schedule();
+  else window.addEventListener("load", schedule, { once: true });
+  return () => {
+    window.removeEventListener("load", schedule);
+    if (idleId) w.cancelIdleCallback?.(idleId);
+    window.clearTimeout(timer);
+  };
+}
+
+// Pre-rendered stills of this shader (first frame, default palette), used where the
+// live wave can't run. Landscape canvases all share one composition; portrait ones
+// match it only with the hero's portraitStretch of 0.75.
+function stillImageFor(canvas: HTMLCanvasElement, mirror: boolean, palette: string, narrowShift: number, portraitStretch?: number) {
+  if (palette !== SILK_PALETTE.join(",")) return undefined;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h || (narrowShift && w < 700)) return undefined;
+  const dir = mirror ? "-rtl" : "";
+  if (h < w) return `/images/silk/landscape${dir}.webp`;
+  if (h > w && portraitStretch === 0.75) return `/images/silk/portrait${dir}.webp`;
+  return undefined;
+}
+
+// Browsers without a graphics chip draw WebGL on the CPU (SwiftShader, llvmpipe).
+// There even one frame of this shader blocks the page for a few hundred ms, so
+// the pre-rendered still is shown instead.
+function isSoftwareRenderer(gl: WebGL2RenderingContext) {
+  try {
+    const info = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+  } catch {
+    return false;
   }
-  const id = window.setTimeout(cb, 200);
-  return () => window.clearTimeout(id);
 }
 
 type SilkWaveProps = {
@@ -202,9 +239,35 @@ type SilkWaveProps = {
 
 export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, portraitStretch, speed = 1, maxPixelRatio, className, style }: SilkWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [fallback, setFallback] = useState(false);
+  const stillRef = useRef<HTMLCanvasElement>(null);
+  // false: live WebGL. Otherwise a static stand-in: a pre-rendered still of the
+  // wave when one fits this canvas, else a CSS gradient band.
+  const [fallback, setFallback] = useState<false | { image?: string }>(false);
   const [ready, setReady] = useState(false);
   const paletteKey = palette.join(",");
+  const stillImage = useRef<HTMLImageElement | null>(null);
+
+  // Paint the pre-rendered still into a plain 2D canvas: as cheap as an image, and
+  // like the live wave it stays a decoration (browsers don't treat canvases as the
+  // page's main content when timing how fast it loads).
+  useEffect(() => {
+    const canvas = stillRef.current;
+    const img = stillImage.current;
+    if (!fallback || !canvas || !img) return;
+    const paint = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    paint();
+    const ro = new ResizeObserver(paint);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [fallback]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -212,6 +275,24 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
 
     let disposed = false;
     let teardown: (() => void) | null = null;
+
+    // Swap the canvas for the static stand-in once its image has loaded, then fade
+    // it in like the live wave.
+    const showStill = () => {
+      const image = stillImageFor(canvas, mirror, paletteKey, narrowShift, portraitStretch);
+      // A still that failed to load falls back to the CSS band.
+      const reveal = (img?: HTMLImageElement) => {
+        if (disposed) return;
+        stillImage.current = img ?? null;
+        setFallback({ image: img ? image : undefined });
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (!disposed) setReady(true); }));
+      };
+      if (!image) return reveal();
+      const img = new Image();
+      img.onload = () => reveal(img);
+      img.onerror = () => reveal();
+      img.src = image;
+    };
 
     const start = () => {
       if (disposed) return;
@@ -224,7 +305,12 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
         preserveDrawingBuffer: false,
       });
       if (!gl) {
-        setFallback(true);
+        showStill();
+        return;
+      }
+      if (isSoftwareRenderer(gl)) {
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        showStill();
         return;
       }
 
@@ -232,14 +318,14 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       const fs = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
       const program = gl.createProgram();
       if (!vs || !fs || !program) {
-        setFallback(true);
+        showStill();
         return;
       }
       gl.attachShader(program, vs);
       gl.attachShader(program, fs);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        setFallback(true);
+        showStill();
         return;
       }
       gl.useProgram(program);
@@ -258,7 +344,8 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       gl.uniform3fv(gl.getUniformLocation(program, "uC"), new Float32Array(paletteKey.split(",").flatMap(hexToRgb)));
       gl.clearColor(0, 0, 0, 0);
 
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // Reduced motion: one still frame, no animation loop.
+      let still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const coarse = window.matchMedia("(pointer: coarse)").matches;
       const maxDpr = Math.min(coarse ? 2 : 1.25, maxPixelRatio ?? Infinity);
       let renderScale = 1; // lowered automatically if frames are slow
@@ -274,6 +361,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       let refresh = 16.7; // measured screen refresh interval (ms)
       let skip = false;
       let slowFrames = 0;
+      let verySlow = 0;
       let sampled = 0;
 
       const resize = () => {
@@ -317,10 +405,18 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
           if (sampled < 600) {
             sampled++;
             slowFrames = dt > 25 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+            // Under ~20 fps (phones in low-power mode run at 30 fps and are fine).
+            verySlow = dt > 50 ? verySlow + 1 : Math.max(0, verySlow - 1);
             if (slowFrames > 20 && renderScale > 0.55) {
               renderScale = Math.max(0.55, renderScale - 0.15);
               slowFrames = 0;
               resize();
+            } else if (verySlow > 20 && renderScale <= 0.55) {
+              // Still too slow at the lowest quality: this device can't animate it
+              // without making the page sluggish, so keep the current frame still.
+              still = true;
+              update();
+              return;
             }
           }
         }
@@ -329,7 +425,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       };
 
       const update = () => {
-        const shouldRun = !reduceMotion && visible && onScreen && !scrolling;
+        const shouldRun = !still && visible && onScreen && !scrolling;
         if (shouldRun && !running) {
           running = true;
           last = 0;
@@ -403,6 +499,30 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
     };
   }, [mirror, paletteKey, speed, narrowShift, portraitStretch, maxPixelRatio]);
 
+  if (fallback && fallback.image) {
+    return (
+      <canvas
+        // A new element: the live canvas already holds a (lost) WebGL context, and a
+        // canvas can't switch to 2D drawing.
+        key="still"
+        ref={stillRef}
+        aria-hidden="true"
+        className={className}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          display: "block",
+          pointerEvents: "none",
+          opacity: ready ? 1 : 0,
+          transition: "opacity 0.8s ease",
+          ...style,
+        }}
+      />
+    );
+  }
+
   if (fallback) {
     const p = paletteKey.split(",");
     return (
@@ -413,6 +533,8 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
           position: "absolute",
           inset: 0,
           pointerEvents: "none",
+          opacity: ready ? 1 : 0,
+          transition: "opacity 0.8s ease",
           background: `linear-gradient(${mirror ? 245 : 115}deg, transparent 38%, ${p[0]}cc 48%, ${p[1]}cc 60%, ${p[2]}cc 72%, ${p[3]}cc 80%, transparent 88%)`,
           ...style,
         }}
@@ -422,6 +544,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
 
   return (
     <canvas
+      key="live"
       ref={canvasRef}
       aria-hidden="true"
       className={className}

@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { motion, Variants } from "framer-motion";
+import Reveal from "@/components/ui/Reveal/Reveal";
 // کامپوننت شبکه مرکزی — server-rendered, so the orb is in the first paint
 import NetworkGlobe from "./NetworkGlobe";
 import styles from "./ServiceSection.module.css";
@@ -107,25 +107,9 @@ const SERVICES_EN: ServiceItem[] = [
   },
 ];
 
-const EASE = [0.16, 1, 0.3, 1] as const;
-
-/* Animations */
-const highlightAnim = {
-  "data-service-reveal": "",
-  initial: { opacity: 0, y: 15, filter: "blur(8px)" },
-  whileInView: { opacity: 1, y: 0, filter: "blur(0px)" },
-};
-
-const cardVariants: Variants = {
-  hidden: { opacity: 0, y: 20, scale: 0.98, filter: "blur(8px)" },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    filter: "blur(0px)",
-    transition: { duration: 0.85, ease: EASE },
-  },
-};
+/* Animations: headings rise out of a soft blur; cards also grow slightly. */
+const HEADING_FROM = { y: 15, blur: 8 };
+const CARD_FROM = { y: 20, scale: 0.98, blur: 8 };
 
 export default function Services() {
   const { locale } = useParams<{ locale: string }>();
@@ -143,35 +127,41 @@ export default function Services() {
         {/* ===== Header ===== */}
         {/* 👈 className changed to styles.header */}
         <header className={styles.header}>
-          <motion.p
+          <Reveal
+            as="p"
             className={styles.eyebrow}
-            {...highlightAnim}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: EASE }}
+            data-service-reveal=""
+            from={HEADING_FROM}
+            duration={0.8}
+            delay={0}
           >
             {isEn ? "Our Specialised Services" : "خدمات ویژه ما"}
-          </motion.p>
+          </Reveal>
 
-          <motion.h2
+          <Reveal
+            as="h2"
             id="services-title"
             className={styles.title}
-            {...highlightAnim}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.1 }}
+            data-service-reveal=""
+            from={HEADING_FROM}
+            duration={0.8}
+            delay={0.1}
           >
             {isEn ? "Zarman Financial Ecosystem" : "اکوسیستم مالی زرمان"}
-          </motion.h2>
+          </Reveal>
 
-          <motion.p
+          <Reveal
+            as="p"
             className={styles.subtitle}
-            {...highlightAnim}
-            viewport={{ once: true }}
-            transition={{ duration: 0.8, ease: EASE, delay: 0.2 }}
+            data-service-reveal=""
+            from={HEADING_FROM}
+            duration={0.8}
+            delay={0.2}
           >
             {isEn
               ? "A smart, secure path for capital transfers and currency payments to Australia."
               : "مسیری هوشمند و امن برای انتقال سرمایه و پرداخت‌های ارزی به استرالیا."}
-          </motion.p>
+          </Reveal>
         </header>
 
         <div className={styles.stage}>
@@ -198,22 +188,22 @@ export default function Services() {
                 i === 0 ? styles.tl : i === 1 ? styles.tr : i === 2 ? styles.bl : styles.br;
 
               return (
-                <motion.article
+                <Reveal
+                  as="article"
                   key={s.title}
                   className={`${styles.item} ${posClass}`}
                   data-service-reveal=""
-                  variants={cardVariants}
-                  initial="hidden"
-                  whileInView="visible"
-                  viewport={{ once: true, amount: 0.35 }}
-                  transition={{ delay: 0.15 + i * 0.1 }}
+                  from={CARD_FROM}
+                  amount={0.35}
+                  duration={0.85}
+                  delay={0.15 + i * 0.1}
                 >
                   <div className={styles.iconOrb} aria-hidden="true">
                     <Icon />
                   </div>
                   <h3 className={styles.itemTitle}><Link href={`/${locale}/services/${s.slug}`} className={styles.serviceLink}>{s.title}</Link></h3>
                   <p className={styles.itemText}>{s.text}</p>
-                </motion.article>
+                </Reveal>
               );
             })}
           </div>
@@ -231,49 +221,55 @@ export default function Services() {
               </div>
 
               {/* ===== Mobile header ===== */}
-              <motion.p
+              <Reveal
+                as="p"
                 className={styles.eyebrow}
-                {...highlightAnim}
-                viewport={{ once: true }}
-                transition={{ duration: 0.78, ease: EASE }}
+                data-service-reveal=""
+                from={HEADING_FROM}
+                duration={0.78}
+                delay={0}
               >
                 {isEn ? "Our Specialised Services" : "خدمات ویژه ما"}
-              </motion.p>
+              </Reveal>
               
-              <motion.h2
+              <Reveal
+                as="h2"
                 className={styles.mobileTitle}
-                {...highlightAnim}
-                viewport={{ once: true }}
-                transition={{ duration: 0.78, ease: EASE, delay: 0.1 }}
+                data-service-reveal=""
+                from={HEADING_FROM}
+                duration={0.78}
+                delay={0.1}
               >
                 {isEn ? "Zarman Financial Ecosystem" : "اکوسیستم مالی زرمان"}
-              </motion.h2>
+              </Reveal>
 
-              <motion.p
+              <Reveal
+                as="p"
                 className={styles.mobileText}
-                {...highlightAnim}
-                viewport={{ once: true }}
-                transition={{ duration: 0.78, ease: EASE, delay: 0.2 }}
+                data-service-reveal=""
+                from={HEADING_FROM}
+                duration={0.78}
+                delay={0.2}
               >
                 {isEn
                   ? "A smart, secure path for capital transfers and currency payments to Australia."
                   : "مسیری هوشمند و امن برای انتقال سرمایه و پرداخت‌های ارزی به استرالیا."}
-              </motion.p>
+              </Reveal>
             </div>
 
             <div className={styles.mobileList}>
               {SERVICES.map((s, idx) => {
                 const Icon = s.Icon;
                 return (
-                  <motion.div
+                  <Reveal
+                    as="div"
                     key={s.title}
                     className={styles.mobileRow}
                     data-service-reveal=""
-                    variants={cardVariants}
-                    initial="hidden"
-                    whileInView="visible"
-                    viewport={{ once: true, amount: 0.2 }}
-                    transition={{ delay: 0.15 + idx * 0.1 }}
+                    from={CARD_FROM}
+                    amount={0.2}
+                    duration={0.85}
+                    delay={0.15 + idx * 0.1}
                   >
                     <div className={styles.mobileIcon} aria-hidden="true">
                       <Icon />
@@ -282,7 +278,7 @@ export default function Services() {
                       <h3 className={styles.mobileRowTitle}><Link href={`/${locale}/services/${s.slug}`} className={styles.serviceLink}>{s.title}</Link></h3>
                       <p className={styles.mobileRowText}>{s.text}</p>
                     </div>
-                  </motion.div>
+                  </Reveal>
                 );
               })}
             </div>

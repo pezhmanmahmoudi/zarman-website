@@ -7,11 +7,12 @@ import { supabase } from "@/lib/supabase";
 
 import { DASHBOARD_AUTO_REFRESH_MS, dashboardRefreshDue } from "@/lib/dashboard/refresh-policy";
 
-export function useDashboardRequests({ autoRefresh: autoRefreshEnabled = true, overview = false }: { autoRefresh?: boolean; overview?: boolean } = {}) {
-  const [requests, setRequests] = useState<ExchangeRequest[]>([]);
-  const [loading, setLoading] = useState(true), [refreshing, setRefreshing] = useState(false), [error, setError] = useState(false);
+/** `initial`: requests already read during the server render; the first fetch is then skipped. */
+export function useDashboardRequests({ autoRefresh: autoRefreshEnabled = true, overview = false, initial }: { autoRefresh?: boolean; overview?: boolean; initial?: ExchangeRequest[] | null } = {}) {
+  const [requests, setRequests] = useState<ExchangeRequest[]>(() => initial ?? []);
+  const [loading, setLoading] = useState(!initial), [refreshing, setRefreshing] = useState(false), [error, setError] = useState(false);
   const active = useRef(false), generation = useRef(0), pending = useRef(false);
-  const lastRefresh = useRef(0);
+  const lastRefresh = useRef(0), skipFirstFetch = useRef(Boolean(initial));
   const stop = useCallback(() => { active.current = false; ++generation.current; pending.current = false; }, []);
   const refresh = useCallback(async () => {
     if (pending.current) return;
@@ -30,7 +31,9 @@ export function useDashboardRequests({ autoRefresh: autoRefreshEnabled = true, o
     if (document.visibilityState === "visible" && dashboardRefreshDue(lastRefresh.current)) void refresh();
   }, [refresh]);
   useEffect(() => {
-    active.current = true; pending.current = false; void refresh();
+    active.current = true; pending.current = false;
+    if (skipFirstFetch.current) { skipFirstFetch.current = false; lastRefresh.current = Date.now(); }
+    else void refresh();
     if (!autoRefreshEnabled) return stop;
     const onVisible = autoRefresh;
     const timer = window.setInterval(onVisible, DASHBOARD_AUTO_REFRESH_MS);

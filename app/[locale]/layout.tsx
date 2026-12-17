@@ -14,7 +14,7 @@ import { SITE_URL, socialImage } from "@/lib/seo";
 // "Install app" button without suppressing the browser's own install UI.
 const INSTALL_PROMPT_CAPTURE = `addEventListener("beforeinstallprompt",function(e){window.__zarmanInstallPrompt=e;dispatchEvent(new Event("zarman:installable"))});addEventListener("appinstalled",function(){window.__zarmanInstallPrompt=null;dispatchEvent(new Event("zarman:installable"))});`;
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-en", display: "swap" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-en", display: "swap", preload: false });
 
 export const viewport: Viewport = {
   width: "device-width", initialScale: 1, themeColor: "#080B12",

@@ -1,8 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/app/[locale]/dashboard/dashboard.types";
+import type { DashboardOverviewData } from "@/lib/dashboard/overview-read";
 
 export type ApprovedSummary = { volume: number; count: number };
-export type DashboardInitialAccount = { profile: Profile; approved: ApprovedSummary };
+/** `overview`: the overview's first data, read during the server render (optional). */
+export type DashboardInitialAccount = { profile: Profile; approved: ApprovedSummary; overview?: DashboardOverviewData };
 
 const SUMMARY_BATCH = 1000;
 

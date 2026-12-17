@@ -42,7 +42,10 @@ export function DashboardOverview({ volume, completedCount, baseBuyRate, baseSel
   volume: number; completedCount: number; baseBuyRate: number | null; baseSellRate: number | null;
 }) {
   const locale = useLocale(), fa = locale === "fa", copy = dashboardCopy[locale];
-  const { profile, motionEnabled = true } = useDashboard(), feed = useDashboardRequests({ overview: true });
+  const { profile, motionEnabled = true, takeInitialOverview } = useDashboard();
+  // The first overview of a visit arrives with its data from the server render.
+  const [seed] = useState(() => takeInitialOverview?.() ?? null);
+  const feed = useDashboardRequests({ overview: true, initial: seed?.requests });
   const active = filterDashboardRequests(feed.requests, "active", "");
   // Read once per visit, so a finished transfer stays visible until the customer leaves the overview.
   const [seenBefore] = useState(() => typeof window === "undefined" ? [] : readSeenFinished());
@@ -72,7 +75,7 @@ export function DashboardOverview({ volume, completedCount, baseBuyRate, baseSel
     </DashboardReveal>
     <BentoGrid className="items-stretch gap-5 lg:grid-cols-2 2xl:grid-cols-3">
       <RecentActivityList {...feed} locale={locale} motionEnabled={motionEnabled} />
-      <DashboardOverviewRecipients locale={locale} ownerId={profile?.id} motionEnabled={motionEnabled} />
+      <DashboardOverviewRecipients locale={locale} ownerId={profile?.id} motionEnabled={motionEnabled} initial={seed?.recipients} />
       <div className="min-w-0 lg:col-span-2 2xl:col-span-1"><DashboardLoyaltyCard volume={volume} savings={Number(profile?.loyalty_discount_toman || 0)} motionEnabled={motionEnabled} {...loyaltyRates} /></div>
     </BentoGrid>
   </div>;

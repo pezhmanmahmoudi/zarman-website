@@ -110,5 +110,8 @@ export function useDashboardData(initial?: DashboardInitialAccount | null) {
       window.removeEventListener("storage", onStorage); window.removeEventListener("pageshow", onPageShow);
     };
   }, [refresh, locale, invalidate]);
-  return { profile, approvedVolume: approved.volume, approvedCount: approved.count, loading, sessionChecked, signedOut, error, refresh, acknowledgeIdentityNotice };
+  // Handed to the overview once; later visits to the tab fetch fresh data.
+  const initialOverview = useRef(initial?.overview ?? null);
+  const takeInitialOverview = useCallback(() => { const value = initialOverview.current; initialOverview.current = null; return value; }, []);
+  return { profile, takeInitialOverview, approvedVolume: approved.volume, approvedCount: approved.count, loading, sessionChecked, signedOut, error, refresh, acknowledgeIdentityNotice };
 }

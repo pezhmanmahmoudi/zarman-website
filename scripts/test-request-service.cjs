@@ -223,6 +223,7 @@ function harness(overrides = {}) {
     "@/lib/payments/institutions": institutions,
     "@/lib/payments/account-access": accountAccess,
     "@/lib/dashboard/activity": activity,
+    "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db } }),
     "@/lib/dashboard/paging": paging,
     "next/server": { after: callback => { state.after = (state.after || []).concat(callback); } },
     "@/lib/notifications/telegram": { newRequestTelegramMessage: request => `New request ${request.reference_code || ""}`, sendTelegramAdminMessage: async (...args) => { state.telegram = (state.telegram || []).concat([args]); } },

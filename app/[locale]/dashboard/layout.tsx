@@ -8,6 +8,7 @@ import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DashboardLoading } from "@/components/dashboard/DashboardLoading";
 import { createSupabaseServerComponentClient } from "@/lib/supabase-server";
 import { readApprovedSummary, type DashboardInitialAccount } from "@/lib/dashboard/approved-summary";
+import { readOverviewRequests, readRecentRecipients, serviceDatabase, type DashboardOverviewData } from "@/lib/dashboard/overview-read";
 import { isProfileSuspended, normalizeProfileKycStatus } from "@/lib/kyc/status";
 import type { Profile } from "./dashboard.types";
 import styles from "@/styles/dashboard/DashboardShell.module.css";
@@ -36,7 +37,9 @@ async function DashboardBootstrap({ children }: { children: ReactNode }) {
   ]);
 
   return (
-    <MarketProviders initialData={rateSnapshot} initialFinanceConfig={financeConfig}>
+    // The dashboard shows today's rates but no price chart: leave out the ~1,450 days
+    // of rate history so they aren't sent inside every dashboard page.
+    <MarketProviders initialData={{ ...rateSnapshot, chartDataDaily: [] }} initialFinanceConfig={financeConfig}>
       <Suspense fallback={<DashboardLoading fullPage />}><DashboardShell initialAccount={initialAccount}>{children}</DashboardShell></Suspense>
     </MarketProviders>
   );
@@ -49,16 +52,29 @@ async function readInitialAccount(): Promise<DashboardInitialAccount | null> {
     const { data } = await supabase.auth.getClaims();
     const userId = data?.claims?.sub;
     if (!userId) return null;
-    const [profileRes, approved] = await Promise.all([
+    const [profileRes, approved, overview] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).single(),
       readApprovedSummary(supabase, userId),
+      readInitialOverview(userId),
     ]);
     if (profileRes.error || !profileRes.data) return null;
     const profile = normalizeProfileKycStatus(profileRes.data as Profile);
     if (isProfileSuspended(profile)) {
       return { profile, approved: { volume: 0, count: 0 } };
     }
-    return { profile, approved };
+    return { profile, approved, ...(overview ? { overview } : {}) };
+  } catch {
+    return null;
+  }
+}
+
+/** The overview's requests and recipients, read in the same pass so the first view
+ *  needs no further round trips. Optional: the overview loads them itself if this fails. */
+async function readInitialOverview(userId: string): Promise<DashboardOverviewData | null> {
+  try {
+    const db = serviceDatabase();
+    const [requests, recipients] = await Promise.all([readOverviewRequests(db, userId), readRecentRecipients(db, userId)]);
+    return { requests, recipients };
   } catch {
     return null;
   }

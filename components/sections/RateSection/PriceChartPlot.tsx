@@ -1,0 +1,158 @@
+"use client";
+
+// The recharts drawing of the price-trend card. Loaded on its own (see
+// PriceChartLazyPlot) so the ~100 KB chart library is not part of the page's
+// first download.
+import React from "react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { formatLocalizedNumber } from "@/lib/numbers";
+import styles from "./PriceChart.module.css";
+import type { PreparedChartPoint, Timeframe } from "./PriceChart";
+
+type CustomTooltipProps = {
+  active?: boolean;
+  payload?: Array<{ payload: PreparedChartPoint }>;
+  isEn: boolean;
+};
+
+function formatDateForTooltip(date: string) {
+  const d = new Date(`${date}T12:00:00Z`);
+  return d.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function formatDateForXAxis(date: string, timeframe: Timeframe) {
+  const d = new Date(`${date}T12:00:00Z`);
+  if (timeframe === "1W" || timeframe === "1M") {
+    return d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+  } else if (timeframe === "3M" || timeframe === "1Y") {
+    return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+  } else {
+    return d.toLocaleDateString("en-US", { year: "numeric" });
+  }
+}
+
+function formatPrice(num: number, isEn: boolean) {
+  return formatLocalizedNumber(Number(num), isEn ? "en" : "fa");
+}
+
+const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, isEn }) => {
+  if (active && payload && payload.length > 0) {
+    const data = payload[0].payload;
+    return (
+      <div className={styles.tooltip}>
+        <div className={styles.tooltipRow}>
+          <span className={styles.tooltipLabel}>{isEn ? "Sell Rate" : "نرخ فروش"}</span>
+          <span className={styles.tooltipDate}>
+            {formatDateForTooltip(data.date)}
+          </span>
+        </div>
+        <div className={styles.tooltipValueRow}>
+          <span className={styles.tooltipValue}>{formatPrice(data.value, isEn)}</span>
+          <span className={styles.tooltipCurrency}>{isEn ? "Toman" : "تومان"}</span>
+        </div>
+      </div>
+    );
+  }
+  return null;
+};
+
+export default function PriceChartPlot({
+  data: chartData,
+  yAxis: yAxisConfig,
+  timeframe,
+  isEn,
+}: {
+  data: PreparedChartPoint[];
+  yAxis: { min: number; max: number; ticks: number[] };
+  timeframe: Timeframe;
+  isEn: boolean;
+}) {
+  return (
+          <ResponsiveContainer width="100%" height={380}>
+            <AreaChart
+              data={chartData}
+              margin={{ top: 20, right: 0, left: 15, bottom: 5 }}
+            >
+              <defs>
+                <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.5} />
+                  <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+
+              <CartesianGrid
+                strokeDasharray="4 4"
+                vertical={false}
+                stroke="#1d2d47"
+              />
+
+              <XAxis
+                dataKey="date"
+                tickFormatter={(val) => formatDateForXAxis(val, timeframe)}
+                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
+                tickLine={false}
+                tickMargin={14}
+                minTickGap={40}
+                padding={{ left: 10, right: 10 }}
+                tick={{
+                  fill: "#94a3b8",
+                  fontSize: 11,
+                  fontFamily: "var(--font-primary)",
+                }}
+              />
+
+              <YAxis
+                domain={[yAxisConfig.min, yAxisConfig.max]}
+                ticks={yAxisConfig.ticks}
+                orientation="right"
+                width={75}
+                tickFormatter={(value) => formatPrice(Number(value), isEn)}
+                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
+                tickLine={false}
+                tickMargin={12}
+                tick={{
+                  fill: "#94a3b8",
+                  fontSize: 11,
+                  fontFamily: "var(--font-primary)",
+                }}
+              />
+
+              <Tooltip
+                content={<CustomTooltip isEn={isEn} />}
+                cursor={{
+                  stroke: "rgba(255, 255, 255, 0.15)",
+                  strokeWidth: 1,
+                  strokeDasharray: "4 4",
+                }}
+              />
+
+              <Area
+                type="monotone"
+                dataKey="value"
+                stroke="#4f46e5"
+                strokeWidth={2.5}
+                fill="url(#priceAreaFill)"
+                fillOpacity={1}
+                activeDot={{
+                  r: 6,
+                  fill: "#4f46e5",
+                  stroke: "#090e17",
+                  strokeWidth: 2,
+                }}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+  );
+}
