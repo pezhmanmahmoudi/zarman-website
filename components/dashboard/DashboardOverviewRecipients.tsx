@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DashboardTabLink as Link } from "./DashboardTabLink";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getRecentRecipients } from "@/app/actions/transaction.actions";
@@ -29,12 +29,17 @@ function RecipientRow({ recipient, locale, shadeIndex }: { recipient: RecipientP
   </div>;
 }
 
-export function DashboardOverviewRecipients({ locale, ownerId, motionEnabled }: { locale: "fa" | "en"; ownerId?: string; motionEnabled: boolean }) {
+export function DashboardOverviewRecipients({ locale, ownerId, motionEnabled, initial }: { locale: "fa" | "en"; ownerId?: string; motionEnabled: boolean; initial?: RecipientPreview[] }) {
   const fa = locale === "fa";
-  const [state, setState] = useState<{ ownerId?: string; rows: RecipientPreview[]; status: "loading" | "ready" | "error" }>({ ownerId, rows: [], status: "loading" });
+  const seeded = Boolean(initial && ownerId && initial.every(row => row.user_id === ownerId));
+  const [state, setState] = useState<{ ownerId?: string; rows: RecipientPreview[]; status: "loading" | "ready" | "error" }>(() =>
+    seeded && initial ? { ownerId, rows: initial.slice(0, 2), status: "ready" } : { ownerId, rows: [], status: "loading" });
+  // This customer's rows already came with the server render: skip the first read.
+  const seededOwner = useRef(seeded ? ownerId : undefined);
   useEffect(() => {
     let active = true;
     if (!ownerId) return;
+    if (seededOwner.current === ownerId) { seededOwner.current = undefined; return; }
     getRecentRecipients().then(result => {
       if (!active) return;
       setState("data" in result && result.data ? { ownerId, rows: result.data.slice(0, 2), status: "ready" } : { ownerId, rows: [], status: "error" });

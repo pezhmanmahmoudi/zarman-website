@@ -5,6 +5,7 @@ import { applyPromoCode, checkPromoEligibility, toPromoCodeData } from "@/lib/pr
 import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 import type { Recipient, Transaction } from "@/app/[locale]/dashboard/dashboard.types";
 import { normalizeRecipientInput } from "@/lib/dashboard/recipient-input";
+import { readRecentRecipients } from "@/lib/dashboard/overview-read";
 import { cleanSearchTerm, DASHBOARD_PAGE_SIZE, ilikeAny, requestedPage } from "@/lib/dashboard/paging";
 
 const supabaseAdmin = createClient(
@@ -175,15 +176,7 @@ export async function getRecipientPage(input: { direction?: string; search?: str
 export async function getRecentRecipients() {
   try {
     const authenticatedUserId = await getAuthenticatedUserId();
-    const { data, error } = await supabaseAdmin
-      .from("recipients")
-      .select("id,user_id,direction,label,account_name,full_name,bank_name,bank_city,created_at")
-      .eq("user_id", authenticatedUserId)
-      .is("archived_at", null)
-      .order("created_at", { ascending: false })
-      .limit(2);
-    if (error) return { error: "دریافت گیرندگان ممکن نشد." };
-    return { success: true, data: (data ?? []) as Pick<Recipient, "id" | "user_id" | "direction" | "label" | "account_name" | "full_name" | "bank_name" | "bank_city" | "created_at">[] };
+    return { success: true, data: await readRecentRecipients(supabaseAdmin, authenticatedUserId) };
   } catch {
     return { error: "دریافت گیرندگان ممکن نشد." };
   }

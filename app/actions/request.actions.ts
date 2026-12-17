@@ -23,6 +23,7 @@ import { cleanSearchTerm, DASHBOARD_PAGE_SIZE, ilikeAny, requestedPage } from "@
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
+import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
 
@@ -78,12 +79,6 @@ async function settingsRecord(validate = true): Promise<SettingsRecord> {
   const validation = settingsInputError(settings);
   if (validate && validation) throw new Error("Request service settings need administrator review.");
   return { version: data.version, settings };
-}
-
-function customerRequest(request: ExchangeRequest): ExchangeRequest {
-  // Staff approval gates bank details in every customer-facing response.
-  if (request.payment_approved_at) return request;
-  return { ...request, payment_details: null, payment_instructions: null, payment_instructions_fa: null };
 }
 
 export async function getRequestPolicy(): Promise<ActionResult<PublicRequestSettings>> {
@@ -253,25 +248,8 @@ export async function listMyRequests(): Promise<ActionResult<ExchangeRequest[]>>
     return (data as ExchangeRequest[]).map(customerRequest);
   });
 }
-const FINISHED_REQUEST_STATUSES = ["cancelled", "rejected", "expired", "completed"];
-/** Just what the overview shows: open requests, recent activity and the latest records, newest first. */
 export async function listMyOverviewRequests(): Promise<ActionResult<ExchangeRequest[]>> {
-  return result(async () => {
-    const user = await customer();
-    const db = database(), mine = () => db.from("exchange_requests").select("*").eq("user_id", user.id);
-    const responses = await Promise.all([
-      mine().not("status", "in", `(${FINISHED_REQUEST_STATUSES.join(",")})`).order("created_at", { ascending: false }).limit(20),
-      mine().order("updated_at", { ascending: false }).limit(3),
-      mine().eq("status", "completed").order("created_at", { ascending: false }).limit(1),
-      mine().order("created_at", { ascending: false }).limit(1),
-    ]);
-    const unique = new Map<string, ExchangeRequest>();
-    for (const response of responses) {
-      if (response.error) throw response.error;
-      for (const row of response.data as ExchangeRequest[]) unique.set(row.id, row);
-    }
-    return [...unique.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map(customerRequest);
-  });
+  return result(async () => readOverviewRequests(database(), (await customer()).id));
 }
 const REQUEST_SEARCH_COLUMNS = ["reference_code", "quote->recipient_snapshot->>full_name", "quote->recipient_snapshot->>account_name", "quote->recipient_snapshot->>label", "quote->>institution_name"];
 /** One page of the Transactions list: open requests (few, ranked in memory) first, then finished ones paged in SQL. */
