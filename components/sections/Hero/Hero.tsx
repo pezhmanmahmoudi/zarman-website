@@ -17,6 +17,8 @@ import {
 import MessageStrip from "@/components/sections/MessageStrip/MessageStrip";
 import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import WorldClocks from "./WorldClocks";
+import { useRoutePolicy } from "@/context/RoutePolicyContext";
+import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
 
 // Small trend line under the rates: the last few weeks of sell and buy prices,
 // one point per day, both lines on a shared scale.
@@ -84,6 +86,7 @@ export default function Hero() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
   const { currentRates, chartDataDaily, isLoading } = useRates();
+  const routePolicy = useRoutePolicy();
   const spark = useMemo(() => buildSpark(chartDataDaily, isEn), [chartDataDaily, isEn]);
 
   const whatsappUrl = buildWhatsAppUrl(isEn
@@ -224,10 +227,13 @@ export default function Hero() {
 
                   <div className={styles.ratesData}>
                     {([
-                      { key: "sell", label: isEn ? "Sell AUD" : "فروش دلار استرالیا", value: currentRates.sellAUD },
-                      { key: "buy", label: isEn ? "Buy AUD" : "خرید دلار استرالیا", value: currentRates.buyAUD },
-                    ] as const).map((r) => (
-                      <div key={r.key} className={styles.rateCol}>
+                      // We sell AUD on Iran → Australia transfers and buy it on Australia → Iran ones.
+                      { key: "sell", label: isEn ? "Sell AUD" : "فروش دلار استرالیا", value: currentRates.sellAUD, route: "buy_aud" },
+                      { key: "buy", label: isEn ? "Buy AUD" : "خرید دلار استرالیا", value: currentRates.buyAUD, route: "sell_aud" },
+                    ] as const).map((r) => {
+                      const closed = routePolicy ? !routePolicy[r.route].active : false;
+                      return (
+                      <div key={r.key} className={styles.rateCol} data-route-closed={closed || undefined}>
                         <span className={styles.label}>
                           {spark && <span className={`${styles.labelMark} ${r.key === "buy" ? styles.labelMarkBuy : ""}`} aria-hidden="true" />}
                           {r.label}
@@ -244,8 +250,10 @@ export default function Hero() {
                         {!isLoading && r.value ? (
                           <span className={styles.currency}>{isEn ? "Toman" : "تومان"}</span>
                         ) : null}
+                        {closed && <RoutePill active={false} locale={isEn ? "en" : "fa"} className={styles.routePill} />}
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {spark && (

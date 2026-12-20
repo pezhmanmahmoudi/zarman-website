@@ -10,6 +10,12 @@ export type FundingBankDetails = {
   account_number?: string; iban?: string; card_number?: string;
 };
 
+/** A customer transfer route, named by the customer's request type: sell_aud = Australia to Iran, buy_aud = Iran to Australia. */
+export type TransferRoute = "sell_aud" | "buy_aud";
+/** Per-route switch and limits. Limits are in AUD per transfer; a minimum of 0 means none. */
+export type RequestRouteSettings = { enabled: boolean; min_aud: number; max_aud: number };
+export type RequestRoutes = Record<TransferRoute, RequestRouteSettings>;
+
 export type RequestSettings = {
   enabled: boolean;
   priority_enabled: boolean;
@@ -22,7 +28,9 @@ export type RequestSettings = {
   australian_clearance_minutes: number;
   iran_banking_notice: string;
   iran_banking_notice_fa: string;
+  /** Kept for the database guard: always the larger of the two route maximums. */
   max_amount_aud: number;
+  routes: RequestRoutes;
   timezone: "Australia/Sydney";
   business_days: number[];
   opening_hour: number;

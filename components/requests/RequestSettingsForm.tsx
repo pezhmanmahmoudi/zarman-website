@@ -6,12 +6,13 @@ import { getRequestSettings, saveRequestSettings } from "@/app/actions/request.a
 import { getPendingBankChange, resolveBankChange } from "@/app/actions/bank-change.actions";
 import { AdminDialog } from "@/components/admin/ui/AdminDialog";
 import { changedProtectedKeys, type PendingBankChangeView } from "@/lib/admin-security/bank-protected";
-import type { FundingBankDetails, RequestSettings, SettingsRecord } from "@/lib/requests/types";
+import type { FundingBankDetails, RequestRouteSettings, RequestSettings, SettingsRecord, TransferRoute } from "@/lib/requests/types";
+import { normalizeRequestRoutes, TRANSFER_ROUTES, transferRouteName } from "@/lib/requests/validation";
 import styles from "@/styles/requests/Requests.module.css";
 import ui from "@/styles/requests/RequestSettings.module.css";
 
 const sections = [
-  ["service", "Service & pricing"], ["bank-details", "Bank details"],
+  ["routes", "Routes & limits"], ["service", "Service & pricing"], ["bank-details", "Bank details"],
   ["notifications", "Notifications"], ["timing", "Hours & timing"], ["terms", "Terms"],
 ] as const;
 type Section = typeof sections[number][0];
@@ -25,7 +26,7 @@ export function RequestSettingsForm({ defaultExpanded = false }: { defaultExpand
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [dirty, setDirty] = useState(false);
-  const [active, setActive] = useState<Section>("service");
+  const [active, setActive] = useState<Section>("routes");
   const [language, setLanguage] = useState<"en" | "fa">("en");
   const panel = useRef<HTMLDetailsElement>(null);
   // Bank details are protected: edits are queued for approval, never applied directly.
@@ -64,6 +65,10 @@ export function RequestSettingsForm({ defaultExpanded = false }: { defaultExpand
   function set<K extends keyof RequestSettings>(key: K, value: RequestSettings[K]) {
     setRecord(current => current ? { ...current, settings: { ...current.settings, [key]: value } } : null);
     setDirty(true); setMessage("");
+  }
+  function route(name: TransferRoute, patch: Partial<RequestRouteSettings>) {
+    const routes = normalizeRequestRoutes(record!.settings.routes, record!.settings.max_amount_aud);
+    set("routes", { ...routes, [name]: { ...routes[name], ...patch } });
   }
   function bank(currency: "aud" | "irt", key: keyof FundingBankDetails, value: string) {
     const name = currency === "aud" ? "payment_details_aud" : "payment_details_irt";
@@ -139,6 +144,7 @@ export function RequestSettingsForm({ defaultExpanded = false }: { defaultExpand
   }
   const sydney = (iso: string) => new Date(iso).toLocaleString("en-AU", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" });
   const settings = record?.settings;
+  const routes = settings ? normalizeRequestRoutes(settings.routes, settings.max_amount_aud) : null;
   function number(key: NumberKey, label: string, min: number, max: number, step = 1) {
     return <label className={styles.field}>{label}<input type="number" min={min} max={max} step={step}
       value={Number.isNaN(settings![key]) ? "" : settings![key]} onChange={event => set(key, event.target.valueAsNumber)} /></label>;
@@ -160,6 +166,8 @@ export function RequestSettingsForm({ defaultExpanded = false }: { defaultExpand
       <SlidersHorizontal size={20} aria-hidden="true" />
       <span className={styles.settingsSummaryText}><strong>Service settings</strong></span>
       {settings && <span className={styles.badge + (settings.enabled ? " " + styles.success : "")}>{settings.enabled ? "Open" : "Paused"}</span>}
+      {settings && routes && TRANSFER_ROUTES.map(name => <span key={name} className={styles.badge + (settings.enabled && routes[name].enabled ? " " + styles.success : "")}>
+        {transferRouteName(name, "en")}: {settings.enabled && routes[name].enabled ? "on" : "off"}</span>)}
       <ChevronDown className={styles.settingsChevron} size={18} aria-hidden="true" />
     </summary>
     {loading && <p className={ui.feedback} role="status">Loading settings…</p>}
@@ -177,13 +185,37 @@ export function RequestSettingsForm({ defaultExpanded = false }: { defaultExpand
         {sections.map(([key, label]) => <button type="button" key={key} aria-pressed={active === key} aria-controls={"request-" + key} onClick={() => setActive(key)}>{label}</button>)}
       </nav>
       <fieldset disabled={saving} className={styles.settingsFields}>
+        <section id="request-routes" className={ui.section} hidden={active !== "routes"} aria-label="Routes and limits">
+          <p className={ui.hint}>Customers see each route&apos;s status and limits on the home page, the rates page, the calculator and the first step of the transfer form, before they fill anything in. Turning a route off stops new quotes on it at once; requests already submitted carry on. Limits are per transfer, in AUD (the amount sent to Iran, or received in Australia). A minimum of 0 means none.</p>
+          {!settings.enabled && <p className={ui.routeWarning} role="status">Accept requests is off (Service &amp; pricing), so both routes show as paused to customers.</p>}
+          <div className={ui.routeGrid}>
+            {TRANSFER_ROUTES.map(name => {
+              const item = routes![name];
+              const open = settings.enabled && item.enabled;
+              return <div key={name} className={ui.routeCard} data-open={open}>
+                <div className={ui.routeHead}>
+                  <h3>{transferRouteName(name, "en")}</h3>
+                  <span className={styles.badge + (open ? " " + styles.success : "")}>{open ? "Open" : "Paused"}</span>
+                </div>
+                <p className={ui.routeDesc}>{name === "sell_aud" ? "Customer pays AUD; recipient gets Toman." : "Customer pays Toman; recipient gets AUD."}</p>
+                <label className={styles.settingsToggle}><span><strong>Take new transfers on this route</strong><small>Off shows “Paused for now” to customers and blocks new quotes.</small></span>
+                  <input type="checkbox" checked={item.enabled} onChange={event => route(name, { enabled: event.target.checked })} /></label>
+                <div className={styles.fields}>
+                  <label className={styles.field}>Minimum per transfer · AUD<input type="number" min={0} max={1000000} step={0.01} inputMode="decimal"
+                    value={Number.isNaN(item.min_aud) ? "" : item.min_aud} onChange={event => route(name, { min_aud: event.target.value === "" ? 0 : event.target.valueAsNumber })} /></label>
+                  <label className={styles.field}>Maximum per transfer · AUD<input type="number" min={1} max={1000000} step={0.01} inputMode="decimal"
+                    value={Number.isNaN(item.max_aud) ? "" : item.max_aud} onChange={event => route(name, { max_aud: event.target.valueAsNumber })} /></label>
+                </div>
+              </div>;
+            })}
+          </div>
+        </section>
         <section id="request-service" className={ui.section} hidden={active !== "service"} aria-label="Service and pricing">
           <div className={styles.fields}>
             <label className={styles.settingsToggle}><strong>Accept requests</strong><input type="checkbox" checked={settings.enabled} onChange={event => set("enabled", event.target.checked)} /></label>
             <label className={styles.settingsToggle}><strong>Offer Priority</strong><input type="checkbox" checked={settings.priority_enabled} onChange={event => set("priority_enabled", event.target.checked)} /></label>
             {number("priority_fee_aud", "Priority fee · AUD", 0, 1000, .01)}
             {number("priority_capacity", "Priority capacity", 0, 100)}
-            {number("max_amount_aud", "Maximum transfer · AUD", 1, 1000000, .01)}
           </div>
         </section>
         <section id="request-bank-details" className={ui.section} hidden={active !== "bank-details"} aria-label="Bank details">

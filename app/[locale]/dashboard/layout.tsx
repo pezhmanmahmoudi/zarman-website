@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import MarketProviders from "@/components/providers/MarketProviders";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
+import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { Suspense } from "react";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DashboardLoading } from "@/components/dashboard/DashboardLoading";
@@ -30,16 +31,17 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
 }
 
 async function DashboardBootstrap({ children }: { children: ReactNode }) {
-  const [rateSnapshot, financeConfig, initialAccount] = await Promise.all([
+  const [rateSnapshot, financeConfig, initialAccount, routePolicy] = await Promise.all([
     getRatesSnapshot(),
     getFinanceConfig(),
     readInitialAccount(),
+    getRoutePolicy(),
   ]);
 
   return (
     // The dashboard shows today's rates but no price chart: leave out the ~1,450 days
     // of rate history so they aren't sent inside every dashboard page.
-    <MarketProviders initialData={{ ...rateSnapshot, chartDataDaily: [] }} initialFinanceConfig={financeConfig}>
+    <MarketProviders initialData={{ ...rateSnapshot, chartDataDaily: [] }} initialFinanceConfig={financeConfig} initialRoutePolicy={routePolicy}>
       <Suspense fallback={<DashboardLoading fullPage />}><DashboardShell initialAccount={initialAccount}>{children}</DashboardShell></Suspense>
     </MarketProviders>
   );

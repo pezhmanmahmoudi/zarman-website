@@ -11,6 +11,7 @@ import Footer from "@/components/layout/Footer/Footer";
 import MarketProviders from "@/components/providers/MarketProviders";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
+import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { getFaqItems, getFaqAnswerText } from "@/data/faq";
 import { SITE_URL, organizationId, websiteId, getPageMetadata, serializeJsonLd } from "@/lib/seo";
 import ExchangeHighlightSection from "@/components/sections/ExchangeHighlight/ExchangeHighlightSection";
@@ -111,13 +112,14 @@ export default async function Home({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const [rateSnapshot, financeConfig] = await Promise.all([
+  const [rateSnapshot, financeConfig, routePolicy] = await Promise.all([
     getRatesSnapshot(),
     getFinanceConfig(),
+    getRoutePolicy(),
   ]);
 
   return (
-    <MarketProviders initialData={rateSnapshot} initialFinanceConfig={financeConfig}>
+    <MarketProviders initialData={rateSnapshot} initialFinanceConfig={financeConfig} initialRoutePolicy={routePolicy}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildHomeSchema(locale)) }}

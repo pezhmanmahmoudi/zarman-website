@@ -3,6 +3,7 @@
 import { createClient, type User } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
+import { revalidateTag } from "next/cache";
 import { buildChangeLines, changedProtectedKeys, createPendingBankChange, notifyAdminsOfBankChange, pickProtected, verifyAdminPassword } from "@/lib/admin-security/bank-change";
 import { newRequestTelegramMessage, sendTelegramAdminMessage } from "@/lib/notifications/telegram";
 import { customerTelegramConfig, dispatchCustomerTelegramSafely } from "@/lib/notifications/customer-telegram";
@@ -11,7 +12,7 @@ import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/app/actions/admin.actions";
 import { applyPromoCode, checkPromoEligibility, toPromoCodeData, calcLoyaltyDiscount, FINANCE_CONFIG_DEFAULTS, toCompanyTradeType, type PromoCodeData } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
-import { DEFAULT_REQUEST_SETTINGS, isMoney, isUuid, messageInputError, mutationInputError, publicRequestSettings, quoteInputError, settingsInputError } from "@/lib/requests/validation";
+import { DEFAULT_REQUEST_SETTINGS, isMoney, isUuid, messageInputError, mutationInputError, normalizeRequestRoutes, publicRequestSettings, quoteInputError, routeAmountIssue, routeIssueMessage, settingsInputError, withRouteMaximum } from "@/lib/requests/validation";
 import type { ActionResult, CompletionEmailState, ExchangeRequest, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
 import { inspectReceiptUpload, MAX_REQUEST_RECEIPT_BYTES, REQUEST_RECEIPTS_BUCKET } from "@/lib/requests/receipt-upload";
 import { validatedNotificationSettings } from "@/lib/requests/notification-config";
@@ -74,6 +75,8 @@ async function settingsRecord(validate = true): Promise<SettingsRecord> {
   if (error) throw error;
   if (!data) throw new Error("Request settings are unavailable.");
   const settings = { ...DEFAULT_REQUEST_SETTINGS, ...data.settings } as RequestSettings;
+  // Settings saved before per-route switches existed keep both routes on with the old single maximum.
+  settings.routes = normalizeRequestRoutes(data.settings?.routes, settings.max_amount_aud);
   // Discard retired recipient settings even before the data migration is applied.
   Reflect.deleteProperty(settings, "management_emails");
   const validation = settingsInputError(settings);
@@ -164,6 +167,8 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
       const eligible = checkPromoEligibility(promo, { rawAmountAud, customerUses });
       if (!eligible.valid) throw new Error(eligible.error);
     }
+    const routeIssue = routeAmountIssue(policy.settings.routes, input.txType, rawAmountAud);
+    if (routeIssue) throw new Error(routeIssueMessage(routeIssue, input.locale));
     if (rawAmountAud > policy.settings.max_amount_aud) throw new Error("The calculated AUD amount exceeds the service limit.");
     discount = Math.round(Math.abs(baseRate - appliedRate) * rawAmountAud);
     if (!Number.isFinite(appliedRate) || appliedRate <= 0 || !Number.isSafeInteger(equivalent) || equivalent <= 0 || !Number.isFinite(fundingTotal) || fundingTotal <= 0 || fundingTotal > Number.MAX_SAFE_INTEGER / 100) throw new Error("This amount cannot be quoted. Please review the amount and fees.");
@@ -585,9 +590,11 @@ export async function saveRequestSettings(input: { expectedVersion: number; sett
   return result(async () => {
     const actor = await requireAdmin();
     if (!input || !Number.isInteger(input.expectedVersion) || input.expectedVersion < 1) throw new Error("Refresh the settings before saving.");
-    const invalid = settingsInputError(input.settings);
+    // The overall maximum is no longer edited by hand: it follows the larger route maximum.
+    const submitted = withRouteMaximum(input.settings);
+    const invalid = settingsInputError(submitted);
     if (invalid) throw new Error(invalid);
-    if (input.settings.enabled) {
+    if (submitted.enabled) {
       try {
         validatedNotificationSettings(process.env);
         if (!process.env.RESEND_WEBHOOK_SECRET?.trim()) throw new Error("notification_webhook_not_configured");
@@ -598,22 +605,24 @@ export async function saveRequestSettings(input: { expectedVersion: number; sett
     const db = database();
     // Payment details never change in place: a change is queued for approval, everything else saves normally.
     const live = await settingsRecord(false);
-    const changedKeys = changedProtectedKeys(live.settings, input.settings);
-    let toSave: RequestSettings = input.settings;
+    const changedKeys = changedProtectedKeys(live.settings, submitted);
+    let toSave: RequestSettings = submitted;
     if (changedKeys.length) {
       await verifyAdminPassword(db, actor, input.stepUpPassword);
-      toSave = { ...input.settings, ...pickProtected(live.settings) };
+      toSave = { ...submitted, ...pickProtected(live.settings) };
     }
     const { data, error } = await db.rpc("save_exchange_request_settings", {
       p_actor_id: actor.id, p_expected_version: input.expectedVersion,
       p_settings: Object.fromEntries(Object.entries(toSave).filter(([key]) => key !== "management_emails")),
     });
     if (error) throw error;
+    // Route switches and limits show on public pages: drop their cached copy now.
+    try { revalidateTag("request-settings", { expire: 0 }); } catch (cacheError) { console.error("[request settings cache invalidation]", cacheError); }
     if (changedKeys.length) {
       const { headers } = await import("next/headers");
       const list = await headers();
       const ip = list.get("x-forwarded-for")?.split(",")[0]?.trim() || list.get("x-real-ip") || null;
-      const previous = pickProtected(live.settings), payload = pickProtected(input.settings);
+      const previous = pickProtected(live.settings), payload = pickProtected(submitted);
       const pending = await createPendingBankChange(db, { admin: actor, previous, payload, ip });
       await db.from("audit_logs").insert({ actor_id: actor.id, actor_email: actor.email ?? "", action: "BANK_DETAILS_CHANGE_REQUESTED", target_type: "exchange_request_settings", target_id: pending.id, new_value: { keys: changedKeys } });
       await notifyAdminsOfBankChange(db, { kind: "requested", actorEmail: actor.email ?? "an administrator", ip, effectiveAfter: pending.effective_after, changes: buildChangeLines(previous, payload) });

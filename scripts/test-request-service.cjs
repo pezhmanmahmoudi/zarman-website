@@ -226,6 +226,7 @@ function harness(overrides = {}) {
     "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db } }),
     "@/lib/dashboard/paging": paging,
     "next/server": { after: callback => { state.after = (state.after || []).concat(callback); } },
+    "next/cache": { revalidateTag: tag => { state.revalidated = (state.revalidated || []).concat(tag); } },
     "@/lib/notifications/telegram": { newRequestTelegramMessage: request => `New request ${request.reference_code || ""}`, sendTelegramAdminMessage: async (...args) => { state.telegram = (state.telegram || []).concat([args]); } },
   }, state.env, state.now ? { Date: class extends Date {
     constructor(...args) { super(...(args.length ? args : [state.now])); }
@@ -1036,4 +1037,73 @@ test("an unverifiable compliance status fails closed, while a not-yet-migrated d
   state.gateThrows = Object.assign(new Error("relation does not exist"), { code: "42P01" });
   const unmigrated = await actions.mutateAdminRequest({ ...base, action: "await_funds" });
   assert.doesNotMatch(String(unmigrated.error), /Compliance/);
+});
+
+test("routes: a closed direction is refused before any quote, in the customer's language", async () => {
+  const closed = { ...settings, routes: { ...settings.routes, buy_aud: { enabled: false, min_aud: 0, max_aud: 50000 } } };
+  const h = harness({ settings: closed, direction: "aud" });
+  const fa = await h.actions.createRequestQuote({ ...input, txType: "buy_aud", locale: "fa" });
+  assert.match(fa.error, /انتقال از ایران به استرالیا در حال حاضر غیرفعال است/);
+  const en = await h.actions.createRequestQuote({ ...input, txType: "buy_aud" });
+  assert.match(en.error, /Iran to Australia transfers are temporarily unavailable/);
+  assert.equal(h.state.inserts.length, 0);
+  // The other direction still quotes.
+  const open = harness({ settings: closed });
+  assert.equal((await open.actions.createRequestQuote(input)).error, undefined);
+});
+
+test("routes: per-direction limits are checked on the AUD amount the server calculates", async () => {
+  const limited = { ...settings, routes: { sell_aud: { enabled: true, min_aud: 200, max_aud: 2000 }, buy_aud: { enabled: true, min_aud: 0, max_aud: 50000 } } };
+  const above = harness({ settings: limited });
+  assert.match((await above.actions.createRequestQuote({ ...input, rawAmount: 2500 })).error, /maximum for one Australia to Iran transfer is AUD 2,000/);
+  const below = harness({ settings: limited });
+  assert.match((await below.actions.createRequestQuote({ ...input, rawAmount: 150 })).error, /minimum for one Australia to Iran transfer is AUD 200/);
+  // A Toman amount converts first, then meets the same limit.
+  const toman = harness({ settings: { ...limited, routes: { ...limited.routes, buy_aud: { enabled: true, min_aud: 0, max_aud: 1000 } } }, direction: "aud" });
+  assert.match((await toman.actions.createRequestQuote({ ...input, txType: "buy_aud", rawAmount: 2000, amountCurrency: "IRT", amountValue: 104000000, locale: "fa" })).error, /حداکثر مبلغ هر انتقال از ایران به استرالیا ۱٬۰۰۰ دلار استرالیا است/);
+  const inside = harness({ settings: limited });
+  assert.equal((await inside.actions.createRequestQuote({ ...input, rawAmount: 1500 })).error, undefined);
+});
+
+test("routes: settings saved before routes existed keep both routes open with the old maximum", async () => {
+  const legacy = { ...settings, max_amount_aud: 20000 }; delete legacy.routes;
+  const h = harness({ admin: true, settings: legacy });
+  const read = await h.actions.getRequestSettings();
+  assert.deepEqual(JSON.parse(JSON.stringify(read.data.settings.routes)), {
+    sell_aud: { enabled: true, min_aud: 0, max_aud: 20000 }, buy_aud: { enabled: true, min_aud: 0, max_aud: 20000 } });
+  const quote = harness({ settings: legacy });
+  assert.match((await quote.actions.createRequestQuote({ ...input, rawAmount: 20000.01 })).error, /service limit|maximum/);
+});
+
+test("routes: saving derives the overall maximum, validates limits and expires the public copy", async () => {
+  const env = { RESEND_API_KEY: "test-key", REQUEST_NOTIFICATIONS_FROM: "Zarman <sender@example.invalid>", REQUEST_SITE_URL: "https://example.invalid", RESEND_WEBHOOK_SECRET: "whsec_test" };
+  const h = harness({ admin: true, env, rpc: (name, args) => ({ data: { version: 2, settings: args.p_settings }, error: null }) });
+  const routes = { sell_aud: { enabled: true, min_aud: 100, max_aud: 30000 }, buy_aud: { enabled: false, min_aud: 0, max_aud: 80000 } };
+  const saved = await h.actions.saveRequestSettings({ expectedVersion: 1, settings: { ...settings, max_amount_aud: 5, routes } });
+  assert.equal(saved.error, undefined);
+  const args = h.state.calls.find(call => call.rpc === "save_exchange_request_settings").args.p_settings;
+  assert.equal(args.max_amount_aud, 80000); assert.deepEqual(args.routes, routes);
+  assert.ok(h.state.revalidated.includes("request-settings"));
+  for (const bad of [
+    { ...routes, sell_aud: { enabled: true, min_aud: 500, max_aud: 500 } },
+    { ...routes, sell_aud: { enabled: true, min_aud: -1, max_aud: 500 } },
+    { ...routes, buy_aud: { enabled: false, min_aud: 0, max_aud: null } },
+    { ...routes, buy_aud: { enabled: "no", min_aud: 0, max_aud: 500 } },
+  ]) {
+    const rejected = harness({ admin: true, env });
+    assert.ok((await rejected.actions.saveRequestSettings({ expectedVersion: 1, settings: { ...settings, routes: bad } })).error);
+    assert.equal(rejected.state.calls.some(call => call.rpc === "save_exchange_request_settings"), false);
+  }
+});
+
+test("routes: public policy closes every route when requests or the market are paused", () => {
+  const routePolicy = compile("lib/requests/route-policy.ts", { "./validation": validation });
+  const open = routePolicy.toRoutePolicy(settings, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(open)), { sell_aud: { active: true, min_aud: 0, max_aud: 50000 }, buy_aud: { active: true, min_aud: 0, max_aud: 50000 } });
+  assert.equal(routePolicy.toRoutePolicy({ ...settings, enabled: false }, true).sell_aud.active, false);
+  assert.equal(routePolicy.toRoutePolicy(settings, false).buy_aud.active, false);
+  assert.equal(routePolicy.toRoutePolicy({ ...settings, routes: { ...settings.routes, buy_aud: { enabled: false, min_aud: 0, max_aud: 50000 } } }).buy_aud.active, false);
+  assert.equal(routePolicy.toRoutePolicy(null), null);
+  // Only route switches and limits go out: never bank details.
+  assert.deepEqual(Object.keys(open.sell_aud).sort(), ["active", "max_aud", "min_aud"]);
 });

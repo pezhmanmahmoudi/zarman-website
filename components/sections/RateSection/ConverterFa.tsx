@@ -12,6 +12,10 @@ import { useRates } from "@/context/RateContext";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
+import { useRoutePolicy } from "@/context/RoutePolicyContext";
+import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
+import { routeLimitText } from "@/lib/requests/route-copy";
+import { routeIssueMessage, transferRouteName } from "@/lib/requests/validation";
 
 
 type Currency = "AUD" | "IRT";
@@ -53,6 +57,10 @@ export default function ConverterFa() {
   const [inputSide, setInputSide] = useState<InputSide>("send");
   const { currentRates, isLoading } = useRates();
   const financeConfig = useFinanceConfig();
+  const routePolicy = useRoutePolicy();
+  const direction = from === "AUD" ? "sell_aud" : "buy_aud";
+  const route = routePolicy?.[direction] ?? null;
+  const routeClosed = route ? !route.active : false;
 
   const rawRate = from === "AUD" ? currentRates.buyAUD : currentRates.sellAUD;
   const safeRate = rawRate && Number.isFinite(rawRate) && rawRate > 0 ? rawRate : 0;
@@ -78,13 +86,24 @@ export default function ConverterFa() {
           : (isEn ? "This amount cannot be calculated. Review the amount or try again when rates are available." : "محاسبهٔ این مبلغ ممکن نیست؛ مبلغ را بررسی کنید یا پس از دریافت نرخ دوباره تلاش کنید.");
     }
   }
+  // Say so before anyone fills in a form: closed route, or an amount outside this route's limits.
+  const routeClosedText = route && !route.active ? routeIssueMessage({ route: direction, kind: "inactive", limit: 0 }, isEn ? "en" : "fa") : null;
+  const routeProblem = !route ? null
+    : !route.active ? routeClosedText
+    : estimate && estimate.rawAmountAud > route.max_aud ? routeIssueMessage({ route: direction, kind: "max", limit: route.max_aud }, isEn ? "en" : "fa")
+    : estimate && route.min_aud > 0 && estimate.rawAmountAud < route.min_aud ? routeIssueMessage({ route: direction, kind: "min", limit: route.min_aud }, isEn ? "en" : "fa")
+    : null;
+  const fromOptions = CURRENCY_OPTIONS.map(option => {
+    const optionRoute = routePolicy?.[option.value === "AUD" ? "sell_aud" : "buy_aud"];
+    return optionRoute && !optionRoute.active ? { ...option, label: `${option.label} · ${isEn ? "paused" : "غیرفعال"}` } : option;
+  });
   const feeInAud = estimate?.baseFeeAud ?? 0;
   const isFeeApplied = feeInAud > 0;
   const unavailableText = safeRate === 0 || calculationError ? "—" : "";
   const draftText = localiseAmountDraft(amountText, isEn ? "en" : "fa");
   const sendText = inputSide === "send" ? draftText : estimate ? formatNumberByLocale(estimate.fundingTotal, isEn, from === "IRT") : unavailableText;
   const receiveText = inputSide === "receive" ? draftText : estimate ? formatNumberByLocale(estimate.recipientAmount, isEn, to === "IRT") : unavailableText;
-  const amountDescription = `converter-amount-hint${calculationError ? " converter-amount-error" : ""}`;
+  const amountDescription = `converter-amount-hint${calculationError && !routeClosed ? " converter-amount-error" : ""}${routeProblem ? " converter-route-problem" : ""}`;
 
   const handleInputChange = (value: string, side: InputSide) => {
     const normalized = normalizeAmount(value, side === "send" ? from : to);
@@ -132,6 +151,26 @@ export default function ConverterFa() {
                 : `نرخ فعلی: ۱ دلار استرالیا = ${formatNumberFa(safeRate, true)} تومان`}
           </span>
         </div>
+
+        {routePolicy && (
+          <div className={styles.routes} role="group" aria-label={isEn ? "Transfer routes" : "مسیرهای انتقال"}>
+            {(["sell_aud", "buy_aud"] as const).map(key => {
+              const state = routePolicy[key];
+              return (
+                <button key={key} type="button" className={styles.route} aria-pressed={direction === key} data-active={state.active}
+                  onClick={() => { if (direction !== key) handleCurrencyChange(key === "sell_aud" ? "AUD" : "IRT"); }}>
+                  <span className={styles.routeTop}>
+                    <span className={styles.routeName}>{transferRouteName(key, isEn ? "en" : "fa")}</span>
+                    <RoutePill active={state.active} locale={isEn ? "en" : "fa"} tone="dark" />
+                  </span>
+                  <span className={styles.routeLimit}>{state.active ? routeLimitText(state, isEn ? "en" : "fa") : (isEn ? "Not taking new transfers" : "فعلاً انتقال جدید ثبت نمی‌شود")}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {/* A closed route is said right under the routes, before any amount is typed. */}
+        {routeClosedText && <p id="converter-route-problem" className={styles.routeProblem} role="status">{routeClosedText}</p>}
       </div>
 
       <div className={styles.converterBody}>
@@ -157,7 +196,7 @@ export default function ConverterFa() {
               <SelectBox
                 value={from}
                 onChange={handleCurrencyChange}
-                labeledOptions={CURRENCY_OPTIONS}
+                labeledOptions={fromOptions}
                 dir={isEn ? "ltr" : "rtl"}
                 variant="ghost"
                 className={styles.currencySelectBox}
@@ -214,7 +253,8 @@ export default function ConverterFa() {
           </div>
         </div>
         <p id="converter-amount-hint" className={styles.amountHint}>{isEn ? "Enter either amount; the other is calculated automatically." : "مبلغ ارسالی یا دریافتی را وارد کنید؛ مبلغ دیگر خودکار محاسبه می‌شود."}</p>
-        {calculationError && <p id="converter-amount-error" className={styles.calculationError} role="status">{calculationError}</p>}
+        {calculationError && !routeClosed && <p id="converter-amount-error" className={styles.calculationError} role="status">{calculationError}</p>}
+        {routeProblem && !routeClosed && <p id="converter-route-problem" className={styles.routeProblem} role="status">{routeProblem}</p>}
       </div>
 
       <div className={styles.notesContainer}>
@@ -238,8 +278,10 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.cta}>
-        <Button variant="primary" fullWidth rightIcon={<ArrowLeft />} onClick={continueOnline} disabled={!estimate}>
-          {isEn ? "Send Request via WhatsApp" : "ارسال درخواست در واتس‌اپ"}
+        <Button variant="primary" fullWidth rightIcon={<ArrowLeft />} onClick={continueOnline} disabled={!estimate || !!routeProblem}>
+          {routeClosed
+            ? (isEn ? "This route is paused for now" : "این مسیر موقتاً غیرفعال است")
+            : (isEn ? "Send Request via WhatsApp" : "ارسال درخواست در واتس‌اپ")}
         </Button>
       </div>
     </div>

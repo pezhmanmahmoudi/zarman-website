@@ -13,6 +13,7 @@ import articleStyles from "@/styles/BlogArticle.module.css";
 import styles from "@/styles/RatesPage.module.css";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
+import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { FinanceConfig } from "@/lib/pricing";
@@ -69,7 +70,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
   const isEn = locale === "en";
   const ActionIcon = isEn ? ArrowRight : ArrowLeft;
   const copy = pageCopy(locale);
-  const [snapshot, financeConfig] = await Promise.all([getRatesSnapshot(), getFinanceConfig()]);
+  const [snapshot, financeConfig, routePolicy] = await Promise.all([getRatesSnapshot(), getFinanceConfig(), getRoutePolicy()]);
   const { buyAUD, sellAUD, lastUpdated } = snapshot.currentRates;
 
   const num = (value: number, digits = 0) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
@@ -160,7 +161,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
   };
 
   return (
-    <MarketProviders initialData={snapshot} initialFinanceConfig={financeConfig}>
+    <MarketProviders initialData={snapshot} initialFinanceConfig={financeConfig} initialRoutePolicy={routePolicy}>
       <script
         type="application/ld+json"
         suppressHydrationWarning
@@ -215,6 +216,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
                 lastUpdated={lastUpdated}
                 updatedText={updatedText ? `${updatedText}${isEn ? " (Sydney)" : " (سیدنی)"}` : null}
                 history={snapshot.chartDataDaily}
+                routePolicy={routePolicy}
               />
             </div>
           </div>
