@@ -15,6 +15,7 @@ let stateValues = [];
 let stateIndex = 0;
 let currentRates = { buyAUD: 50000, sellAUD: 50000 };
 let config = { fee_threshold: 1000, applied_fee: 30 };
+let routePolicy = null;
 
 function compile(file, localRequire) {
   const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
@@ -35,6 +36,8 @@ function compile(file, localRequire) {
 const pricing = compile("lib/pricing.ts", require);
 const numbers = compile("lib/numbers.ts", require);
 const quoteMoney = compile("lib/requests/quote-money.ts", id => id === "@/lib/pricing" ? pricing : require(id));
+const validation = compile("lib/requests/validation.ts", require);
+const routeCopy = compile("lib/requests/route-copy.ts", id => id === "./validation" ? validation : require(id));
 const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id) => {
   if (id === "react") return {
     ...React,
@@ -50,6 +53,10 @@ const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id
   if (id === "@/lib/pricing") return pricing;
   if (id === "@/lib/numbers") return numbers;
   if (id === "@/lib/requests/quote-money") return quoteMoney;
+  if (id === "@/lib/requests/validation") return validation;
+  if (id === "@/lib/requests/route-copy") return routeCopy;
+  if (id === "@/context/RoutePolicyContext") return { useRoutePolicy: () => routePolicy };
+  if (id === "@/components/ui/RouteStatus/RouteStatus") return { RoutePill: ({ active }) => React.createElement("span", { "data-route-pill": String(active) }, active ? "open" : "paused") };
   if (id === "@/lib/constants/contact") return { buildWhatsAppUrl: () => "" };
   if (id === "@/components/ui/SelectBox/SelectBox") return { SelectBox: () => null };
   if (id === "@/components/ui/FeeChangeNotice/FeeChangeNotice") return { __esModule: true, default: () => null };
@@ -255,5 +262,36 @@ for (locale of ["fa", "en"]) {
   assert.equal(valueOf("send"), "—");
   assertions += 6;
 }
+
+// Route status: a closed route says so before anyone fills a form, and limits are checked on the estimate.
+currentRates = { buyAUD: 50000, sellAUD: 50000 };
+config = { fee_threshold: 1000, applied_fee: 30 };
+function ctaDisabled() { return findElement(currentTree(), node => node.props?.fullWidth === true).props.disabled; }
+for (locale of ["fa", "en"]) {
+  routePolicy = { sell_aud: { active: true, min_aud: 100, max_aud: 20000 }, buy_aud: { active: false, min_aud: 0, max_aud: 50000 } };
+  const closed = render(3000, "IRT");
+  assert.ok(closed.html.includes(locale === "fa" ? "انتقال از ایران به استرالیا در حال حاضر غیرفعال است" : "Iran to Australia transfers are temporarily unavailable"));
+  assert.ok(closed.html.includes(locale === "fa" ? "این مسیر موقتاً غیرفعال است" : "This route is paused for now"));
+  assert.ok(closed.html.includes('data-route-pill="false"'));
+  stateValues = ["3000", "IRT", "send"]; assert.equal(ctaDisabled(), true);
+  // Both routes are listed with status; the open one shows its limits.
+  assert.ok(closed.html.includes(locale === "fa" ? "از ۱۰۰ تا ۲۰٬۰۰۰ دلار استرالیا در هر انتقال" : "AUD 100 to 20,000 per transfer"));
+  // The route cards switch direction.
+  stateValues = ["3000", "IRT", "send"];
+  findElement(currentTree(), node => node.props?.["aria-pressed"] === false).props.onClick();
+  assert.equal(stateValues[1], "AUD");
+  // Open route, inside limits: the request button works.
+  stateValues = ["3000", "AUD", "send"]; assert.equal(ctaDisabled(), false);
+  // Above the maximum and below the minimum.
+  const above = render(25000, "AUD");
+  assert.ok(above.html.includes(locale === "fa" ? "حداکثر مبلغ هر انتقال از استرالیا به ایران" : "The maximum for one Australia to Iran transfer is AUD 20,000"));
+  stateValues = ["25000", "AUD", "send"]; assert.equal(ctaDisabled(), true);
+  const below = render(50, "AUD");
+  assert.ok(below.html.includes(locale === "fa" ? "حداقل مبلغ هر انتقال از استرالیا به ایران" : "The minimum for one Australia to Iran transfer is AUD 100"));
+  assertions += 11;
+}
+routePolicy = null;
+assert.ok(!render(3000, "IRT").html.includes("converter-route-problem"));
+assertions++;
 
 console.log(`${assertions} public converter SSR assertions passed.`);

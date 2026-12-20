@@ -15,6 +15,7 @@ import { DashboardMessageChime, playDashboardMessageChime } from "./DashboardMes
 import { DashboardSuspendedNotice } from "./DashboardSuspendedNotice";
 import { isProfileSuspended } from "@/lib/kyc/status";
 import FeeChangeNotice from "@/components/ui/FeeChangeNotice/FeeChangeNotice";
+import { RouteNoticeBanner } from "@/components/ui/RouteStatus/RouteStatus";
 export { DashboardLoading } from "./DashboardLoading";
 import styles from "@/styles/dashboard/DashboardShell.module.css";
 
@@ -69,7 +70,7 @@ export function DashboardShell({ children, initialAccount = null }: { children: 
         <div id="dashboard-content" tabIndex={-1} className="mx-auto w-full max-w-[1256px] min-w-0 flex-1 px-5 py-7 outline-none sm:px-8 sm:py-9 lg:px-10">
           {data.error && data.sessionChecked && <div className={styles.refreshNotice} role="status"><span>{copy.refreshError}</span><button onClick={() => void data.refresh()} disabled={data.loading}>{copy.retry}</button></div>}
           {data.error && !data.sessionChecked ? <section className={styles.errorState} role="alert"><h1>{copy.loadError}</h1><button onClick={() => void data.refresh()} disabled={data.loading}><RefreshCw size={17} />{copy.retry}</button></section>
-            : !data.sessionChecked ? <DashboardLoading /> : <>{tab === "overview" && <FeeChangeNotice locale={locale} className="mb-6" />}{children}</>}
+            : !data.sessionChecked ? <DashboardLoading /> : <>{tab === "overview" && <><RouteNoticeBanner locale={locale} className="mb-4" /><FeeChangeNotice locale={locale} className="mb-6" /></>}{children}</>}
         </div>
         <footer className="mx-auto w-full max-w-[1256px] px-5 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-3 sm:px-8 min-[900px]:pb-7 lg:px-10">
           <div className="flex min-w-0 flex-col items-stretch gap-4 rounded-3xl border border-white/80 bg-linear-to-br from-white/65 to-[#eaf6f5]/60 p-5 shadow-[0_8px_32px_-24px_#88749f40,inset_0_1px_0_#fff] backdrop-blur-lg sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">

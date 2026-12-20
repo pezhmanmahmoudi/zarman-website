@@ -2,6 +2,9 @@ import Image from "next/image";
 import { Clock } from "lucide-react";
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { ChartDataPoint } from "@/lib/rates-types";
+import type { RoutePolicy, RouteState } from "@/lib/requests/route-policy";
+import { routeLimitText } from "@/lib/requests/route-copy";
+import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
 import styles from "./RateBoard.module.css";
 
 type Props = {
@@ -11,6 +14,7 @@ type Props = {
   lastUpdated: string | null;
   updatedText: string | null;
   history: ChartDataPoint[];
+  routePolicy?: RoutePolicy | null;
 };
 
 const SPARK_DAYS = 30;
@@ -41,8 +45,8 @@ function change(values: number[]) {
 }
 
 function RateRow({
-  id, label, hint, value, values, locale,
-}: { id: string; label: string; hint: string; value: number | null; values: number[]; locale: string }) {
+  id, label, hint, value, values, locale, route,
+}: { id: string; label: string; hint: string; value: number | null; values: number[]; locale: string; route?: RouteState }) {
   const isEn = locale === "en";
   const num = (v: number, d = 0) => formatLocalizedNumber(v, locale, { maximumFractionDigits: d });
   const spark = sparkline(values);
@@ -63,6 +67,12 @@ function RateRow({
         )}
       </div>
       <span className={styles.hint}>{hint}</span>
+      {route && (
+        <span className={styles.routeStatus}>
+          <RoutePill active={route.active} locale={locale} />
+          {route.active && <span>{routeLimitText(route, locale)}</span>}
+        </span>
+      )}
       <strong className={styles.value}>
         {value ? num(value) : (isEn ? "Contact us" : "تماس بگیرید")}
         {value ? <span className={styles.currency}>{isEn ? "toman" : "تومان"}</span> : null}
@@ -102,7 +112,7 @@ function RateRow({
   );
 }
 
-export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, updatedText, history }: Props) {
+export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, updatedText, history, routePolicy }: Props) {
   const isEn = locale === "en";
   const recent = history.slice(-SPARK_DAYS);
 
@@ -127,6 +137,7 @@ export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, update
             hint={isEn ? "For transfers Iran → Australia" : "برای حواله ایران ← استرالیا"}
             value={sellAUD}
             values={recent.map((p) => p.sell_aud)}
+            route={routePolicy?.buy_aud}
           />
           <div className={styles.divider} />
           <RateRow
@@ -136,6 +147,7 @@ export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, update
             hint={isEn ? "For transfers Australia → Iran" : "برای حواله استرالیا ← ایران"}
             value={buyAUD}
             values={recent.map((p) => p.buy_aud)}
+            route={routePolicy?.sell_aud}
           />
         </div>
       </div>

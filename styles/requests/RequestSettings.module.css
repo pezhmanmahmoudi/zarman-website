@@ -40,3 +40,13 @@
 .stepUp { display: grid; gap: .875rem; padding: 1.25rem; }
 .stepUp h3 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1rem; }
 .stepUp p { margin: 0; color: var(--text-soft, #526078); font-size: .875rem; line-height: 1.5; }
+
+/* Routes & limits: one card per direction, status in the corner. */
+.routeGrid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.routeCard { display:grid; gap:14px; align-content:start; min-width:0; padding:16px; border:1px solid #e1e8ed; border-radius:12px; background:#fff; }
+.routeCard[data-open="false"] { border-color:#f0cf8c; background:#fffaf0; }
+.routeHead { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.routeHead h3 { margin:0; font-size:15px; }
+.routeDesc { margin:0; color:#5f7180; font-size:13px; line-height:1.6; }
+.routeWarning { margin:0 0 16px; padding:10px 12px; border:1px solid #f0cf8c; border-radius:10px; background:#fff8e8; color:#5a3d06; font-size:13px; line-height:1.6; }
+@media(max-width:900px) { .routeGrid { grid-template-columns:1fr; } }

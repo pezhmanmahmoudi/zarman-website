@@ -21,8 +21,8 @@ export function SettingsWorkspace({ platform }: { platform: ReactNode }) {
         <TrendingUp size={17} aria-hidden="true" />Rates, fees & rewards
       </button>
       <button type="button" aria-pressed={section === "transfers"} aria-controls="transfer-settings"
-        onClick={() => { setSection("transfers"); window.history.replaceState(null, "", "#request-service"); }}>
-        <SlidersHorizontal size={17} aria-hidden="true" />Transfer service
+        onClick={() => { setSection("transfers"); window.history.replaceState(null, "", "#request-routes"); }}>
+        <SlidersHorizontal size={17} aria-hidden="true" />Routes &amp; transfer service
       </button>
     </nav>
     {/* Both forms stay mounted so switching sections preserves unsaved edits. */}

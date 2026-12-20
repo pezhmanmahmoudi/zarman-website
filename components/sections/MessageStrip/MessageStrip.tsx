@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -15,6 +16,7 @@ import {
   CircleCheck,
   Lock,
   Pause,
+  PauseCircle,
   Play,
   ShieldCheck,
   Star,
@@ -23,7 +25,9 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { STRIP_MESSAGES } from "./messages";
-import type { StripIconType } from "./messages";
+import type { StripIconType, StripMessage } from "./messages";
+import { useRoutePolicy } from "@/context/RoutePolicyContext";
+import { routeNotice } from "@/lib/requests/route-copy";
 import styles from "./MessageStrip.module.css";
 
 // ─── Icon registry ─────────────────────────────────────────────────────────
@@ -36,9 +40,9 @@ const ICON_MAP: Record<StripIconType, LucideIcon> = {
   users: Users,
   check: CircleCheck,
   calendar: CalendarClock,
+  pause: PauseCircle,
 };
 
-const COUNT = STRIP_MESSAGES.length;
 const INTERVAL_MS = 6000;
 const SWIPE_THRESHOLD = 40;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
@@ -52,6 +56,13 @@ function subscribeReducedMotion(onChange: () => void) {
 export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | "light" } = {}) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
+  // While a transfer route is closed, that news leads the strip.
+  const routePolicy = useRoutePolicy();
+  const messages = useMemo<StripMessage[]>(() => {
+    const fa = routeNotice(routePolicy, "fa"), en = routeNotice(routePolicy, "en");
+    return fa && en ? [{ id: 200, fa: fa.short, en: en.short, icon: "pause" }, ...STRIP_MESSAGES] : STRIP_MESSAGES;
+  }, [routePolicy]);
+  const COUNT = messages.length;
 
   const [{ active, leaving }, setSlides] = useState({ active: 0, leaving: -1 });
   // null = the user hasn't chosen yet, so we follow the OS motion preference.
@@ -77,7 +88,7 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
 
   const step = useCallback((delta: number) => {
     setSlides((s) => ({ active: (s.active + delta + COUNT) % COUNT, leaving: s.active }));
-  }, []);
+  }, [COUNT]);
 
   // Stop the clock while the hero is scrolled out of view.
   useEffect(() => {
@@ -121,7 +132,7 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
     step(forward ? 1 : -1);
   };
 
-  const activeTone = STRIP_MESSAGES[active].icon;
+  const activeTone = (messages[active] ?? messages[0]).icon;
 
   return (
     <div className={`${styles.root} ${variant === "light" ? styles.light : ""}`}>
@@ -147,7 +158,7 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
       >
         {/* Every slide shares one grid cell, so the card always fits the longest message */}
         <div className={styles.viewport} aria-live={playing ? "off" : "polite"}>
-          {STRIP_MESSAGES.map((msg, i) => {
+          {messages.map((msg, i) => {
             const Icon = ICON_MAP[msg.icon];
             const state = i === active ? "active" : i === leaving ? "leaving" : "idle";
             return (
@@ -178,7 +189,7 @@ export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | 
             role="group"
             aria-label={isEn ? "Choose a message" : "انتخاب پیام"}
           >
-            {STRIP_MESSAGES.map((msg, i) => (
+            {messages.map((msg, i) => (
               <button
                 key={msg.id}
                 type="button"

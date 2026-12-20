@@ -162,6 +162,15 @@
   font-size: 0.8rem;
 }
 
+.routeStatus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #475069;
+  font-size: 0.78rem;
+}
+
 .value {
   display: flex;
   align-items: baseline;

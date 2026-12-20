@@ -103,6 +103,7 @@ test("the dashboard light boundary renders before asynchronous rate/configuratio
   const h = dashboardHarness({ mocks: {
     "@/lib/rates": { getRatesSnapshot: async () => { reads++; return {}; } },
     "@/lib/finance-config": { getFinanceConfig: async () => { reads++; return {}; } },
+    "@/lib/requests/route-policy-server": { getRoutePolicy: async () => null },
     "@/components/providers/MarketProviders": { __esModule: true, default: () => null },
     "@/components/dashboard/DashboardShell": { DashboardShell: () => null },
   } });
@@ -129,6 +130,7 @@ test("the dashboard bootstrap reads the signed-in account on the server and degr
   const h = dashboardHarness({ mocks: {
     "@/lib/rates": { getRatesSnapshot: async () => ({}) },
     "@/lib/finance-config": { getFinanceConfig: async () => ({}) },
+    "@/lib/requests/route-policy-server": { getRoutePolicy: async () => null },
     "@/lib/supabase-server": { createSupabaseServerComponentClient: async () => supabase },
     "@/components/providers/MarketProviders": { __esModule: true, default: () => null },
     "@/components/dashboard/DashboardShell": { DashboardShell: Shell },

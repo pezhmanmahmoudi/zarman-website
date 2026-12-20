@@ -798,3 +798,7 @@
     padding: 24px 16px 20px;
   }
 }
+
+/* Every rate says whether its route is taking transfers; a paused rate also steps back. */
+.rateCol[data-route-closed] .value { color: #8a93ab; }
+.routePill { margin-top: 4px; font-size: 12px; }

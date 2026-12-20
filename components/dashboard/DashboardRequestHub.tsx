@@ -22,6 +22,11 @@ import {
 } from "@/lib/pricing";
 import type { QuoteSnapshot } from "@/lib/requests/types";
 import { OnlineRequestSubmit } from "@/components/requests/OnlineRequestSubmit";
+import { useRoutePolicy } from "@/context/RoutePolicyContext";
+import { otherRoute, type RoutePolicy } from "@/lib/requests/route-policy";
+import { routeLimitText, routeNotice } from "@/lib/requests/route-copy";
+import { routeAmountIssue, routeIssueMessage, transferRouteName } from "@/lib/requests/validation";
+import { RouteNoticeBanner, RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
 import { supabase } from "@/lib/supabase";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { RecipientModal } from "@/components/dashboard/RecipientModal";
@@ -130,6 +135,12 @@ export function DashboardRequestHub({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [marketActive, setMarketActive] = useState<boolean>(true);
   const [pauseMessage, setPauseMessage] = useState<string>("");
+  // Route switches and limits: the page's copy first, then a fresh read so a route closed a minute ago shows at once.
+  const pagePolicy = useRoutePolicy();
+  const [livePolicy, setLivePolicy] = useState<RoutePolicy | null>(null);
+  const routePolicy = livePolicy ?? pagePolicy;
+  const currentRoute = routePolicy?.[txType] ?? null;
+  const routesClosed = routePolicy ? !routePolicy.sell_aud.active && !routePolicy.buy_aud.active : false;
   const [sourceOfFunds, setSourceOfFunds] = useState("");
   const [reasonForTransfer, setReasonForTransfer] = useState("");
   const financeConfig = useFinanceConfig();
@@ -188,6 +199,22 @@ export function DashboardRequestHub({
         }
       });
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/route-policy", { cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then((body: { policy?: RoutePolicy | null } | null) => { if (alive && body?.policy) setLivePolicy(body.policy); })
+      .catch(() => undefined);
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
+    // Never leave the customer on a closed route while the other one is open.
+    if (!routePolicy || step !== 0 || submitted) return;
+    const other = otherRoute(txType);
+    if (!routePolicy[txType].active && routePolicy[other].active) setTxType(other);
+  }, [routePolicy, txType, setTxType, step, submitted]);
 
   useEffect(() => {
     if (!isApproved) return;
@@ -323,6 +350,9 @@ export function DashboardRequestHub({
   useEffect(() => { setAuthoritativeQuote(null); }, [enteredAmount, quoteSource, txType, selectedRecipientId, appliedPromoCode, sourceOfFunds, reasonForTransfer, institutionId, institutionName, paymentLink]);
   useEffect(() => { if (step !== 2) setAuthoritativeQuote(null); }, [step]);
   const appliedFee = calcAppliedFee(rawAmount, financeConfig);
+  const routeLimits = routePolicy ? { sell_aud: { enabled: routePolicy.sell_aud.active, min_aud: routePolicy.sell_aud.min_aud, max_aud: routePolicy.sell_aud.max_aud }, buy_aud: { enabled: routePolicy.buy_aud.active, min_aud: routePolicy.buy_aud.min_aud, max_aud: routePolicy.buy_aud.max_aud } } : null;
+  const amountIssue = routeLimits ? routeAmountIssue(routeLimits, txType, rawAmount > 0 ? rawAmount : undefined) : null;
+  const amountIssueText = amountIssue && amountIssue.kind !== "inactive" ? routeIssueMessage(amountIssue, locale) : "";
   const summaryFee = authoritativeQuote?.base_fee_aud ?? appliedFee;
   const summaryRawAud = authoritativeQuote?.raw_amount_aud ?? rawAmount;
   const summaryLoyalty = authoritativeQuote?.loyalty_discount ?? loyaltyBonus * rawAmount;
@@ -421,6 +451,7 @@ export function DashboardRequestHub({
   }
   function nextStep() {
     if (step === 0 && (!Number.isFinite(rawAmount) || rawAmount <= 0 || isRateOffline)) { setStepError(locale === "fa" ? "مبلغ معتبر وارد کنید." : "Enter a valid amount."); return; }
+    if (step === 0 && amountIssue) { setStepError(routeIssueMessage(amountIssue, locale)); return; }
     if (step === 1 && !hasValidRecipient) { setStepError(t.hub.allFieldsRequired); return; }
     if (step === 1 && isEduPayment) {
       setPaymentLink(normalizedPaymentLink);
@@ -450,7 +481,7 @@ export function DashboardRequestHub({
           value={displayValue} style={{ "--amount-characters": Math.max(displayValue.length, 6) } as React.CSSProperties}
           onChange={aud ? handleInput : handleEquivalentInput} onFocus={aud ? keepAmountCaretAtEnd : undefined} onClick={aud ? keepAmountCaretAtEnd : undefined}
           dir="ltr" className={transfer.amountInput} placeholder={fa ? "۰" : "0"} disabled={isRateOffline || isSubmitting}
-          aria-labelledby={`${id}-label`} aria-describedby="transfer-amount-hint" aria-invalid={step === 0 && !!stepError}/>
+          aria-labelledby={`${id}-label`} aria-describedby={amountIssueText ? "transfer-amount-hint transfer-route-limit" : "transfer-amount-hint"} aria-invalid={step === 0 && (!!stepError || !!amountIssueText)}/>
         <bdi className={transfer.currency} lang={aud ? "en" : locale} dir={aud || !fa ? "ltr" : "rtl"}>{aud ? "AUD" : text("Toman", "تومان")}</bdi>
       </span>
     </label>;
@@ -461,6 +492,13 @@ export function DashboardRequestHub({
   if (!marketActive || isRateOffline) return <DashboardCard className="mx-auto max-w-2xl p-6 sm:p-10">
     <div className="mb-5 text-[#626a76]">{!marketActive ? <PauseCircle size={26}/> : <ServerCrash size={26}/>}</div>
     <DashboardPageHeader title={!marketActive ? t.hub.marketPaused : t.hub.rateOfflineTitle} description={!marketActive ? pauseMessage || t.hub.marketPausedDefault : t.hub.rateOfflineText}/>
+  </DashboardCard>;
+
+  // Both routes closed (or online requests off): say so before any form is shown.
+  const closedNotice = routesClosed && !submitted ? routeNotice(routePolicy, locale) : null;
+  if (closedNotice) return <DashboardCard className="mx-auto max-w-2xl p-6 sm:p-10">
+    <div className="mb-5 text-[#c2410c]"><PauseCircle size={26}/></div>
+    <DashboardPageHeader title={closedNotice.title} description={closedNotice.body}/>
   </DashboardCard>;
 
   return (
@@ -486,8 +524,17 @@ export function DashboardRequestHub({
           {!submitted && <>
             <DashboardReveal key={`panel-${step}`} motionEnabled={motionEnabled} className="space-y-6">
               {step === 0 && <>
-                <div role="group" aria-label={t.hub.txType} className={transfer.routeGrid}>{(["sell_aud", "buy_aud"] as const).map(direction => <button key={direction} type="button" disabled={isSubmitting} aria-pressed={txType === direction} onClick={() => setTxType(direction)} className={transfer.routeButton}>{direction === "sell_aud" ? text("Australia to Iran", "استرالیا به ایران") : text("Iran to Australia", "ایران به استرالیا")}</button>)}</div>
+                <div role="group" aria-label={t.hub.txType} className={cn(transfer.routeGrid, routePolicy && transfer.routeGridDetailed)}>{(["sell_aud", "buy_aud"] as const).map(direction => {
+                  const state = routePolicy?.[direction];
+                  const closed = state ? !state.active : false;
+                  return <button key={direction} type="button" disabled={isSubmitting} aria-disabled={closed || undefined} aria-pressed={txType === direction} data-route-closed={closed || undefined} onClick={() => { if (!closed) setTxType(direction); }} className={transfer.routeButton}>
+                    <span className={transfer.routeName}>{transferRouteName(direction, locale)}</span>
+                    {state && <span className={transfer.routeMeta}><RoutePill active={state.active} locale={locale} />{state.active && <span className={transfer.routeLimit}>{routeLimitText(state, locale)}</span>}</span>}
+                  </button>;
+                })}</div>
+                {routePolicy && !routesClosed && <RouteNoticeBanner locale={locale} policy={routePolicy} />}
                 <div className={transfer.amountGrid}>{(txType === "sell_aud" ? ["aud", "toman"] as const : ["toman", "aud"] as const).map(amountField)}</div>
+                {currentRoute?.active && <p id="transfer-route-limit" className={cn("m-0 text-xs leading-relaxed", amountIssueText ? "font-medium text-rose-700" : "text-[#626a76]")} role={amountIssueText ? "alert" : undefined}>{amountIssueText || text(`Limit for this route: ${routeLimitText(currentRoute, locale).replace(/^Up/, "up")}.`, `سقف این مسیر: ${routeLimitText(currentRoute, locale)}.`)}</p>}
                 {appliedFee > 0 && <p className="m-0 text-xs leading-relaxed text-[#626a76]">{txType === "buy_aud" ? t.hub.feeAddedBuy.replace("{{fee}}", formatNumberUI(financeConfig.applied_fee, locale)) : t.hub.feeDeductedSell.replace("{{fee}}", formatNumberUI(financeConfig.applied_fee, locale))}</p>}
                 <FeeChangeNotice locale={locale} />
               </>}

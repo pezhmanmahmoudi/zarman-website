@@ -267,3 +267,43 @@ test("suspended accounts see the formal suspension notice and cannot access any 
     }
   }
 });
+
+test("transfer form shows each route's status and limits first, skips a closed route and blocks amounts outside the limits", async () => {
+  const SelectBox = () => null, OnlineRequestSubmit = () => null;
+  const finance = {discount_step_volume:1000,discount_percent_per_step:0.005,max_discount_percent:0.25,fee_threshold:1000,applied_fee:30};
+  let policy = {sell_aud:{active:true,min_aud:100,max_aud:2000},buy_aud:{active:false,min_aud:0,max_aud:50000}};
+  const harness = dashboardHarness({mocks:{
+    "@/components/ui/SelectBox/SelectBox":{SelectBox},
+    "@/components/dashboard/RecipientModal":{RecipientModal:()=>null},
+    "@/components/requests/OnlineRequestSubmit":{OnlineRequestSubmit},
+    "@/context/FinanceConfigContext":{useFinanceConfig:()=>finance},
+    "@/context/RoutePolicyContext":{useRoutePolicy:()=>policy},
+    "@/app/actions/transaction.actions":{getRecipients:async()=>({data:[]}),validatePromoCode:async()=>({})},
+    "@/lib/supabase":{supabase:{from:()=>({select(){return this;},order(){return this;},limit(){return this;},single:async()=>({data:{market_active:true}})})}},
+  }});
+  const {DashboardRequestHub} = harness.load("components/dashboard/DashboardRequestHub.tsx");
+  const props = {isApproved:true,txType:"buy_aud",setTxType(value){props.txType=value;},amountStr:"3,000",setAmountStr(value){props.amountStr=value;},loyaltyBonus:0,tailoredRate:100000,baseRate:100000,profile:{id:"fixture"}};
+  const render = () => harness.render(DashboardRequestHub,props);
+  const previousRAF = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
+  const previousFetch = global.fetch; global.fetch = async () => { throw new Error("offline in tests"); };
+  try {
+    render(); harness.effects(); await new Promise(setImmediate);
+    // The closed route is never left selected while the other is open.
+    assert.equal(props.txType,"sell_aud");
+    const tree = render(), html = renderToStaticMarkup(tree);
+    const routes = elements(tree,node=>node.type==="button" && node.props["aria-pressed"]!==undefined);
+    assert.equal(routes.length,2);
+    assert.equal(routes[1].props["aria-disabled"],true);
+    routes[1].props.onClick(); assert.equal(props.txType,"sell_aud");
+    assert.match(html,/Iran to Australia transfers are paused for now/);
+    assert.match(html,/AUD 100 to 2,000 per transfer/);
+    // AUD 3,000 is above this route's AUD 2,000 maximum: said under the amount, and Next stays on step one.
+    assert.match(html,/The maximum for one Australia to Iran transfer is AUD 2,000/);
+    elements(render(),node=>node.type==="button" && String(node.props.className).includes("wizardNext"))[0].props.onClick();
+    assert.match(renderToStaticMarkup(render()),/role="alert"[^>]*>The maximum for one Australia to Iran transfer is AUD 2,000/);
+    // Both routes closed: the form is replaced by the notice before anything is filled in.
+    policy = {sell_aud:{...policy.sell_aud,active:false},buy_aud:policy.buy_aud};
+    const closed = renderToStaticMarkup(render());
+    assert.doesNotMatch(closed,/request-amount-aud/);
+  } finally {global.requestAnimationFrame = previousRAF; global.fetch = previousFetch;}
+});

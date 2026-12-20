@@ -264,3 +264,67 @@
     font-size: var(--text-body-md) !important;
   }
 }
+
+/* Route status: both routes side by side, so a closed one is seen before typing an amount. */
+.routes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.route {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.86);
+  font: inherit;
+  font-family: var(--font-primary);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.route[aria-pressed="true"] {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.route[data-active="false"] { color: rgba(255, 255, 255, 0.6); }
+.route[data-active="false"][aria-pressed="true"] { border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.07); }
+.route:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+
+.routeTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.routeName { font-size: 13px; font-weight: 600; line-height: 1.7; }
+.routeLimit { font-size: 12px; line-height: 1.7; color: rgba(255, 255, 255, 0.62); }
+
+.routeProblem {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.08);
+  color: #fde68a;
+  font-size: var(--text-caption);
+  line-height: 1.8;
+}
+
+@media (max-width: 420px) {
+  .routes { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route { transition: none; }
+}

@@ -8,7 +8,8 @@ import { getFeeChangeNotice } from "@/lib/fee-change-notice";
  *  • `fa`   Persian text shown when locale === "fa"
  *  • `en`   English text shown when locale === "en"
  *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check" | "calendar"
- *    ("calendar" is for dated announcements, such as a fee change)
+ *    ("calendar" is for dated announcements, such as a fee change;
+ *    "pause" is the live route notice the strip adds while a transfer route is closed)
  *
  * The card grows to fit the longest message, so nothing is truncated; keeping
  * each string under ~90 characters keeps it to one line on desktop.
@@ -23,7 +24,8 @@ export type StripIconType =
   | "lock"
   | "users"
   | "check"
-  | "calendar";
+  | "calendar"
+  | "pause";
 
 export interface StripMessage {
   id: number;

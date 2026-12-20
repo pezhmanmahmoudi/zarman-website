@@ -1,0 +1,23 @@
+/* Route status pieces shared by the public calculator, rate boards and dashboard. */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-family:var(--font-primary);font-size:12px;font-weight:600;line-height:1.6;white-space:nowrap}
+.pill::before{content:"";flex-shrink:0;width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill[data-active="true"]{background:#e7f8ef;color:#0f7a43}
+.pill[data-active="false"]{background:#fff1e0;color:#b45309}
+.pill[data-tone="dark"][data-active="true"]{background:rgba(16,185,129,.14);color:#34d399}
+.pill[data-tone="dark"][data-active="false"]{background:rgba(251,191,36,.14);color:#fbbf24}
+
+/* Solid: filled green or deep orange with white text, for the hero rate board. The open dot breathes. */
+.pill[data-variant="solid"]{padding:4px 12px 4px 11px;color:#fff;font-weight:700;letter-spacing:0}
+.pill[data-variant="solid"]::before{background:#fff}
+.pill[data-variant="solid"][data-active="true"]{background:#16a34a;box-shadow:0 6px 14px -6px rgba(22,163,74,.7)}
+.pill[data-variant="solid"][data-active="false"]{background:#ea580c;box-shadow:0 6px 14px -6px rgba(234,88,12,.7)}
+.pill[data-variant="solid"][data-active="true"]::before{animation:routePulse 1.8s ease-out infinite}
+@keyframes routePulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.75)}70%{box-shadow:0 0 0 6px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+@media (prefers-reduced-motion:reduce){.pill[data-variant="solid"][data-active="true"]::before{animation:none}}
+
+.notice{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:1px solid #f6c98b;background:#fff7ea;color:#3a2a0b;font-family:var(--font-primary);font-size:13px;line-height:1.75;text-align:start}
+.notice svg{flex-shrink:0;margin-top:3px;color:#c2410c}
+.notice strong{display:block;font-weight:700;color:#7c2d12}
+.notice[data-tone="dark"]{border-color:rgba(251,191,36,.38);background:rgba(251,191,36,.08);color:rgba(255,255,255,.88)}
+.notice[data-tone="dark"] svg{color:#fbbf24}
+.notice[data-tone="dark"] strong{color:#fde68a}

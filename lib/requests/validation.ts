@@ -1,4 +1,4 @@
-import type { FundingBankDetails, PublicRequestSettings, QuoteInput, RequestMessageInput, RequestMutationInput, RequestSettings } from "./types";
+import type { FundingBankDetails, PublicRequestSettings, QuoteInput, RequestMessageInput, RequestMutationInput, RequestRoutes, RequestSettings, TransferRoute } from "./types";
 
 export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
   enabled: false, priority_enabled: false, priority_fee_aud: 0, priority_capacity: 0,
@@ -7,6 +7,7 @@ export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
   iran_banking_notice: "Iranian payouts follow SATNA/PAYA banking cycles, bank operating hours and holidays. Processing is not confirmation of settlement.",
   iran_banking_notice_fa: "واریز تومان تابع چرخه‌های ساتنا و پایا، ساعات کاری و تعطیلات بانک است.",
   max_amount_aud: 50_000, timezone: "Australia/Sydney", business_days: [1, 2, 3, 4, 5],
+  routes: { sell_aud: { enabled: true, min_aud: 0, max_aud: 50_000 }, buy_aud: { enabled: true, min_aud: 0, max_aud: 50_000 } },
   opening_hour: 9, closing_hour: 17, holidays: [],
   payment_instructions_aud: "", payment_instructions_irt: "", priority_terms: "", priority_terms_fa: "",
   payment_instructions_aud_fa: "", payment_instructions_irt_fa: "", payment_details_aud: {}, payment_details_irt: {},
@@ -21,6 +22,59 @@ export function isExchangeRate(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 100_000_000
     && Number(value.toFixed(6)) === value;
 }
+export const TRANSFER_ROUTES = ["sell_aud", "buy_aud"] as const satisfies readonly TransferRoute[];
+const ROUTE_NAMES: Record<TransferRoute, { en: string; fa: string }> = {
+  sell_aud: { en: "Australia to Iran", fa: "استرالیا به ایران" },
+  buy_aud: { en: "Iran to Australia", fa: "ایران به استرالیا" },
+};
+export function transferRouteName(route: TransferRoute, locale: string): string {
+  return ROUTE_NAMES[route][locale === "fa" ? "fa" : "en"];
+}
+/** Fills routes saved before per-route settings existed: both on, no minimum, the old single maximum. */
+export function normalizeRequestRoutes(value: unknown, fallbackMax: unknown): RequestRoutes {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  const maximum = isMoney(fallbackMax, 1_000_000) ? fallbackMax : 50_000;
+  const route = (key: TransferRoute) => {
+    const item = source[key] && typeof source[key] === "object" && !Array.isArray(source[key]) ? source[key] as Record<string, unknown> : {};
+    return {
+      enabled: typeof item.enabled === "boolean" ? item.enabled : true,
+      min_aud: typeof item.min_aud === "number" ? item.min_aud : 0,
+      max_aud: typeof item.max_aud === "number" ? item.max_aud : maximum,
+    };
+  };
+  return { sell_aud: route("sell_aud"), buy_aud: route("buy_aud") };
+}
+/** The single maximum the database still checks follows the larger route maximum. */
+export function withRouteMaximum<T extends RequestSettings>(settings: T): T {
+  const maximums = TRANSFER_ROUTES.map(route => settings?.routes?.[route]?.max_aud);
+  if (!maximums.every(value => isMoney(value, 1_000_000))) return settings;
+  return { ...settings, max_amount_aud: Math.max(...(maximums as number[])) };
+}
+export type RouteAmountIssue = { route: TransferRoute; kind: "inactive" | "min" | "max"; limit: number };
+/** Why this amount (AUD principal) cannot use this route, or null. */
+export function routeAmountIssue(routes: RequestRoutes, route: TransferRoute, amountAud?: number): RouteAmountIssue | null {
+  const settings = routes[route];
+  if (!settings?.enabled) return { route, kind: "inactive", limit: 0 };
+  if (amountAud === undefined || !Number.isFinite(amountAud) || amountAud <= 0) return null;
+  if (amountAud > settings.max_aud) return { route, kind: "max", limit: settings.max_aud };
+  if (settings.min_aud > 0 && amountAud < settings.min_aud) return { route, kind: "min", limit: settings.min_aud };
+  return null;
+}
+export function formatRouteAud(amount: number, locale: string): string {
+  return new Intl.NumberFormat(locale === "fa" ? "fa-IR" : "en-AU", { maximumFractionDigits: 2 }).format(amount);
+}
+export function routeIssueMessage(issue: RouteAmountIssue, locale: string): string {
+  const fa = locale === "fa", amount = formatRouteAud(issue.limit, locale), name = transferRouteName(issue.route, locale);
+  if (issue.kind === "inactive") return fa
+    ? `انتقال از ${name} در حال حاضر غیرفعال است. لطفاً بعداً دوباره سر بزنید.`
+    : `${name} transfers are temporarily unavailable. Please check back later.`;
+  if (issue.kind === "max") return fa
+    ? `حداکثر مبلغ هر انتقال از ${name} ${amount} دلار استرالیا است. مبلغ را کمتر کنید یا با پشتیبانی تماس بگیرید.`
+    : `The maximum for one ${name} transfer is AUD ${amount}. Lower the amount or contact support.`;
+  return fa
+    ? `حداقل مبلغ هر انتقال از ${name} ${amount} دلار استرالیا است.`
+    : `The minimum for one ${name} transfer is AUD ${amount}.`;
+}
 export function publicRequestSettings(settings: RequestSettings): PublicRequestSettings {
   // Enumerate public fields so adding a private setting cannot expose it by accident.
   return {
@@ -32,6 +86,7 @@ export function publicRequestSettings(settings: RequestSettings): PublicRequestS
     iran_banking_notice: settings.iran_banking_notice,
     iran_banking_notice_fa: settings.iran_banking_notice_fa,
     max_amount_aud: settings.max_amount_aud, timezone: settings.timezone,
+    routes: normalizeRequestRoutes(settings.routes, settings.max_amount_aud),
     business_days: settings.business_days, opening_hour: settings.opening_hour,
     closing_hour: settings.closing_hour, holidays: settings.holidays,
     priority_terms: settings.priority_terms, priority_terms_fa: settings.priority_terms_fa,
@@ -50,6 +105,8 @@ export function quoteInputError(input: QuoteInput, settings: RequestSettings): s
       : !isMoney(input.amountValue) || !Number.isSafeInteger(input.amountValue)) return "Enter a valid amount in the selected currency.";
   } else if (!isMoney(input.rawAmount, settings.max_amount_aud)) return "Enter a valid AUD amount within the service limit, with at most two decimal places.";
   if (!["buy_aud", "sell_aud"].includes(input.txType)) return "Choose a transfer direction.";
+  const routeIssue = routeAmountIssue(normalizeRequestRoutes(settings.routes, settings.max_amount_aud), input.txType);
+  if (routeIssue) return routeIssueMessage(routeIssue, input.locale);
   if (!["en", "fa"].includes(input.locale)) return "Choose a supported language.";
   if (!["standard", "priority"].includes(input.serviceTier)) return "Choose a service level.";
   if (input.serviceTier === "priority" && (!settings.priority_enabled || settings.priority_fee_aud <= 0 || settings.priority_capacity < 1)) return "Priority service is currently unavailable. Choose Standard.";
@@ -75,6 +132,15 @@ export function settingsInputError(input: RequestSettings): string | null {
   }
   if (input.closing_hour <= input.opening_hour || input.timezone !== "Australia/Sydney") return "Choose valid Sydney business hours.";
   if (!isMoney(input.max_amount_aud, 1_000_000) || input.max_amount_aud < 1) return "Choose a maximum AUD amount between 1 and 1,000,000.";
+  if (!input.routes || typeof input.routes !== "object") return "Set both transfer routes.";
+  for (const route of TRANSFER_ROUTES) {
+    const item = input.routes[route], name = transferRouteName(route, "en");
+    if (!item || typeof item !== "object" || typeof item.enabled !== "boolean") return `Invalid ${name} route settings.`;
+    if (!isMoney(item.max_aud, 1_000_000) || item.max_aud < 1) return `Set the ${name} maximum between AUD 1 and 1,000,000.`;
+    if (typeof item.min_aud !== "number" || (item.min_aud !== 0 && !isMoney(item.min_aud, 1_000_000))) return `Enter a valid ${name} minimum in AUD, or 0 for none.`;
+    if (item.min_aud >= item.max_aud) return `The ${name} minimum must be lower than its maximum.`;
+    if (item.max_aud > input.max_amount_aud) return `The ${name} maximum is above the overall service limit.`;
+  }
   if (typeof input.priority_fee_aud !== "number" || (input.priority_fee_aud !== 0 && !isMoney(input.priority_fee_aud, 1_000))) return "Enter a valid priority fee up to AUD 1,000.";
   if (!boundedText(input.iran_banking_notice, 2000, false) || !boundedText(input.iran_banking_notice_fa, 2000, false)) return "Banking notices must be plain text, up to 2,000 characters each.";
   if (!Array.isArray(input.business_days) || !input.business_days.length || input.business_days.length > 7

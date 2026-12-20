@@ -951,7 +951,8 @@ test("settings sections retain structured bank fields and separate English and P
   let tree = harness.rerender("RequestSettingsForm", {});
   let sections = elements(tree, node => node.type === "section");
   assert.equal(sections.filter(node => !node.props.hidden).length, 1);
-  assert.equal(sections.find(node => !node.props.hidden).props.id, "request-service");
+  // Routes & limits opens first: it is the section changed most often.
+  assert.equal(sections.find(node => !node.props.hidden).props.id, "request-routes");
   elements(tree, node => node.type === "button" && node.props["aria-controls"] === "request-bank-details")[0].props.onClick();
   tree = harness.rerender("RequestSettingsForm", {});
   sections = elements(tree, node => node.type === "section");
@@ -977,6 +978,36 @@ test("settings sections retain structured bank fields and separate English and P
   assert.equal(saved.settings.payment_instructions_aud, policy.payment_instructions_aud);
   assert.equal(saved.settings.payment_instructions_aud_fa, "شرح تراکنش را وارد کنید.");
   assert.equal(saved.settings.management_emails, undefined);
+});
+
+test("routes & limits: each direction has its own switch and AUD limits, and saving sends them", async () => {
+  let saved;
+  const harness = load("components/requests/RequestSettingsForm.tsx", { states: {
+    0: { version: 1, settings: policy }, 1: "", 2: false,
+  }, actions: { saveRequestSettings: async input => { saved = input; return { data: { version: 2, settings: input.settings } }; } } });
+  let tree = harness.rerender("RequestSettingsForm", {});
+  const routes = elements(tree, node => node.type === "section" && node.props.id === "request-routes")[0];
+  assert.ok(routes);
+  assert.match(markup(routes), /Australia to Iran/); assert.match(markup(routes), /Iran to Australia/);
+  // Settings saved before routes existed: both open, no minimum, the old single maximum.
+  const maxInputs = elements(routes, node => node.type === "label" && textOf(node).startsWith("Maximum per transfer")).map(label => elements(label, node => node.type === "input")[0]);
+  assert.deepEqual(maxInputs.map(input => input.props.value), [policy.max_amount_aud, policy.max_amount_aud]);
+  const switches = elements(routes, node => node.type === "input" && node.props.type === "checkbox");
+  assert.equal(switches.length, 2); assert.deepEqual(switches.map(input => input.props.checked), [true, true]);
+  switches[1].props.onChange({ target: { checked: false } });
+  tree = harness.rerender("RequestSettingsForm", {});
+  const minimum = elements(tree, node => node.type === "label" && textOf(node).startsWith("Minimum per transfer"))[0];
+  elements(minimum, node => node.type === "input")[0].props.onChange({ target: { value: "100", valueAsNumber: 100 } });
+  tree = harness.rerender("RequestSettingsForm", {});
+  const maximum = elements(tree, node => node.type === "label" && textOf(node).startsWith("Maximum per transfer"))[0];
+  elements(maximum, node => node.type === "input")[0].props.onChange({ target: { value: "20000", valueAsNumber: 20000 } });
+  tree = harness.rerender("RequestSettingsForm", {});
+  assert.match(markup(tree), /Iran to Australia: off/);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(saved.settings.routes)), {
+    sell_aud: { enabled: true, min_aud: 100, max_aud: 20000 },
+    buy_aud: { enabled: false, min_aud: 0, max_aud: policy.max_amount_aud },
+  });
 });
 
 test("existing settings hash links open the corresponding section", async () => {
