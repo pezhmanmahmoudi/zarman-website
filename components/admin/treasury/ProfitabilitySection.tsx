@@ -70,8 +70,6 @@ function Fact({ label, hint, line }: { label: string; hint: string; line: MoneyL
 }
 
 const hasValue = (line: MoneyLine) => Math.abs(line.aud) >= 0.005 || Math.abs(line.irt) >= 0.5;
-/** Below this, a stale Settings rate moves the profit too little to be worth a warning. */
-const RATE_ALERT_MIN_AUD = 20;
 const HELD_TOMAN_MIN_IRT = 1_000_000;
 
 /** What the paper line is about: the toman still held (or owed) at the end of the period. */
@@ -104,8 +102,6 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
   const categoryTotal = [...expenses.categories, expenses.transferFees].reduce((sum, line) => ({ aud: sum.aud + line.aud, irt: sum.irt + line.irt }), { aud: 0, irt: 0 });
   const agrees = Math.abs(checks.balancesDifferenceAUD) < AGREEMENT_TOLERANCE_AUD && Math.abs(checks.stockDifferenceAUD) < AGREEMENT_TOLERANCE_AUD
     && Math.abs(checks.splitDifferenceAUD) < AGREEMENT_TOLERANCE_AUD;
-  const rateAlert = st.rateCheck && st.rateSources.closing === "settings" && Math.abs(st.rateCheck.profitDifferenceAUD) >= RATE_ALERT_MIN_AUD
-    ? st.rateCheck : null;
   const ledgerHref = `/admin/ledger?type=adjustment${st.from ? `&start=${st.from}&end=${st.to}` : ""}`;
 
   return (
@@ -131,16 +127,6 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
 
       {st.monthClose && (
         <MonthCloseCard key={st.period} state={st.monthClose} netAUD={st.net.aud} />
-      )}
-
-      {rateAlert && (
-        <div className={s.alert} role="alert">
-          <CircleAlert size={18} aria-hidden="true" />
-          <p>
-            تومان‌های موجود با نرخ خرید ثبت‌شده، {fmtRate(rateAlert.settingsRate)}، به دلار تبدیل شده‌اند؛ ولی دلارهایی که در <bdi dir="ltr">{rateAlert.date}</bdi> خریدید به‌طور میانگین {fmtRate(rateAlert.tradedRate)} بود.
-            {" "}با آن نرخ، سود این صفحه {fmtAUD(Math.abs(rateAlert.profitDifferenceAUD))} دلار {rateAlert.profitDifferenceAUD > 0 ? "کمتر" : "بیشتر"} می‌شود. اگر نرخ ثبت‌شده قدیمی است، آن را به‌روز کنید.
-          </p>
-        </div>
       )}
 
       {!agrees && (

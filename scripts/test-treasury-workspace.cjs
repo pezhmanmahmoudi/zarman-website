@@ -167,7 +167,7 @@ test("profitability leads with AUD profit and lists every period", () => {
   const statement = {
     period: "2026-10", periodLabel: "اکتبر 2026", from: "2026-10-01", to: "2026-10-31", closingRate: 100,
     months: [{ value: "2026-11", label: "نوامبر 2026" }, { value: "2026-10", label: "اکتبر 2026" }, { value: "2026-09", label: "سپتامبر 2026" }],
-    openingRate: 95, rateSources: { opening: "closed", closing: "trades" }, rateCheck: null, monthClose: null,
+    openingRate: 95, rateSources: { opening: "closed", closing: "trades" }, monthClose: null,
     net: line(1234.5), realized: line(1200), paper: line(34.5), rateSensitivityAUD: -86,
     heldToman: { irt: 150000000, valueAUD: 1500000, costAUD: 1499965.5 },
     lines: { trading: line(1650), fees: line(100), expenses: line(-500), operating: line(1250), ownerFx: line(0), unpaidExpenses: line(0), adjustments: line(-50) },
@@ -214,12 +214,8 @@ test("profitability leads with AUD profit and lists every period", () => {
   assert.doesNotMatch(html, /سود دفتری موجودی|اثر رشد دلار|تسعیر بدهی/);
   const noToman = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, heldToman: { irt: 0, valueAUD: 0, costAUD: 0 } } }));
   assert.match(noToman, /تومانی در حساب‌ها نمانده/);
-  // A stale Settings rate is only worth a warning when it moves the profit noticeably.
-  const rateCheck = { date: "2026-10-31", tradedRate: 102, settingsRate: 100 };
-  const small = { ...statement, rateSources: { ...statement.rateSources, closing: "settings" }, rateCheck: { ...rateCheck, profitDifferenceAUD: 10 } };
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Section, { statement: small })), /role="alert"/);
-  const big = renderToStaticMarkup(React.createElement(Section, { statement: { ...small, rateCheck: { ...rateCheck, profitDifferenceAUD: 250 } } }));
-  assert.match(big, /role="alert"/);
-  assert.match(big, /250\.00.{0,4} دلار کمتر/);
+  // The Settings rate is kept current, so the page never warns about it.
+  const settingsRated = { ...statement, rateSources: { ...statement.rateSources, closing: "settings" } };
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Section, { statement: settingsRated })), /role="alert"/);
   assert.match(renderToStaticMarkup(React.createElement(Section, { statement: null })), /نرخ خرید معتبر/);
 });

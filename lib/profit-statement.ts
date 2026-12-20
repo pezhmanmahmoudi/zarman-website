@@ -48,8 +48,6 @@ export type MonthCloseState =
   | { status: "closed"; close: MonthClose; driftAUD: number; reopenFirst: MonthRef | null }
   | { status: "open"; month: string; closingDate: string; suggestedRate: number; suggestedSource: "trades" | "settings"; closeFirst: MonthRef | null }
   | { status: "unavailable"; month: string };
-/** The Settings buy rate set beside the rate the latest AUD purchases were actually made at. */
-export type BuyRateCheck = { date: string; tradedRate: number; settingsRate: number };
 
 export type ProfitStatement = {
   period: string;
@@ -61,8 +59,6 @@ export type ProfitStatement = {
   /** Buy rate of the opening snapshot; null for the whole history. */
   openingRate: number | null;
   rateSources: { opening: RateSource | null; closing: RateSource };
-  /** Set when the Settings buy rate is far from the rate of the latest AUD purchases. */
-  rateCheck: (BuyRateCheck & { profitDifferenceAUD: number }) | null;
   monthClose: MonthCloseState | null;
   net: MoneyLine;
   /** Locked in: closed trades, fees, expenses and corrections. Does not move with the rate. */
@@ -100,7 +96,6 @@ type ProfitStatementInput = {
   openingRate: number;
   closingRateSource?: RateSource;
   openingRateSource?: RateSource;
-  rateCheck?: BuyRateCheck | null;
   /** The month's confirmed close, if any. */
   close?: MonthClose | null;
   /** The rate a close of this month would start from: the closing day's purchases, else its Settings rate. */
@@ -166,27 +161,6 @@ export function tradedBuyRateOn(ledgerRows: LedgerRowInput[], date: string): num
     irt += Number(row.amount_aud) * executionRate(row);
   }
   return aud > 0 ? irt / aud : 0;
-}
-
-export const RATE_CHECK_DAYS = 7;
-export const RATE_CHECK_TOLERANCE = 0.01;
-
-/**
- * Compares the Settings buy rate with the latest day of AUD purchases in the
- * last week. Returns the pair when they differ by more than 1%, since a stale
- * Settings rate misvalues every toman the business holds.
- */
-export function checkSettingsBuyRate(ledgerRows: LedgerRowInput[], today: string, settingsRate: number): BuyRateCheck | null {
-  if (!(settingsRate > 0)) return null;
-  const earliest = shiftDay(today, -RATE_CHECK_DAYS);
-  const latest = ledgerRows
-    .filter(row => isPurchase(row) && row.date_gregorian <= today && row.date_gregorian > earliest)
-    .reduce<string | null>((last, row) => !last || row.date_gregorian > last ? row.date_gregorian : last, null);
-  if (!latest) return null;
-  const tradedRate = tradedBuyRateOn(ledgerRows, latest);
-  return Math.abs(settingsRate - tradedRate) > tradedRate * RATE_CHECK_TOLERANCE
-    ? { date: latest, tradedRate, settingsRate }
-    : null;
 }
 
 export const MONTH_CLOSE_DRIFT_AUD = 1;
@@ -395,11 +369,6 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     closingRate: rate,
     openingRate: opening ? openingRate : null,
     rateSources: { opening: opening ? input.openingRateSource ?? "settings" : null, closing: input.closingRateSource ?? "settings" },
-    rateCheck: input.rateCheck && input.rateCheck.tradedRate > 0 ? {
-      ...input.rateCheck,
-      // How much the page's profit sits above what the latest purchase rate gives.
-      profitDifferenceAUD: closing.tomanPositionIRT / rate - closing.tomanPositionIRT / input.rateCheck.tradedRate,
-    } : null,
     monthClose: monthCloseState(input, net),
     net, realized, paper,
     heldToman: { irt: closing.tomanPositionIRT, valueAUD: closing.tomanPositionIRT / rate, costAUD: closing.tomanCostAUD },

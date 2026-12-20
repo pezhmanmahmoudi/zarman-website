@@ -24,7 +24,7 @@ import { calcAccountBalancesAsOf } from "@/lib/reconciliation-engine";
 import { readAllFinancialRows } from "@/lib/financial-reads";
 import { ownerFundingInput, validateOwnerFunding, changesLinkedOwnerFunding, changesOwnerFundingSettlement, type OwnerFundingPayload } from "@/lib/owner-funding";
 import {
-  buildProfitStatement, buildProfitTrend, canCloseMonth, checkSettingsBuyRate, dateRangePeriod, firstActivityDate, isProfitMonth, monthCloseOrder, monthEnd,
+  buildProfitStatement, buildProfitTrend, canCloseMonth, dateRangePeriod, firstActivityDate, isProfitMonth, monthCloseOrder, monthEnd,
   profitPeriodRange, profitTrendRateDates, valuationRate,
   type MonthClose, type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint, type RateSource,
 } from "@/lib/profit-statement";
@@ -375,7 +375,6 @@ async function loadTreasuryData(
       ...statementInput, range,
       closingRate: closing.rate, closingRateSource: closing.source,
       openingRate: opening?.rate ?? 0, openingRateSource: opening?.source,
-      rateCheck: checkSettingsBuyRate(ledgerRows, today, currentBuyRate),
       close, closesAvailable, closedMonths: closes.map(item => item.month),
       closeSuggestion: suggestion && suggestion.source !== "closed" ? { rate: suggestion.rate, source: suggestion.source } : null,
     });
