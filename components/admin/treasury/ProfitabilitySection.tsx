@@ -39,6 +39,26 @@ function MoneyTable({ first, children }: { first: string; children: ReactNode })
   );
 }
 
+function DollarRow({ label, hint, aud, kind }: { label: string; hint?: string; aud: number; kind?: "subtotal" | "total" }) {
+  return (
+    <tr className={kind ? s[kind] : undefined}>
+      <th scope="row">{label}{hint && <small>{hint}</small>}</th>
+      <td><Aud value={aud} /></td>
+    </tr>
+  );
+}
+
+function DollarTable({ children }: { children: ReactNode }) {
+  return (
+    <div className={s.tableWrap}>
+      <table className={s.table}>
+        <thead><tr><th scope="col">شرح</th><th scope="col">دلار (AUD)</th></tr></thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
 function Fact({ label, hint, line }: { label: string; hint: string; line: MoneyLine }) {
   return (
     <div className={s.fact}>
@@ -50,15 +70,26 @@ function Fact({ label, hint, line }: { label: string; hint: string; line: MoneyL
 }
 
 const hasValue = (line: MoneyLine) => Math.abs(line.aud) >= 0.005 || Math.abs(line.irt) >= 0.5;
+const HELD_TOMAN_MIN_IRT = 1_000_000;
+
+/** What the paper line is about: the toman still held (or owed) at the end of the period. */
+function heldTomanHint(st: ProfitStatement): string {
+  const { irt, valueAUD, costAUD } = st.heldToman;
+  const rate = fmtRate(st.closingRate);
+  if (Math.abs(irt) < HELD_TOMAN_MIN_IRT) return "تومانی در حساب‌ها نمانده؛ پس چیزی هم روی کاغذ نیست.";
+  if (irt > 0) {
+    return `${fmtIRT(irt)} تومان در حساب‌ها مانده که با نرخ ${rate} ${fmtAUD(valueAUD)} دلار می‌ارزد و ${fmtAUD(costAUD)} دلار برایتان تمام شده بود. تا به دلار تبدیل نشود، قطعی نیست.`;
+  }
+  return `${fmtIRT(-irt)} تومان بدهکارید که پرداختش با نرخ ${rate} ${fmtAUD(-valueAUD)} دلار می‌شود و بابتش ${fmtAUD(-costAUD)} دلار گرفته‌اید. تا پرداخت نشود، قطعی نیست.`;
+}
 
 const RATE_SOURCE_FA: Record<RateSource, string> = { closed: "نرخ تأییدشده در بستن ماه", trades: "میانگین خریدهای همان روز", settings: "نرخ تنظیمات" };
 
-/** Names the two buy rates the period was valued at, so a jump in the rate effect can be traced. */
-function rateEffectHint(st: ProfitStatement): string {
-  const base = "با بالا رفتن نرخ خرید، تومان‌های موجود دلار کمتری می‌ارزند و با پایین آمدنش بیشتر.";
+/** Names the buy rates the period was valued at, so the paper line can be traced. */
+function ratesUsed(st: ProfitStatement): string {
   const closing = `نرخ پایان دوره ${fmtRate(st.closingRate)} (${RATE_SOURCE_FA[st.rateSources.closing]})`;
-  if (st.openingRate === null || !st.rateSources.opening) return `${base} ${closing}.`;
-  return `${base} نرخ ابتدای دوره ${fmtRate(st.openingRate)} (${RATE_SOURCE_FA[st.rateSources.opening]})، ${closing}.`;
+  if (st.openingRate === null || !st.rateSources.opening) return `${closing}.`;
+  return `نرخ ابتدای دوره ${fmtRate(st.openingRate)} (${RATE_SOURCE_FA[st.rateSources.opening]})، ${closing}.`;
 }
 
 export default function ProfitabilitySection({ statement: st, trend }: { statement?: ProfitStatement | null; trend?: ProfitTrendPoint[] }) {
@@ -68,7 +99,9 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
   const { lines, owner, balances, expenses, checks } = st;
   const isAll = st.period === "all";
   const totalExpenses = { aud: -lines.expenses.aud, irt: -lines.expenses.irt };
-  const agrees = Math.abs(checks.balancesDifferenceAUD) < AGREEMENT_TOLERANCE_AUD && Math.abs(checks.stockDifferenceAUD) < AGREEMENT_TOLERANCE_AUD;
+  const categoryTotal = [...expenses.categories, expenses.transferFees].reduce((sum, line) => ({ aud: sum.aud + line.aud, irt: sum.irt + line.irt }), { aud: 0, irt: 0 });
+  const agrees = Math.abs(checks.balancesDifferenceAUD) < AGREEMENT_TOLERANCE_AUD && Math.abs(checks.stockDifferenceAUD) < AGREEMENT_TOLERANCE_AUD
+    && Math.abs(checks.splitDifferenceAUD) < AGREEMENT_TOLERANCE_AUD;
   const ledgerHref = `/admin/ledger?type=adjustment${st.from ? `&start=${st.from}&end=${st.to}` : ""}`;
 
   return (
@@ -85,8 +118,8 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
           )}
         </div>
         <dl className={s.facts}>
-          <Fact label="سود محقق‌شده" hint="قطعی؛ با معامله یا پرداخت بسته شده" line={st.realized} />
-          <Fact label="سود محقق‌نشده" hint="دفتری؛ تا فروش موجودی قطعی نیست" line={st.paper} />
+          <Fact label="سود محقق‌شده" hint="قطعی؛ معامله‌های بسته‌شده، کارمزد و هزینه‌ها. با تغییر نرخ عوض نمی‌شود" line={st.realized} />
+          <Fact label="سود محقق‌نشده" hint={heldTomanHint(st)} line={st.paper} />
           <Fact label="هزینه‌ها" hint="پرداخت‌شده در این دوره" line={totalExpenses} />
           <Fact label="مانده پس از برداشت مالک" hint="سود خالص منهای برداشت‌ها" line={owner.retained} />
         </dl>
@@ -96,16 +129,6 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
         <MonthCloseCard key={st.period} state={st.monthClose} netAUD={st.net.aud} />
       )}
 
-      {st.rateCheck && st.rateSources.closing === "settings" && (
-        <div className={s.alert} role="alert">
-          <CircleAlert size={18} aria-hidden="true" />
-          <p>
-            نرخ خرید در تنظیمات {fmtRate(st.rateCheck.settingsRate)} است، ولی خریدهای دلار در <bdi dir="ltr">{st.rateCheck.date}</bdi> به‌طور میانگین با {fmtRate(st.rateCheck.tradedRate)} انجام شده.
-            {" "}سود این صفحه با نرخ تنظیمات حساب شده است؛ اگر آن نرخ کهنه است، اول آن را به‌روز کنید.
-          </p>
-        </div>
-      )}
-
       {!agrees && (
         <div className={s.alert} role="alert">
           <CircleAlert size={18} aria-hidden="true" />
@@ -113,6 +136,7 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
             عددهای این صفحه با هم نمی‌خوانند:
             {Math.abs(checks.balancesDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> اختلاف جمع حساب‌ها با خالص دارایی <Aud value={checks.balancesDifferenceAUD} /> دلار.</>}
             {Math.abs(checks.stockDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> اختلاف موجودی دلار با حساب‌های دلاری <Aud value={checks.stockDifferenceAUD} /> دلار.</>}
+            {Math.abs(checks.splitDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> اختلاف جمع سطرهای سود با سود محقق‌شده <Aud value={checks.splitDifferenceAUD} /> دلار.</>}
             {" "}قبل از تصمیم‌گیری، سطرهای لجر را بررسی کنید.
           </p>
         </div>
@@ -122,21 +146,19 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
 
       <section className={s.card}>
         <h3>این سود از کجا آمده؟</h3>
-        <MoneyTable first="شرح">
-          <Row label="سود معاملات" hint="فروش دلار نسبت به بهای خرید (WAC)" line={lines.trading} />
-          <Row label="کارمزد دریافتی" line={lines.fees} />
-          <Row label="هزینه‌ها و کارمزد انتقال" hint="دلار با نرخ پایان دوره؛ تومان با نرخ روز پرداخت" line={lines.expenses} />
-          <Row label="سود عملیاتی" line={lines.operating} kind="subtotal" />
-          <Row label="سود/زیان ارزی" hint="تفاوت نرخ روی دلارهایی که غیر از معامله خارج شدند، مثل برداشت مالک و هزینه دلاری" line={lines.realizedFx} />
-          {hasValue(lines.unpaidExpenses) && <Row label="هزینه‌های پرداخت‌نشده" hint="ثبت شده ولی هنوز پرداخت نشده" line={lines.unpaidExpenses} />}
-          <Row label="اصلاحات دستی و سایر" hint="سطرهای تطبیق حساب و اصلاحی؛ نه معامله‌اند نه آورده" line={lines.adjustments} />
-          <Row label="اثر رشد دلار" hint={rateEffectHint(st)} line={lines.rateEffect} />
-          <Row label="سود محقق‌شده" line={st.realized} kind="subtotal" />
-          <Row label="سود دفتری موجودی" hint="فاصله نرخ خرید با WAC روی دلارهای موجود؛ تا فروش قطعی نیست" line={lines.inventory} />
-          {hasValue(lines.translation) && <Row label="تسعیر بدهی‌های ارزی" hint="وام و هزینه‌های دلاری پرداخت‌نشده به تومان گران‌تر یا ارزان‌تر شده‌اند. مبلغ دلاری‌شان عوض نمی‌شود؛ این سطر با «اثر رشد دلار» و «سود دفتری موجودی» روی هم، اثر تغییر نرخ است" line={lines.translation} />}
-          <Row label="سود خالص" line={st.net} kind="total" />
-        </MoneyTable>
-        <p className={s.note}>به روش تومانی (بر پایه بهای خرید)، سود این دوره <Irt value={st.tomanCostBasisProfitIRT} /> تومان است. این عدد رشد دلار روی آورده مالک را هم سود حساب می‌کند؛ برای همین عدد اصلی دلاری است.</p>
+        <DollarTable>
+          <DollarRow label="سود معاملات" hint="خرید و فروش‌های بسته‌شده: دلاری که گرفتید منهای دلاری که تومانِ پرداختی برایتان تمام شده بود" aud={lines.trading.aud} />
+          <DollarRow label="کارمزد دریافتی" aud={lines.fees.aud} />
+          <DollarRow label="هزینه‌ها و کارمزد انتقال" hint="هزینه تومانی به اندازه دلاری که همان تومان‌ها برایتان تمام شده بود" aud={lines.expenses.aud} />
+          <DollarRow label="سود عملیاتی" aud={lines.operating.aud} kind="subtotal" />
+          {hasValue(lines.ownerFx) && <DollarRow label="تفاوت نرخ در پول مالک" hint="وقتی تومان به مالک داده یا از او گرفته شده و نرخ ثبت‌شده با بهای آن تومان فرق داشته" aud={lines.ownerFx.aud} />}
+          {hasValue(lines.unpaidExpenses) && <DollarRow label="هزینه‌های پرداخت‌نشده" hint="ثبت شده ولی هنوز پرداخت نشده" aud={lines.unpaidExpenses.aud} />}
+          {hasValue(lines.adjustments) && <DollarRow label="اصلاحات دستی و سایر" hint="سطرهای تطبیق حساب و اصلاحی؛ نه معامله‌اند نه آورده" aud={lines.adjustments.aud} />}
+          <DollarRow label="سود محقق‌شده" aud={st.realized.aud} kind="subtotal" />
+          <DollarRow label="سود محقق‌نشده" hint={heldTomanHint(st)} aud={st.paper.aud} />
+          <DollarRow label="سود خالص" aud={st.net.aud} kind="total" />
+        </DollarTable>
+        <p className={s.note}>سود به دلار سنجیده می‌شود. پس دلارهای موجود همیشه همان مبلغ‌اند و سود یا زیان کاغذی ندارند؛ فقط تومانی که هنوز در دست است با تغییر نرخ ارزش دلاری‌اش عوض می‌شود. {ratesUsed(st)}</p>
       </section>
 
       <div className={s.columns}>
@@ -174,7 +196,7 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
           <MoneyTable first="دسته">
             {expenses.categories.map(item => <Row key={item.category} label={EXPENSE_CATEGORY_FA[item.category] ?? item.category} line={item} />)}
             {hasValue(expenses.transferFees) && <Row label="کارمزد انتقال" line={expenses.transferFees} />}
-            <Row label="جمع" line={totalExpenses} kind="total" />
+            <Row label="جمع" line={categoryTotal} kind="total" />
           </MoneyTable>
         </section>
 
