@@ -130,6 +130,17 @@ export type AccountingSnapshot = {
   realizedFXGainLossIRT: number;
   transferFeesIRT: number;
 
+  /** Net toman position: toman accounts less toman owed (loans, unpaid expenses, unearned fees). */
+  tomanPositionIRT: number;
+  /** What that toman position cost in AUD; a short position keeps the AUD it brought in. */
+  tomanCostAUD: number;
+  /** AUD profit not yet locked in: the toman still held at this rate less its AUD cost. Null without a rate. */
+  tomanUnrealizedAUD: number | null;
+  /** AUD profit already locked in, by source, from the first recorded day. Does not depend on the rate. */
+  dollarRealized: DollarRealized;
+  /** Net profit not explained by the dollar book; zero unless the two engines disagree. */
+  dollarBookDifferenceAUD: number | null;
+
   // موجودی دقیق و لحظه‌ای تمام کشوهای صرافی (بانک‌ها، مجازی‌ها، در راه)
   drawerBalances: Record<string, DrawerBalance>;
 
@@ -546,6 +557,8 @@ function calcOwnerLoansWithFX(
   }
   if (audPrincipal < -0.00000001 || irtPrincipal < -0.01) warnings.push("Owner loan repayments exceed recorded principal; reconcile the funding register.");
   return {
+    audPrincipal,
+    irtPrincipal,
     balanceIRT: (currentBuyRate > 0 ? audPrincipal * currentBuyRate : audHistoricalBasis) + irtPrincipal,
     fxTranslationGainLossIRT: currentBuyRate > 0 ? audHistoricalBasis - audPrincipal * currentBuyRate : 0,
     realizedFX,
@@ -553,6 +566,168 @@ function calcOwnerLoansWithFX(
     capitalContributedAUD: capitalRateMissing ? null : capitalContributedAUD,
     capitalWithdrawnAUD: capitalRateMissing ? null : capitalWithdrawnAUD,
   };
+}
+
+/** Realized AUD profit by source, cumulative from the first recorded day. */
+export type DollarRealized = {
+  /** Closed trades: AUD received for toman minus what that toman cost, fees excluded. */
+  trading: number;
+  /** Trade fees, request fees received, less service fees not yet earned. */
+  fees: number;
+  /** Paid expenses: AUD ones at face value, toman ones at what that toman cost. */
+  expenses: number;
+  transferFees: number;
+  unpaidExpenses: number;
+  /** Rate difference when toman goes to or comes from the owners. */
+  owner: number;
+  /** Reconciliation and other manual corrections. */
+  adjustments: number;
+  /** Paid expenses by category; adds up to `expenses`. */
+  expensesByCategory: Record<string, number>;
+};
+
+/**
+ * The business measures profit in AUD, so the foreign currency it holds is
+ * toman, not dollars (AASB 121). This pass keeps the net toman position, what it
+ * cost in AUD (moving average; a short position keeps the AUD it brought in),
+ * and the AUD part of net assets, from the same rows and rules as the drawer and
+ * funding engines. Then, at any buy rate r:
+ *   net profit = AUD part + toman / r − owner capital
+ *   unrealized = toman / r − toman cost            (only the toman still held)
+ *   realized   = AUD part + toman cost − owner capital
+ * Realized does not depend on the rate; each row adds to it once, by source.
+ */
+function calcTomanBook(
+  rows: LedgerRowInput[],
+  expenses: ExpenseRowInput[],
+  loans: OwnerLoanRowInput[],
+  accounts: AccountMeta[],
+  pendingServiceFeeLiabilityIRT: number,
+  fallbackRate: number
+) {
+  type Source = "trading" | "fees" | "expenses" | "transferFees" | "unpaidExpenses" | "owner" | "adjustments";
+  type Movement = {
+    id: string; date: string; created: string; priority: number; source: Source; category?: string;
+    /** Change in the AUD part, the toman part and owner capital (AUD). */
+    aud: number; irt: number; capital: number;
+    /** AUD value of the whole toman movement, for the part that opens or adds to a position. */
+    value: number;
+    fee: number;
+  };
+  const accountById = new Map(accounts.map(account => [account.id, account]));
+  const currencyOf = (id: string | null | undefined) => accountById.get(id ?? "")?.currency;
+  const rateOr = (rate: number) => rate > 0 ? rate : fallbackRate;
+  const valueAt = (irt: number, rate: number) => rateOr(rate) > 0 ? irt / rateOr(rate) : 0;
+  const events: Movement[] = [];
+
+  for (const row of rows) {
+    const et = row.entry_type ?? "trade";
+    if (!["trade", "transfer", "adjustment"].includes(et)) continue;
+    const aud = n(row.amount_aud);
+    const irt = n(row.amount_toman);
+    const fee = n(row.fee_aud);
+    const payer = currencyOf(row.payer_account_id);
+    const receiver = currencyOf(row.receiver_account_id);
+    const dAUD = (receiver === "AUD" ? aud : 0) - (payer === "AUD" ? (et === "transfer" ? aud + fee : aud) : 0);
+    const dIRT = (receiver === "IRT" ? irt : 0) - (payer === "IRT" ? irt : 0);
+    if (dAUD === 0 && dIRT === 0) continue;
+    const exchange = dAUD * dIRT < 0;
+    const tradeFee = et === "trade" && dIRT !== 0 ? fee : 0;
+    events.push({
+      id: row.id, date: row.date_gregorian, created: row.created_at ?? "", priority: 1,
+      source: et === "trade" ? "trading" : et === "transfer" ? "transferFees" : row.request_fee_entry_id ? "fees" : "adjustments",
+      aud: dAUD, irt: dIRT, capital: 0,
+      value: exchange ? -dAUD + tradeFee : valueAt(dIRT, executionRate(row)),
+      fee: tradeFee,
+    });
+  }
+
+  for (const expense of expenses) {
+    const amount = n(expense.amount);
+    if (expense.status === "paid" && currencyOf(expense.payer_account_id) !== expense.currency) continue;
+    const dIRT = expense.currency === "IRT" ? -amount : 0;
+    events.push({
+      id: expense.id, date: expense.date, created: expense.created_at ?? "", priority: 2,
+      source: expense.status === "paid" ? "expenses" : "unpaidExpenses", category: expense.category,
+      aud: expense.currency === "AUD" ? -amount : 0, irt: dIRT, capital: 0,
+      value: valueAt(dIRT, n(expense.exchange_rate)), fee: 0,
+    });
+  }
+
+  for (const loan of loans) {
+    const amount = n(loan.amount);
+    const sign = loan.loan_type === "injection" ? 1 : -1;
+    let dAUD = 0;
+    let dIRT = 0;
+    let capital = 0;
+    const cash = fundingSettlement(loan);
+    if (loan.cash_effect !== false && cash.amount > 0 && currencyOf(loan.account_id) === cash.currency) {
+      if (cash.currency === "AUD") dAUD += sign * cash.amount;
+      else dIRT += sign * cash.amount;
+    }
+    if (loan.funding_type === "equity") {
+      const rate = n(loan.exchange_rate);
+      capital = loan.currency === "AUD" ? sign * amount : rate > 0 ? sign * amount / rate : 0;
+    } else if (loan.currency === "AUD") {
+      dAUD -= sign * amount;
+    } else {
+      dIRT -= sign * amount;
+    }
+    if (dAUD === 0 && dIRT === 0 && capital === 0) continue;
+    // Owner money enters at the value recorded for it, so funding itself is never profit.
+    const value = capital !== 0 || dAUD * dIRT < 0 ? capital - dAUD : valueAt(dIRT, n(loan.exchange_rate));
+    events.push({
+      id: loan.id, date: loan.date, created: loan.created_at ?? "", priority: sign > 0 ? 0 : 3,
+      source: "owner", aud: dAUD, irt: dIRT, capital, value, fee: 0,
+    });
+  }
+
+  // Same order as the stock engine: funding first, withdrawals after a day's settlements.
+  events.sort((a, b) => a.date.localeCompare(b.date) || a.priority - b.priority || a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
+  // Service fees not yet earned are an undated toman liability; it comes last so
+  // it never changes the cost of the rows before it.
+  const unearnedFees = n(pendingServiceFeeLiabilityIRT);
+  if (unearnedFees !== 0) {
+    events.push({ id: "unearned-service-fees", date: "9999-12-31", created: "", priority: 9, source: "fees",
+      aud: 0, irt: -unearnedFees, capital: 0, value: valueAt(-unearnedFees, 0), fee: 0 });
+  }
+
+  const realized: DollarRealized = {
+    trading: 0, fees: 0, expenses: 0, transferFees: 0, unpaidExpenses: 0, owner: 0, adjustments: 0, expensesByCategory: {},
+  };
+  let positionIRT = 0;
+  let costAUD = 0;
+  let audPart = 0;
+  let capitalAUD = 0;
+  const eps = 0.000001;
+
+  for (const event of events) {
+    let costChange = 0;
+    if (event.irt !== 0) {
+      const closing = Math.abs(positionIRT) > eps && Math.sign(event.irt) !== Math.sign(positionIRT)
+        ? Math.min(Math.abs(event.irt), Math.abs(positionIRT)) : 0;
+      if (closing > 0) costChange -= costAUD * closing / Math.abs(positionIRT);
+      const opening = Math.abs(event.irt) - closing;
+      if (opening > eps) costChange += event.value * opening / Math.abs(event.irt);
+      positionIRT += event.irt;
+      if (Math.abs(positionIRT) <= eps) { positionIRT = 0; costChange = -costAUD; }
+    }
+    costAUD += costChange;
+    audPart += event.aud;
+    capitalAUD += event.capital;
+    const gain = event.aud + costChange - event.capital;
+    if (event.source === "trading") {
+      realized.fees += event.fee;
+      realized.trading += gain - event.fee;
+    } else {
+      realized[event.source] += gain;
+      if (event.source === "expenses" && event.category) {
+        realized.expensesByCategory[event.category] = (realized.expensesByCategory[event.category] ?? 0) + gain;
+      }
+    }
+  }
+
+  return { positionIRT, costAUD, audPart, capitalAUD, realized };
 }
 
 /** AUD cost an expense takes from net assets: unpaid, or paid from a matching drawer. */
@@ -600,6 +775,7 @@ export function calcAccountingSnapshot(
   const loanCalc = calcOwnerLoansWithFX(ownerLoans, safeRate, warnings);
 
   const totalFxTranslation = expCalc.fxTranslationGainLossIRT + loanCalc.fxTranslationGainLossIRT;
+  const tomanBook = calcTomanBook(sortedRows, expenses, ownerLoans, accountsMeta, n(pendingServiceFeeLiabilityIRT), safeRate);
 
   // ۵. ارزش‌گذاری انبار
   const inventoryCostValueIRT = inventoryAUD * inventoryValuationRate;
@@ -647,6 +823,13 @@ export function calcAccountingSnapshot(
   const incomeBeforeExpensesAUD = netProfitAUD !== null && totalExpensesAUD !== null
     ? netProfitAUD + totalExpensesAUD : null;
 
+  const tomanUnrealizedAUD = safeRate > 0 ? tomanBook.positionIRT / safeRate - tomanBook.costAUD : null;
+  const dollarBookDifferenceAUD = netProfitAUD !== null && tomanUnrealizedAUD !== null
+    ? netProfitAUD - tomanUnrealizedAUD - (tomanBook.audPart + tomanBook.costAUD - tomanBook.capitalAUD) : null;
+  if (dollarBookDifferenceAUD !== null && Math.abs(dollarBookDifferenceAUD) >= 0.01) {
+    warnings.push(`The dollar profit split differs from net profit by ${fmtAUD(dollarBookDifferenceAUD)} AUD; review the funding and expense records.`);
+  }
+
   return {
     audInventory: inventoryAUD,
     wac,
@@ -680,6 +863,11 @@ export function calcAccountingSnapshot(
     unrealizedInventoryGainIRT: unrealizedInventoryGain,
     realizedFXGainLossIRT,
     transferFeesIRT,
+    tomanPositionIRT: tomanBook.positionIRT,
+    tomanCostAUD: tomanBook.costAUD,
+    tomanUnrealizedAUD,
+    dollarRealized: tomanBook.realized,
+    dollarBookDifferenceAUD,
     drawerBalances, // خروجی طلایی: ریز موجودی کادوس، مجازی مشتریان و...
     expensesByCategory: expCalc.byCategory,
     monthlyExpenses: [], // (موقتاً برای خلوتی کد خلاصه شد)

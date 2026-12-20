@@ -13,6 +13,7 @@ import {
   transferFeeAUD,
   type AccountingSnapshot,
   type AccountMeta,
+  type DollarRealized,
   type ExpenseRowInput,
   type LedgerRowInput,
   type OwnerLoanRowInput,
@@ -61,18 +62,20 @@ export type ProfitStatement = {
   openingRate: number | null;
   rateSources: { opening: RateSource | null; closing: RateSource };
   /** Set when the Settings buy rate is far from the rate of the latest AUD purchases. */
-  rateCheck: BuyRateCheck | null;
+  rateCheck: (BuyRateCheck & { profitDifferenceAUD: number }) | null;
   monthClose: MonthCloseState | null;
   net: MoneyLine;
+  /** Locked in: closed trades, fees, expenses and corrections. Does not move with the rate. */
   realized: MoneyLine;
+  /** Not locked in: the change in what the toman still held is worth above its AUD cost. */
   paper: MoneyLine;
+  /** The toman held at the end of the period, its AUD value at the closing rate and its AUD cost. */
+  heldToman: { irt: number; valueAUD: number; costAUD: number };
   /** Change in AUD profit if the closing buy rate were 1,000 toman higher. */
   rateSensitivityAUD: number;
-  /** Profit on the toman cost basis, before removing the dollar's rise on capital. */
-  tomanCostBasisProfitIRT: number;
   lines: {
-    trading: MoneyLine; fees: MoneyLine; expenses: MoneyLine; operating: MoneyLine; realizedFx: MoneyLine;
-    unpaidExpenses: MoneyLine; adjustments: MoneyLine; rateEffect: MoneyLine; inventory: MoneyLine; translation: MoneyLine;
+    trading: MoneyLine; fees: MoneyLine; expenses: MoneyLine; operating: MoneyLine; ownerFx: MoneyLine;
+    unpaidExpenses: MoneyLine; adjustments: MoneyLine;
   };
   owner: { openingNetAssets: MoneyLine; contributed: MoneyLine; withdrawn: MoneyLine; retained: MoneyLine; closingNetAssets: MoneyLine };
   balances: { audBanks: MoneyLine; irtBanks: MoneyLine; transit: MoneyLine; customers: MoneyLine; ownerLoan: MoneyLine; unpaid: MoneyLine; freeAUD: number };
@@ -82,7 +85,7 @@ export type ProfitStatement = {
     months: (MoneyLine & { month: string; label: string })[];
   };
   adjustmentRows: { id: string; date: string; account: string; aud: number; irt: number; notes: string | null }[];
-  checks: { balancesDifferenceAUD: number; stockDifferenceAUD: number };
+  checks: { balancesDifferenceAUD: number; stockDifferenceAUD: number; splitDifferenceAUD: number };
 };
 
 type ProfitStatementInput = {
@@ -321,15 +324,20 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
   const feeIRT = (row: LedgerRowInput, fee: number) => fee * (executionRate(row) || rate);
   const paid = expenses.filter(expense => expense.status === "paid");
 
+  // AUD is the dollar cost (a toman expense costs what that toman cost in AUD);
+  // toman is what was actually paid.
+  const realizedChange = (pick: (realized: DollarRealized) => number) =>
+    pick(closing.dollarRealized) - (opening ? pick(opening.dollarRealized) : 0);
   const byCategory = new Map<string, MoneyLine>();
   for (const expense of paid.filter(item => inPeriod(item.date))) {
-    byCategory.set(expense.category, sumLines(byCategory.get(expense.category) ?? { aud: 0, irt: 0 },
-      { aud: expenseCostAUD(expense, currencies, rate), irt: expenseIRT(expense) }));
+    byCategory.set(expense.category, sumLines(byCategory.get(expense.category) ?? { aud: 0, irt: 0 }, { aud: 0, irt: expenseIRT(expense) }));
   }
-  const periodFees = feeRows.filter(item => inPeriod(item.row.date_gregorian));
-  const transferFees = { aud: periodFees.reduce((sum, item) => sum + item.fee, 0), irt: change(a => a.transferFeesIRT) };
-  const paidAUD = [...byCategory.values()].reduce((sum, line) => sum + line.aud, 0) + transferFees.aud;
-  const unpaidAUD = expenses.filter(e => e.status === "pending" && inPeriod(e.date)).reduce((sum, e) => sum + expenseCostAUD(e, currencies, rate), 0);
+  for (const category of new Set([...byCategory.keys(), ...Object.keys(closing.dollarRealized.expensesByCategory)])) {
+    const aud = -realizedChange(realized => realized.expensesByCategory[category] ?? 0);
+    if (!byCategory.has(category) && Math.abs(aud) < 0.005) continue;
+    byCategory.set(category, { aud, irt: byCategory.get(category)?.irt ?? 0 });
+  }
+  const transferFees = { aud: -realizedChange(realized => realized.transferFees), irt: change(a => a.transferFeesIRT) };
 
   const lastMonth = (range.to < input.today ? range.to : input.today).slice(0, 7);
   const firstMonth = input.firstDate?.slice(0, 7) ?? lastMonth;
@@ -342,20 +350,20 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     .map(month => ({ month, label: monthLabel(month), ...monthExpenses(month) }));
 
   // ── Statement ────────────────────────────────────────────────────────────
-  const trading = fromIRT(change(a => a.realizedTradingProfit));
-  const fees = fromIRT(change(a => a.feeIncomeIRT));
-  const expenseLine = { aud: -paidAUD, irt: -(change(a => a.paidExpensesIRT) + transferFees.irt) };
+  // Profit is measured in AUD, so only toman can gain or lose against it.
+  // Realized lines come from the dollar book and do not move with the rate;
+  // the paper line is the toman still held, valued at the period's rates.
+  const trading = fromAUD(realizedChange(realized => realized.trading));
+  const fees = fromAUD(realizedChange(realized => realized.fees));
+  const expenseLine = fromAUD(realizedChange(realized => realized.expenses + realized.transferFees));
   const operating = sumLines(trading, fees, expenseLine);
-  const realizedFx = fromIRT(change(a => a.realizedFXGainLossIRT));
-  const unpaidExpenses = { aud: -unpaidAUD, irt: -change(a => a.pendingExpensesIRT) };
-  // Net value not explained by capital or the toman result: manual corrections and non-cash funding.
-  const adjustments = fromIRT(change(a => a.netBusinessValueIRT - a.ownerCapitalHistoricalIRT - a.totalProfit + a.pendingExpensesIRT));
-  const inventory = fromIRT(change(a => a.unrealizedInventoryGainIRT));
-  const translation = fromIRT(change(a => a.fxTranslationGainLossIRT));
+  const ownerFx = fromAUD(realizedChange(realized => realized.owner));
+  const unpaidExpenses = fromAUD(realizedChange(realized => realized.unpaidExpenses));
+  const adjustments = fromAUD(realizedChange(realized => realized.adjustments));
   const net = fromAUD(change(a => a.netProfitAUD));
-  const paper = sumLines(inventory, translation);
+  const paper = fromAUD(change(a => a.tomanUnrealizedAUD));
   const realized = minusLine(net, paper);
-  const rateEffect = minusLine(realized, sumLines(operating, realizedFx, unpaidExpenses, adjustments));
+  const splitDifferenceAUD = realized.aud - sumLines(operating, ownerFx, unpaidExpenses, adjustments).aud;
 
   // ── Owner and balances ───────────────────────────────────────────────────
   const contributed = fromAUD(change(a => a.ownerCapitalContributedAUD));
@@ -387,12 +395,16 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     closingRate: rate,
     openingRate: opening ? openingRate : null,
     rateSources: { opening: opening ? input.openingRateSource ?? "settings" : null, closing: input.closingRateSource ?? "settings" },
-    rateCheck: input.rateCheck ?? null,
+    rateCheck: input.rateCheck && input.rateCheck.tradedRate > 0 ? {
+      ...input.rateCheck,
+      // How much the page's profit sits above what the latest purchase rate gives.
+      profitDifferenceAUD: closing.tomanPositionIRT / rate - closing.tomanPositionIRT / input.rateCheck.tradedRate,
+    } : null,
     monthClose: monthCloseState(input, net),
     net, realized, paper,
+    heldToman: { irt: closing.tomanPositionIRT, valueAUD: closing.tomanPositionIRT / rate, costAUD: closing.tomanCostAUD },
     rateSensitivityAUD: (snapshotThrough(range.to, rate + 1000).netProfitAUD ?? 0) - closing.netProfitAUD,
-    tomanCostBasisProfitIRT: change(a => a.totalProfit),
-    lines: { trading, fees, expenses: expenseLine, operating, realizedFx, unpaidExpenses, adjustments, rateEffect, inventory, translation },
+    lines: { trading, fees, expenses: expenseLine, operating, ownerFx, unpaidExpenses, adjustments },
     owner: {
       openingNetAssets: fromAUD(opening?.netAssetsAUD ?? 0),
       contributed, withdrawn,
@@ -420,6 +432,7 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     checks: {
       balancesDifferenceAUD: sumLines(...Object.values(balances)).aud - closing.netAssetsAUD,
       stockDifferenceAUD: closing.audInventory - (audDrawers - outsideStockAUD),
+      splitDifferenceAUD,
     },
   };
 }

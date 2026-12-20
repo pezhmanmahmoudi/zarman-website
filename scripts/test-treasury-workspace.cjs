@@ -167,13 +167,15 @@ test("profitability leads with AUD profit and lists every period", () => {
   const statement = {
     period: "2026-10", periodLabel: "اکتبر 2026", from: "2026-10-01", to: "2026-10-31", closingRate: 100,
     months: [{ value: "2026-11", label: "نوامبر 2026" }, { value: "2026-10", label: "اکتبر 2026" }, { value: "2026-09", label: "سپتامبر 2026" }],
-    net: line(1234.5), realized: line(1200), paper: line(34.5), rateSensitivityAUD: -86, tomanCostBasisProfitIRT: 999,
-    lines: { trading: line(2000), fees: line(100), expenses: line(-500), operating: line(1600), realizedFx: line(10), unpaidExpenses: line(0), adjustments: line(40), rateEffect: line(-450), inventory: line(34.5), translation: line(0) },
+    openingRate: 95, rateSources: { opening: "closed", closing: "trades" }, rateCheck: null, monthClose: null,
+    net: line(1234.5), realized: line(1200), paper: line(34.5), rateSensitivityAUD: -86,
+    heldToman: { irt: 150000000, valueAUD: 1500000, costAUD: 1499965.5 },
+    lines: { trading: line(1650), fees: line(100), expenses: line(-500), operating: line(1250), ownerFx: line(0), unpaidExpenses: line(0), adjustments: line(-50) },
     owner: { openingNetAssets: line(1000), contributed: line(200), withdrawn: line(50), retained: line(1184.5), closingNetAssets: line(2384.5) },
     balances: { audBanks: line(1000), irtBanks: line(1500), transit: line(0), customers: line(-115.5), ownerLoan: line(0), unpaid: line(0), freeAUD: 884.5 },
     expenses: { categories: [{ category: "rent", ...line(500) }], transferFees: line(0), months: [{ month: "2026-10", label: "اکتبر 2026", ...line(500) }] },
     adjustmentRows: [{ id: "a", date: "1405/06/29", account: "NAB_PM", aud: 331.31, irt: 0, notes: "تطبیق حساب" }],
-    checks: { balancesDifferenceAUD: 0, stockDifferenceAUD: 0 },
+    checks: { balancesDifferenceAUD: 0, stockDifferenceAUD: 0, splitDifferenceAUD: 0 },
   };
   const Section = compile("components/admin/treasury/ProfitabilitySection.tsx").default;
   const trend = [
@@ -205,7 +207,19 @@ test("profitability leads with AUD profit and lists every period", () => {
   assert.match(html, /می‌خواند/);
   assert.doesNotMatch(html, /role="alert"/);
 
-  const mismatch = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, checks: { balancesDifferenceAUD: 0, stockDifferenceAUD: 25 } } }));
+  const mismatch = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, checks: { balancesDifferenceAUD: 0, stockDifferenceAUD: 25, splitDifferenceAUD: 0 } } }));
   assert.match(mismatch, /role="alert"/);
+  // Only toman can be on paper: the paper line names the toman still held.
+  assert.match(html, /150,000,000.{0,4} تومان در حساب‌ها مانده/);
+  assert.doesNotMatch(html, /سود دفتری موجودی|اثر رشد دلار|تسعیر بدهی/);
+  const noToman = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, heldToman: { irt: 0, valueAUD: 0, costAUD: 0 } } }));
+  assert.match(noToman, /تومانی در حساب‌ها نمانده/);
+  // A stale Settings rate is only worth a warning when it moves the profit noticeably.
+  const rateCheck = { date: "2026-10-31", tradedRate: 102, settingsRate: 100 };
+  const small = { ...statement, rateSources: { ...statement.rateSources, closing: "settings" }, rateCheck: { ...rateCheck, profitDifferenceAUD: 10 } };
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Section, { statement: small })), /role="alert"/);
+  const big = renderToStaticMarkup(React.createElement(Section, { statement: { ...small, rateCheck: { ...rateCheck, profitDifferenceAUD: 250 } } }));
+  assert.match(big, /role="alert"/);
+  assert.match(big, /250\.00.{0,4} دلار کمتر/);
   assert.match(renderToStaticMarkup(React.createElement(Section, { statement: null })), /نرخ خرید معتبر/);
 });
