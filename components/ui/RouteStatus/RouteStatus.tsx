@@ -8,9 +8,9 @@ import styles from "./RouteStatus.module.css";
 
 type Tone = "light" | "dark";
 
-/** Green "Open" or amber "Paused for now" with a dot. */
-export function RoutePill({ active, locale, tone = "light", className }: { active: boolean; locale: string; tone?: Tone; className?: string }) {
-  return <span className={className ? `${styles.pill} ${className}` : styles.pill} data-active={active} data-tone={tone}>
+/** Green "Open" or amber "Paused for now" with a dot. "solid" fills it for spots that must catch the eye. */
+export function RoutePill({ active, locale, tone = "light", variant = "soft", className }: { active: boolean; locale: string; tone?: Tone; variant?: "soft" | "solid"; className?: string }) {
+  return <span className={className ? `${styles.pill} ${className}` : styles.pill} data-active={active} data-tone={tone} data-variant={variant}>
     {routeStatusLabel(active, locale)}
   </span>;
 }

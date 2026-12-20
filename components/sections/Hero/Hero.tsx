@@ -250,7 +250,7 @@ export default function Hero() {
                         {!isLoading && r.value ? (
                           <span className={styles.currency}>{isEn ? "Toman" : "تومان"}</span>
                         ) : null}
-                        {closed && <RoutePill active={false} locale={isEn ? "en" : "fa"} className={styles.routePill} />}
+                        {routePolicy && <RoutePill active={!closed} variant="solid" locale={isEn ? "en" : "fa"} className={styles.routePill} />}
                       </div>
                       );
                     })}

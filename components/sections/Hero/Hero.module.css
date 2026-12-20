@@ -799,6 +799,6 @@
   }
 }
 
-/* A paused route: the rate stays readable but steps back, and the pill says why. */
+/* Every rate says whether its route is taking transfers; a paused rate also steps back. */
 .rateCol[data-route-closed] .value { color: #8a93ab; }
-.routePill { margin-top: 2px; font-size: 11.5px; }
+.routePill { margin-top: 4px; font-size: 12px; }
