@@ -303,6 +303,13 @@ function inferAustralianStateFromPostcode(postcode: string): string {
   return "";
 }
 
+// Australian company names must end in "Pty Ltd" or "Limited", so an unprofiled payee
+// named that way is a company; "ATF" marks a trustee acting for a trust. Others stay blank.
+function businessStructureFromName(name: string): string {
+  if (/\b(ATF|as trustee for)\b/i.test(name)) return "Trust";
+  return /\b(pty\.?\s*ltd\.?|proprietary limited|limited|ltd\.?)$/i.test(name.trim()) ? "Company" : "";
+}
+
 function fullName(first?: string | null, last?: string | null): string {
   return [first, last].map((v) => asString(v)).filter(Boolean).join(" ");
 }
@@ -389,7 +396,7 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[41] = paymentReceiver?.email || asString(recipient?.recipient_email);
   row[42] = paymentReceiver?.principalActivity || "";
   row[43] = paymentReceiver?.abn || "";
-  row[44] = paymentReceiver?.businessStructure || "";
+  row[44] = paymentReceiver?.businessStructure || businessStructureFromName(paymentReceiver?.legalName || beneficiaryName);
   row[45] = asString(recipient?.account_number) || asString(recipient?.irt_account_number) || asString(recipient?.card_number) || asString(recipient?.shaba_number);
   row[46] = paymentReceiver?.accountInstitution || asString(recipient?.bank_name);
   row[47] = paymentReceiver?.accountInstitution ? paymentReceiver.city : asString(recipient?.bank_city) || beneficiaryCity;

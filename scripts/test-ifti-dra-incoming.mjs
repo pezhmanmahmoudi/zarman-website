@@ -208,7 +208,9 @@ test("organisations carry their own business structure while saved person recipi
     [{ institution_id: "amc", institution_name: "Australian Medical Council Limited" }, "Company"],
     [{ institution_id: "homeaffairs", institution_name: "Department of Home Affairs" }, "Government body"],
     [{ institution_id: "ahpra", institution_name: "Australian Health Practitioner Regulation Agency" }, "Government body"],
-    [{ institution_id: "other", institution_name: "RSG Lawyers and Associates" }, ""],
+    [{ institution_id: "other", institution_name: "RSG Lawyers and Associates Pty Ltd" }, "Company"],
+    [{ institution_id: "other", institution_name: "Example Holdings Pty Ltd ATF Example Family Trust" }, "Trust"],
+    [{ institution_id: "other", institution_name: "Pearson VUE" }, ""],
   ];
   for (const [exchange_requests, structure] of cases) {
     const row = await incomingRow({ amount_aud: 100, payment_link: "https://example.com/pay", exchange_requests });
