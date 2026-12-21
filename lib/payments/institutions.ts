@@ -16,7 +16,7 @@ export const AMC_PROFILE = {
   email: "communications@amc.org.au",
   principalActivity: "",
   abn: "97 131 796 980",
-  businessStructure: "",
+  businessStructure: "Company",
   accountInstitution: "Australian Medical Council Limited",
 };
 
@@ -37,7 +37,7 @@ export const OET_PROFILE = {
   email: "",
   principalActivity: "English language testing for healthcare professionals",
   abn: "51 988 559 414",
-  businessStructure: "Unit Trust",
+  businessStructure: "Trust",
   // A booking URL identifies the merchant, not the merchant's bank account.
   accountInstitution: "",
 };
@@ -82,7 +82,7 @@ export const RACGP_PROFILE = {
   email: "racgp@racgp.org.au",
   principalActivity: "Professional college for general practitioners: training, assessment and fellowship",
   abn: "34 000 223 807",
-  businessStructure: "",
+  businessStructure: "Company",
   accountInstitution: "",
 };
 
@@ -103,7 +103,7 @@ export const AHPRA_PROFILE = {
   email: "",
   principalActivity: "National regulator of registered health practitioners",
   abn: "78 685 433 429",
-  businessStructure: "",
+  businessStructure: "Government body",
   accountInstitution: "",
 };
 
@@ -124,7 +124,7 @@ export const ADC_PROFILE = {
   email: "",
   principalActivity: "Accreditation and assessment of dental practitioners",
   abn: "70 072 269 900",
-  businessStructure: "",
+  businessStructure: "Company",
   accountInstitution: "",
 };
 
@@ -146,7 +146,30 @@ export const HOME_AFFAIRS_PROFILE = {
   email: "",
   principalActivity: "Australian Government department: visas, immigration and citizenship",
   abn: "33 380 054 835",
-  businessStructure: "",
+  businessStructure: "Government body",
+  accountInstitution: "",
+};
+
+// Overseas Student Health Cover (OSHC) for student visa holders. Registered office per
+// medibank.com.au governance page; contact details from the Medibank OSHC Member Guide.
+export const MEDIBANK_PROFILE = {
+  legalName: "Medibank Private Limited",
+  businessName: "Medibank",
+  streetAddress: "Level 2, 695 Collins Street",
+  city: "Docklands",
+  state: "VIC",
+  postcode: "3008",
+  country: "Australia",
+  postalAddress: "GPO Box 2984",
+  postalCity: "Melbourne",
+  postalState: "VIC",
+  postalPostcode: "3001",
+  postalCountry: "Australia",
+  phone: "134 148",
+  email: "oshc@medibank.com.au",
+  principalActivity: "Private health insurance, including Overseas Student Health Cover (OSHC)",
+  abn: "47 080 890 259",
+  businessStructure: "Company",
   accountInstitution: "",
 };
 
@@ -186,6 +209,7 @@ export const paymentInstitutions = [
   { id: "adc", name: "ADC", companyName: ADC_PROFILE.legalName, profile: ADC_PROFILE, linkPattern: /adc\.org\.au/ },
   { id: "homeaffairs", name: "Home Affairs", companyName: HOME_AFFAIRS_PROFILE.legalName, profile: HOME_AFFAIRS_PROFILE, linkPattern: /immi\.gov\.au|immiaccount/ },
   { id: "img4imgs", name: "IMG4IMGS", companyName: IMG4IMGS_PROFILE.legalName, profile: IMG4IMGS_PROFILE, linkPattern: /img4img/ },
+  { id: "medibank", name: "Medibank", companyName: MEDIBANK_PROFILE.legalName, profile: MEDIBANK_PROFILE, linkPattern: /medibank/ },
 ] as const;
 
 export function paymentInstitution(id: string | null | undefined) {
