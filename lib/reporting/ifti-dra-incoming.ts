@@ -367,7 +367,9 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[21] = asString(profile?.email);
   row[24] = asString(profile?.customer_code);
   row[25] = "";
-  row[26] = "Individual";
+  // Ordering customer's business structure is only for non-individuals; customers are people,
+  // so it stays blank (as in the outgoing report). The paid organisation's structure is row[44].
+  row[26] = "";
 
   row[27] = paymentReceiver?.legalName || beneficiaryName;
   row[29] = paymentReceiver?.businessName || "";

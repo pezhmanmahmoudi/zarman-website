@@ -59,7 +59,7 @@ test("OET payment links populate the AUSTRAC incoming beneficiary without invent
   assert.equal(row.getCell(35).value, "Australia");
   assert.equal(row.getCell(43).value, "English language testing for healthcare professionals");
   assert.equal(row.getCell(44).value, "51 988 559 414");
-  assert.equal(row.getCell(45).value, "Unit Trust");
+  assert.equal(row.getCell(45).value, "Trust");
   assert.equal(row.getCell(46).value, "");
   assert.equal(row.getCell(47).value, "");
   assert.equal(row.getCell(111).value, "OET test booking fee");
@@ -177,4 +177,48 @@ test("legacy payment links identify Ahpra, ADC, Home Affairs and IMG4IMGS", asyn
     assert.equal(row.getCell(28).value, name, payment_link);
     assert.equal(row.getCell(44).value, abn, payment_link);
   }
+});
+
+test("Medibank OSHC payments report Medibank Private Limited as a company, from the request or a legacy link", async () => {
+  for (const record of [
+    { payment_link: "https://paymentgateway.commbank.com.au/checkout/pay/SESSION", exchange_requests: { institution_id: "medibank", institution_name: "Medibank Private Limited" } },
+    { payment_link: "https://paymentgateway.commbank.com.au/checkout/pay/SESSION", exchange_requests: { institution_id: "other", institution_name: "Medibank" } },
+    { payment_link: "https://www.medibankoshc.com.au/pay", exchange_requests: null },
+  ]) {
+    const row = await incomingRow({ amount_aud: 650, ...record });
+    assert.equal(row.getCell(27).value, "", "ordering customer is a person, so no business structure");
+    assert.equal(row.getCell(28).value, "Medibank Private Limited");
+    assert.equal(row.getCell(30).value, "Medibank");
+    assert.equal(row.getCell(31).value, "Level 2, 695 Collins Street");
+    assert.equal(row.getCell(32).value, "Docklands");
+    assert.equal(row.getCell(33).value, "VIC");
+    assert.equal(row.getCell(34).value, "3008");
+    assert.equal(row.getCell(35).value, "Australia");
+    assert.equal(row.getCell(36).value, "GPO Box 2984");
+    assert.equal(row.getCell(41).value, "134 148");
+    assert.equal(row.getCell(42).value, "oshc@medibank.com.au");
+    assert.equal(row.getCell(44).value, "47 080 890 259");
+    assert.equal(row.getCell(45).value, "Company");
+    assert.equal(row.getCell(47).value, "");
+  }
+});
+
+test("organisations carry their own business structure while saved person recipients leave it blank", async () => {
+  const cases = [
+    [{ institution_id: "amc", institution_name: "Australian Medical Council Limited" }, "Company"],
+    [{ institution_id: "homeaffairs", institution_name: "Department of Home Affairs" }, "Government body"],
+    [{ institution_id: "ahpra", institution_name: "Australian Health Practitioner Regulation Agency" }, "Government body"],
+    [{ institution_id: "other", institution_name: "RSG Lawyers and Associates" }, ""],
+  ];
+  for (const [exchange_requests, structure] of cases) {
+    const row = await incomingRow({ amount_aud: 100, payment_link: "https://example.com/pay", exchange_requests });
+    assert.equal(row.getCell(27).value, "", exchange_requests.institution_name);
+    assert.equal(row.getCell(45).value, structure, exchange_requests.institution_name);
+  }
+  const person = await incomingRow({
+    amount_aud: 300, payment_link: null,
+    recipients: { direction: "aud", full_name: "Test Recipient", residential_address: "1 Test St", residential_city: "Sydney", residential_state: "NSW", residential_postcode: "2000", residential_country: "Australia" },
+  });
+  assert.equal(person.getCell(27).value, "");
+  assert.equal(person.getCell(45).value, "");
 });
