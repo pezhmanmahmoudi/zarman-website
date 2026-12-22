@@ -172,6 +172,8 @@ export type CustomerPaymentLeg = { id: string; currency: "AUD" | "IRT"; amount: 
 export type RequestMatchParty = {
   requestId: string; reference: string; name: string; recipientName: string; role: "anchor" | "counterpart";
   status: RequestStatus; approved: boolean; fundedAt: string | null;
+  /** Their AUD was in our account before the match: they make no further transfer. */
+  prefunded: boolean;
   fundingTotal: number; fundingCurrency: "AUD" | "IRT"; recipientAmount: number; recipientCurrency: "AUD" | "IRT";
 };
 export type RequestMatchLeg = {

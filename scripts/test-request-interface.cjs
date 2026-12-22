@@ -2101,3 +2101,46 @@ test("several accounts: Step 2 shows which transfer still has no receipt", () =>
   const html = markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" }));
   assert.match(html, /Account 1 of 2/); assert.match(html, />View receipt</); assert.match(html, /No receipt yet/);
 });
+
+// ---- Direct settlement with customers whose AUD is already in our account.
+const prefundedParties = [
+  { ...matchParties[0], prefunded: false },
+  { ...matchParties[1], prefunded: true, approved: true, status: "ready", fundingTotal: 600, recipientAmount: 109200000 },
+];
+const prefundedLegs = [
+  { payerRequestId: "ali", payeeRequestId: "sara", currency: "IRT", amount: 109200000, account: rezaAccount },
+  { payerRequestId: "ali", payeeRequestId: null, currency: "IRT", amount: 242800000, account: policy.payment_details_irt },
+];
+
+test("received AUD: the option says how much Toman skips our account and never asks that customer to pay again", () => {
+  const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
+  const option = { counterpartIds: ["sara"], parties: prefundedParties, legs: prefundedLegs, transfersByRequest: { ali: 2, sara: 0 }, shortfallByRequest: { ali: 2000, sara: 0 }, transfers: 2 };
+  const least = { ...option, counterpartIds: ["sara", "x"], legs: prefundedLegs.map((leg, index) => ({ ...leg, amount: index ? 100000000 : 252000000 })) };
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: { ...matchContextFixture, options: [option, least] } });
+  const html = markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" })).replace(/<[^>]+>/g, "");
+  assert.match(html, /109,200,000 Toman goes straight to their recipient\. 242,800,000 Toman comes to our account\./);
+  assert.match(html, /Ali makes 2 transfers\. Sara already paid us\./);
+  assert.match(html, /We pay Neda Test from our account: /); assert.doesNotMatch(html, /Neda Test the rest/);
+  assert.match(html, /Least Toman to our account/);
+  assert.doesNotMatch(html, /Sara makes|Account Sara will see|Sara will see/);
+});
+
+test("received AUD: Step 3 waits for the other customer's payment, then completes without choosing accounts", () => {
+  const funded = { ...request, id: "sara", reference_code: "ZX2002", status: "ready", service_tier: "standard", payment_approved_at: "2026-12-22T01:00:00Z", funding_status: "confirmed", funding_received: 600, funds_confirmed_at: "2026-12-22T01:30:00Z",
+    quote: { ...request.quote, funding_total: 600, funding_currency: "AUD", recipient_amount: 109200000, recipient_currency: "IRT", sender_snapshot: { name: "Sara Test", email: "sara@example.test" } } };
+  const view = context => {
+    const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: funded, events: [], receipts: [], messages: [] }, 1: false }, matchContext: { ...noMatchContext, available: true, ...context } });
+    return h.rerender("RequestDetailView", { id: "sara", admin: true, locale: "en" });
+  };
+  const matched = verifiedAt => ({ match: { id: "m", status: "active", anchorRequestId: "ali", releaseReason: null, parties: prefundedParties, legs: prefundedLegs.map(leg => ({ ...leg, verifiedAt })) } });
+  let tree = view(matched(null)), html = markup(tree);
+  assert.equal(submitButton(tree).props.disabled, true);
+  assert.match(html, /Do not pay this amount yourself/); assert.match(html, /Nothing for us to send/); assert.match(html, /Will be paid directly by Ali Test/);
+  assert.match(html, /already paid to our account/); assert.match(html, /Release match/);
+  assert.doesNotMatch(html, /Payout account|Collection account|Reject request|Amount to send/);
+  tree = view(matched("2026-12-22T03:00:00Z")); html = markup(tree);
+  assert.notEqual(submitButton(tree).props.disabled, true);
+  assert.doesNotMatch(html, /Do not pay this amount yourself|Payout account/);
+  tree = view({ possibleAnchors: [{ requestId: "ali", reference: "ZX1001", name: "Ali Test" }] }); html = markup(tree);
+  assert.match(html, /Before you pay from our Toman account/); assert.match(html, /open ZX1001/); assert.match(html, /Payout account/);
+});

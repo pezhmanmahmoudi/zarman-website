@@ -107,13 +107,16 @@ before(async () => {
     priority_capacity: 10, max_amount_aud: 50000, payment_details_aud: { account_name: "Synthetic Company", bsb: "000001", account_number: "00123456" },
     payment_details_irt: { account_name: "Synthetic Holder", bank_name: "Blu Bank", iban: "IR620620000000118405527090" }, business_days: [0,1,2,3,4,5,6], opening_hour: 0, closing_hour: 24 }]);
   await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql"));
+  await db.exec(read("supabase/migrations/20261222_76_direct_settlement_received_aud.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
-test("migration adds one transit account per currency and can be applied twice", async () => {
-  await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+test("migrations add one transit account per currency and can be applied twice", async () => {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud"]) {
+    await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+  }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
   assert.deepEqual(transit, [{ currency: "AUD", account_name: "Direct settlement (AUD)", account_type: "transit" }, { currency: "IRT", account_name: "Direct settlement (IRT)", account_type: "transit" }]);
 });
@@ -238,7 +241,7 @@ test("suggestion engine ranks the fewest customer transfers first and matches th
   assert.equal(options[0].counterparts.length, 1);
   assert.equal(options[0].counterparts[0].id, s.id);
   assert.ok(options.some(option => option.counterparts.length === 2));
-  for (let i = 1; i < options.length; i++) assert.ok(options[i - 1].transfers <= options[i].transfers);
+  for (let i = 1; i < options.length; i++) assert.ok(options[i - 1].extraTransfers <= options[i].extraTransfers);
   const pair = options.find(option => option.counterparts.length === 2);
   assert.ok(pair.transfers > options[0].transfers);
   const approved = await approveWithMatch(a, options[0].counterparts);
@@ -268,4 +271,85 @@ test("each receipt belongs to one account; the customer still has to pay while a
   assert.equal(second.id, first.id, "one file showing both transfers is stored once");
   assert.ok(await shown());
   assert.equal((await rows("SELECT * FROM exchange_request_match_leg_receipts")).length, 2);
+});
+
+// Customers whose AUD is already in our account (migration 76).
+const payUs = async (r, account = AUD) => {
+  const approved = await approve(r);
+  return rpc("SELECT finalize_exchange_request_funds($1,$2,$3,$4,$5) AS result", [ADMIN, r.id, approved.version, randomUUID(), { send_email: false, date_jalali: "1405/10/01",
+    final_funding_total: r.quote.funding_total, final_recipient_amount: r.quote.recipient_amount, receiver_account_id: account }]);
+};
+const completeOrdinary = r => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'reconcile_complete',$5) AS result", [ADMIN, r.id, r.version, randomUUID(),
+  { send_email: false, date_jalali: "1405/10/01", settlement_reference: randomUUID(), payer_account_id: IRT, receiver_account_id: AUD, transfer_method: "free" }]);
+
+test("a customer whose AUD we already hold: the Toman goes straight to their recipient and nobody is paid twice", async () => {
+  let a = await ali(3000), s = await payUs(await sara(600)), h = await payUs(await sara(500, HAMED, MINA));
+  assert.equal(s.status, "ready"); assert.equal(s.funding_status, "confirmed");
+  a = await approveWithMatch(a, [s, h]);
+  const legs = await rows("SELECT * FROM exchange_request_match_legs ORDER BY position");
+  assert.ok(legs.every(l => l.payer_request_id === a.id), "customers who already paid make no further transfer");
+  assert.deepEqual(legs.map(l => l.payee_request_id), [s.id, h.id, null], "our account is the last one shown");
+  assert.equal(legs.reduce((sum, l) => sum + Number(l.amount), 0), a.quote.funding_total);
+
+  // Until Ali's payment is verified, Sara's payout cannot be completed, repeated or refunded.
+  await rejected(() => completeMatched(s), /is not verified yet/);
+  await rejected(() => completeOrdinary(s), /Complete it with the direct settlement form/);
+  await rejected(() => finalizeMatched(s), /already confirmed/);
+  await rejected(() => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'reject',$5) AS result", [ADMIN, s.id, s.version, randomUUID(), { send_email: false, message: "Rejected" }]), /Release the direct settlement/);
+
+  a = await finalizeMatched(a, { own_account_id: IRT });
+  await completeMatched(await get(s.id));
+  await rejected(() => completeMatched(a), /Choose the account we paid the rest from/);
+  await completeMatched(a, { shortfall_account_id: AUD });
+  await completeMatched(await get(h.id));
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "settled");
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0);
+  assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+  assert.equal(totals[AUD], s.quote.funding_total + h.quote.funding_total - a.quote.recipient_amount);
+  assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount - h.quote.recipient_amount);
+  const trades = await rows("SELECT amount_aud,amount_toman FROM ledger WHERE entry_type='trade' ORDER BY amount_aud");
+  assert.deepEqual(trades.map(t => [Number(t.amount_aud), Number(t.amount_toman)]),
+    [h, s, a].map(r => [r.quote.raw_amount_aud, r.quote.equivalent_toman]));
+});
+
+test("a small Toman payer covers part of a received-AUD payout and we send only the rest", async () => {
+  let a = await ali(300); const s = await payUs(await sara(1000));
+  a = await approveWithMatch(a, [s]);
+  assert.equal((await rows("SELECT * FROM exchange_request_match_legs")).length, 1, "nothing is left for our Toman account");
+  a = await finalizeMatched(a);
+  await rejected(() => completeMatched(s), /Choose the account we paid the rest from/);
+  await completeMatched(s, { shortfall_account_id: IRT });
+  await completeMatched(a, { shortfall_account_id: AUD });
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0);
+  assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+  assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount);
+});
+
+test("when the Toman payer never pays, a customer whose AUD we hold is paid by us as usual", async () => {
+  let a = await ali(3000); const s = await payUs(await sara(600));
+  a = await approveWithMatch(a, [s]);
+  await cancel(a, ALI);
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "released");
+  assert.equal((await completeOrdinary(await get(s.id))).status, "completed");
+  let b = await ali(3000); const h = await payUs(await sara(500, HAMED, MINA));
+  b = await approveWithMatch(b, [h]);
+  const id = (await one("SELECT id FROM exchange_request_matches WHERE anchor_request_id=$1", [b.id])).id;
+  assert.equal((await rpc("SELECT release_exchange_request_match($1,$2,$3) AS result", [ADMIN, id, "Pays us instead"])).status, "released");
+});
+
+test("a customer is shown at most three accounts, and the options trade transfers for less money through us", async () => {
+  const a = await ali(3000), s = await payUs(await sara(600)), h = await payUs(await sara(500, HAMED, MINA)), k = await payUs(await sara(540, HAMED, MINA));
+  await rejected(() => approveWithMatch(a, [s, h, k]), /at most three accounts/);
+  const waiting = await approve(await sara(800));
+  assert.match(matching.matchIneligibility(waiting, "counterpart"), /waiting for approval/, "already given our account number, not paid yet");
+  await rejected(() => approveWithMatch(a, [waiting]), /only requests waiting for approval/);
+  const options = matching.suggestMatches(a, [s, h, k, waiting]);
+  assert.deepEqual(options.slice(0, 1).map(option => option.counterparts.map(r => r.id)), [[s.id]], "fewest transfers first, then the largest amount");
+  const pair = options.find(option => option.counterparts.length === 2);
+  assert.deepEqual(new Set(pair.counterparts.map(r => r.id)), new Set([s.id, k.id]));
+  assert.ok(options.every(option => option.transfersByRequest[a.id] <= matching.MAX_ACCOUNTS_PER_PAYER));
+  for (const option of options) assert.equal(option.legs.at(-1).payeeRequestId, null, "our account comes last");
+  assert.ok((await approveWithMatch(a, pair.counterparts)).payment_approved_at);
 });

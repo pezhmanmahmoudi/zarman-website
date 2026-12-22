@@ -91,3 +91,12 @@ test("incoming report: Ali's money was partly accepted by Reza and distributed b
   const plain = await reportRow(incoming.generateIftiDraIncomingWorkbook, "IFTI-DRA IN", { id: "tx-omid", type: "sell_aud" });
   assert.equal(plain(66), "Yes"); assert.equal(plain(68), ""); assert.equal(plain(97), "Yes"); assert.equal(plain(99), "");
 });
+
+test("a customer who paid us before the match: we accepted their money, the Toman payer paid their recipient", async () => {
+  const legs = [{ match_id: "m1", payer_request_id: "ali", payee_request_id: "sara", amount: "109200000" }, { match_id: "m1", payer_request_id: "ali", payee_request_id: null, amount: "242800000" }];
+  const parties = await loadDirectSettlementParties(database({ ...tables, exchange_request_match_legs: legs,
+    exchange_requests: tables.exchange_requests.map(row => row.id === "sara" ? { ...row, quote: { ...row.quote, recipient_amount: 109200000 } } : row) }), ids);
+  assert.equal(parties.get("tx-sara").accepting, null); assert.equal(parties.get("tx-sara").acceptsAll, false);
+  assert.equal(parties.get("tx-sara").distributing.name, "Ali Test"); assert.equal(parties.get("tx-sara").distributesAll, true);
+  assert.equal(parties.get("tx-ali").accepting.name, "Reza Test"); assert.equal(parties.get("tx-ali").distributing, null); assert.equal(parties.get("tx-ali").distributesAll, false);
+});

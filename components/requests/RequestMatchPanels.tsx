@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Clock3 } from "lucide-react";
 import { getRequestMatchContext, getRequestReceiptUrl, releaseRequestMatch } from "@/app/actions/request.actions";
-import type { ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchParty, RequestReceipt } from "@/lib/requests/types";
+import type { ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestReceipt } from "@/lib/requests/types";
 import { requestMoney } from "./request-labels";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import styles from "@/styles/requests/RequestMatch.module.css";
@@ -78,8 +78,15 @@ function Shortfalls({ parties, shortfallByRequest }: { parties: RequestMatchPart
   const rows = parties.filter(party => (shortfallByRequest[party.requestId] ?? 0) > 0);
   if (!rows.length) return null;
   return <ul className={styles.shortfalls}>{rows.map(party => <li key={party.requestId}>
-    We pay {party.recipientName || "the recipient"} the rest from our account: <bdi>{money(shortfallByRequest[party.requestId], party.recipientCurrency)}</bdi>
+    We pay {party.recipientName || "the recipient"}{shortfallByRequest[party.requestId] < party.recipientAmount ? " the rest" : ""} from our account: <bdi>{money(shortfallByRequest[party.requestId], party.recipientCurrency)}</bdi>
   </li>)}</ul>;
+}
+
+/** What an option is for: how much Toman skips our Iranian account, and how much still comes in. */
+function tomanSplit(option: RequestMatchOption, payerId: string) {
+  const legs = option.legs.filter(leg => leg.payerRequestId === payerId);
+  const sum = (own: boolean) => legs.filter(leg => !leg.payeeRequestId === own).reduce((total, leg) => total + leg.amount, 0);
+  return { direct: sum(false), ours: sum(true) };
 }
 
 /** Request approval of a Toman payer: how will the customer pay? */
@@ -90,6 +97,8 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
   const name = request.quote.sender_snapshot?.name || "The customer";
   const short = name.split(/\s+/)[0];
   if (context.ineligible) return null;
+  const ours = context.options.map(option => tomanSplit(option, request.id).ours);
+  const leastOurs = ours.indexOf(Math.min(...ours));
   return <fieldset className={styles.chooser} disabled={disabled}>
     <legend>How will {name} pay?</legend>
     {context.options.length === 0 && <div className={styles.empty}>
@@ -99,20 +108,22 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
     {context.options.map((option, index) => {
       const counterparts = option.parties.filter(party => party.role === "counterpart");
       const selected = value === index;
-      const others = counterparts.map(party => `${firstName(party)} makes ${plural(option.transfersByRequest[party.requestId] ?? 0)}.`).join(" ");
+      const others = counterparts.map(party => party.prefunded ? `${firstName(party)} already paid us.` : `${firstName(party)} makes ${plural(option.transfersByRequest[party.requestId] ?? 0)}.`).join(" ");
+      const split = tomanSplit(option, request.id);
       return <label key={option.counterpartIds.join(",")} className={styles.option} data-selected={selected || undefined}>
         <input type="radio" name="request-match" checked={selected} onChange={() => onChange(index)} />
         <div className={styles.optionBody}>
           <div className={styles.optionHead}>
             <strong>Match with {counterparts.map(party => party.reference).join(" and ")} · {counterparts.map(party => party.name).join(", ")}</strong>
-            {index === 0 && <span className={styles.best}>Fewest transfers</span>}
+            {index === 0 ? <span className={styles.best}>Fewest transfers</span> : index === leastOurs && <span className={styles.best}>Least Toman to our account</span>}
           </div>
+          <p className={styles.optionLine}><bdi>{money(split.direct, "IRT")}</bdi> goes straight to {counterparts.length === 1 ? "their recipient" : "their recipients"}. {split.ours > 0 ? <><bdi>{money(split.ours, "IRT")}</bdi> comes to our account.</> : "Nothing comes to our account."}</p>
           <p className={styles.optionLine}>{short} makes {plural(option.transfersByRequest[request.id] ?? 0)}. {others}</p>
           {selected && <div className={styles.optionDetail}>
             <h4>Accounts {short} will see</h4>
             <LegList legs={option.legs} parties={option.parties} payerId={request.id} />
             <p className={styles.adds}><Check size={14} aria-hidden="true" />Adds up to {short}&apos;s <bdi>{money(request.quote.funding_total, "IRT")}</bdi></p>
-            {counterparts.map(party => <div key={party.requestId}>
+            {counterparts.filter(party => !party.prefunded).map(party => <div key={party.requestId}>
               <h4>Account{option.legs.filter(leg => leg.payerRequestId === party.requestId).length > 1 ? "s" : ""} {firstName(party)} will see, after {short}&apos;s payment is verified</h4>
               <LegList legs={option.legs} parties={option.parties} payerId={party.requestId} />
             </div>)}
@@ -126,7 +137,7 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
       <input type="radio" name="request-match" checked={value === null} onChange={() => onChange(null)} />
       <div className={styles.optionBody}><div className={styles.optionHead}><strong>No match</strong></div><p className={styles.optionLine}>{short} pays our Toman account.</p></div>
     </label>
-    <p className={styles.muted}>{context.lockedCount > 0 ? `Not shown: ${context.lockedCount} request${context.lockedCount === 1 ? "" : "s"} already used in another match. ` : ""}International payment and express requests are never matched.</p>
+    <p className={styles.muted}>{context.lockedCount > 0 ? `Not shown: ${context.lockedCount} request${context.lockedCount === 1 ? "" : "s"} already used in another match. ` : ""}Never matched: international payments, express requests, and AUD payers who were already given our account number but have not paid yet.</p>
   </fieldset>;
 }
 
@@ -144,7 +155,7 @@ export function MatchApprovalNotice({ context, request }: { context: RequestMatc
   }
   if (!active && context?.possibleAnchors.length && request.quote.funding_currency === "AUD") {
     return <div className={styles.notice} data-tone="hint">
-      <strong>Can be matched with {context.possibleAnchors.map(anchor => `${anchor.reference} · ${anchor.name}`).join(", ")}</strong>
+      <strong>{request.status === "ready" ? "Before you pay from our Toman account: this recipient can be paid by" : "Can be matched with"} {context.possibleAnchors.map(anchor => `${anchor.reference} · ${anchor.name}`).join(", ")}</strong>
       <p>Choose this request in the Toman payer&apos;s Request approval: {context.possibleAnchors.map((anchor, index) => <span key={anchor.requestId}>{index > 0 && ", "}<Link href={`/admin/transactions/requests/${anchor.requestId}`}>open {anchor.reference}</Link></span>)}.</p>
     </div>;
   }
@@ -152,12 +163,18 @@ export function MatchApprovalNotice({ context, request }: { context: RequestMatc
 }
 
 /** Loading and failure states, so a request is never approved while a match is still unknown. */
-export function MatchLoadNotice({ loading, error, onRetry }: { loading: boolean; error: string; onRetry: () => void }) {
+export function MatchLoadNotice({ loading, error, payout, onRetry }: { loading: boolean; error: string; payout?: boolean; onRetry: () => void }) {
   if (error) return <div className={styles.notice} data-tone="wait" role="alert">
     <strong>Direct settlement could not be checked</strong>
-    <p>{error} <button type="button" className={styles.retry} onClick={onRetry}>Try again</button></p>
+    <p>{payout ? "Do not pay the recipient until this check works." : error} <button type="button" className={styles.retry} onClick={onRetry}>Try again</button></p>
   </div>;
-  return loading ? <p className={styles.loading} role="status">Looking for a match…</p> : null;
+  return loading ? <p className={styles.loading} role="status">{payout ? "Checking for a direct settlement…" : "Looking for a match…"}</p> : null;
+}
+
+/** Step 3 waits until every customer who pays this recipient has done so. */
+export function matchPayoutBlocked(context: RequestMatchContext | null, requestId: string) {
+  const active = activeMatchFor(context, requestId);
+  return !!active && active.active && active.incoming.some(leg => !leg.verifiedAt);
 }
 
 export function matchApprovalBlocked(context: RequestMatchContext | null, requestId: string) {
@@ -228,12 +245,16 @@ export function MatchPayout({ context, request, accounts, shortfallAccount, onSh
     {active.incoming.map((leg, index) => {
       const payer = byId.get(leg.payerRequestId);
       return <div key={index} className={styles.row}>
-        <div className={styles.rowWho}><strong dir="auto">Paid directly by {payer?.name}</strong><span>{payer?.reference}{leg.verifiedAt ? " · verified" : " · not verified yet"}</span></div>
+        <div className={styles.rowWho}><strong dir="auto">{leg.verifiedAt ? "Paid directly by" : "Will be paid directly by"} {payer?.name}</strong><span>{payer?.reference}{leg.verifiedAt ? " · verified" : " · not verified yet"}</span></div>
         <div className={styles.rowAmount}><span>Amount</span><bdi>{money(leg.amount, leg.currency)}</bdi></div>
       </div>;
     })}
+    {active.incoming.some(leg => !leg.verifiedAt) && <div className={styles.notice} data-tone="wait">
+      <strong>Do not pay this amount yourself</strong>
+      <p>You can complete this request after {[...new Set(active.incoming.filter(leg => !leg.verifiedAt).map(leg => firstName(byId.get(leg.payerRequestId))))].join(" and ")}&apos;s payment is verified.</p>
+    </div>}
     {active.shortfall > 0 && <div className={styles.row}>
-      <div className={styles.rowWho}><strong>Rest paid by us</strong><span>Pay this part to the recipient yourself</span></div>
+      <div className={styles.rowWho}><strong>{active.incoming.length ? "Rest paid by us" : "Paid by us"}</strong><span>{active.incoming.length ? "Pay this part to the recipient yourself" : "Pay the recipient yourself"}</span></div>
       <div className={styles.rowAmount}><span>Amount</span><bdi>{money(active.shortfall, request.quote.recipient_currency)}</bdi></div>
       <AccountSelect id="request-shortfall-account" label="Paid from" value={shortfallAccount} onChange={onShortfallAccount} accounts={own} currency={request.quote.recipient_currency} disabled={disabled} invalid={invalid} />
     </div>}
@@ -248,7 +269,7 @@ export function MatchCard({ context, request, onChanged }: { context: RequestMat
   const [error, setError] = useState("");
   const match = context?.match;
   if (!match) return null;
-  const canRelease = match.status === "active" && match.parties.every(party => !party.fundedAt && (party.role === "anchor" || !party.approved));
+  const canRelease = match.status === "active" && match.parties.every(party => party.prefunded || !party.fundedAt && (party.role === "anchor" || !party.approved));
   const release = async () => {
     setBusy(true); setError("");
     const result = await releaseRequestMatch({ matchId: match.id, reason }).catch(() => ({ error: "The match was not released. Please try again." }));
@@ -261,7 +282,7 @@ export function MatchCard({ context, request, onChanged }: { context: RequestMat
     {match.status === "released" && <p className={styles.muted}>Released{match.releaseReason ? `: ${match.releaseReason}` : ""}. This request continues with our accounts.</p>}
     <ul className={styles.parties}>{match.parties.map(party => <li key={party.requestId}>
       {party.requestId === request.id ? <strong>{party.reference} · {party.name}</strong> : <Link href={`/admin/transactions/requests/${party.requestId}`}>{party.reference} · {party.name}</Link>}
-      <span>Pays <bdi>{money(party.fundingTotal, party.fundingCurrency)}</bdi> · {party.fundedAt ? "payment verified" : party.status === "completed" ? "completed" : party.approved ? "waiting for payment" : "waiting for approval"}</span>
+      <span>Pays <bdi>{money(party.fundingTotal, party.fundingCurrency)}</bdi> · {party.status === "completed" ? "completed" : party.prefunded ? "already paid to our account" : party.fundedAt ? "payment verified" : party.approved ? "waiting for payment" : "waiting for approval"}</span>
     </li>)}</ul>
     {canRelease && !releasing && <button type="button" className={styles.link} onClick={() => setReleasing(true)}>Release match</button>}
     {releasing && <div className={styles.release}>

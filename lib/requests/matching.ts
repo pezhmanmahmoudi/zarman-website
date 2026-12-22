@@ -5,7 +5,9 @@ import type { ExchangeRequest, FundingBankDetails } from "./types";
  *
  * A Toman payer (the anchor) pays the Iranian recipients of one or more AUD payers,
  * and those AUD payers pay the anchor's Australian recipient. Whatever the customers
- * do not cover goes through our own accounts as usual. The database function
+ * do not cover goes through our own accounts as usual. A counterpart whose AUD is
+ * already in our account ("prefunded") makes no further transfer: the anchor pays
+ * their recipient and we pay the anchor's recipient ourselves. The database function
  * approve_exchange_request_with_match computes the same legs and refuses a match
  * whose legs differ from what the admin saw.
  */
@@ -13,6 +15,8 @@ import type { ExchangeRequest, FundingBankDetails } from "./types";
 /** A Toman payer waits at most this long for a match before ordinary approval (Pezhman, 22 Dec 2026). */
 export const MATCH_WAIT_MINUTES = 60;
 export const MAX_MATCH_COUNTERPARTS = 3;
+/** A customer is shown at most this many accounts; ours, when needed, is the last (Pezhman, 22 Dec 2026). */
+export const MAX_ACCOUNTS_PER_PAYER = 3;
 const MAX_CANDIDATES = 25;
 const MAX_OPTIONS = 3;
 
@@ -25,6 +29,8 @@ export type MatchPlan = {
   /** Transfers each customer makes, by request id. */
   transfersByRequest: Record<string, number>;
   transfers: number;
+  /** Transfers beyond the single one each paying customer would make without a match. */
+  extraTransfers: number;
   /** Amounts that still go into (ownIn) or out of (shortfall) our own accounts. */
   ownIn: { AUD: number; IRT: number };
   shortfall: { AUD: number; IRT: number };
@@ -53,14 +59,21 @@ export function recipientAccountForMatch(request: Pick<ExchangeRequest, "quote">
   return Object.fromEntries(Object.entries(details).filter(([, value]) => value)) as FundingBankDetails;
 }
 
+/** An AUD payer whose money we already hold and whose recipient is still waiting. */
+export function isPrefunded(request: MatchSource) {
+  return request.status === "ready" && request.funding_status === "confirmed" && request.quote.funding_currency === "AUD";
+}
+
 /** Why a request cannot be matched, or null. Membership of an earlier match is checked by the caller. */
 export function matchIneligibility(request: MatchSource, role: "anchor" | "counterpart"): string | null {
   const q = request.quote;
   if (text(q.institution_name) || text(q.payment_link)) return "International payments are settled through our account only.";
   if ((request.service_tier ?? q.service_tier) !== "standard" || Number(q.priority_fee_aud || 0) > 0) return "Express requests are not matched.";
-  if (request.status && !["submitted", "under_review", "action_required"].includes(request.status)) return "Only requests waiting for approval can be matched.";
-  if (request.payment_approved_at || (request.funding_status && request.funding_status !== "unpaid") || Number(request.funding_received || 0) !== 0 || request.pricing_pending_acceptance) {
-    return "Only requests waiting for approval can be matched.";
+  if (role === "anchor" || !isPrefunded(request)) {
+    if (request.status && !["submitted", "under_review", "action_required"].includes(request.status)) return "Only requests waiting for approval can be matched.";
+    if (request.payment_approved_at || (request.funding_status && request.funding_status !== "unpaid") || Number(request.funding_received || 0) !== 0 || request.pricing_pending_acceptance) {
+      return "Only requests waiting for approval can be matched.";
+    }
   }
   const account = recipientAccountForMatch(request);
   if (role === "anchor") {
@@ -85,26 +98,31 @@ export function computeMatchLegs(anchor: MatchSource, counterparts: MatchSource[
   for (const counterpart of counterparts) {
     const recipientIrt = Math.round(Number(counterpart.quote.recipient_amount));
     const fundingAud = aud(Number(counterpart.quote.funding_total));
+    const prefunded = isPrefunded(counterpart);
     const irtLeg = Math.min(irt, recipientIrt);
-    const audLeg = aud(Math.min(audNeed, fundingAud));
-    if (irtLeg <= 0 || audLeg <= 0 || counterpart.user_id === anchor.user_id) valid = false;
+    const audLeg = prefunded ? 0 : aud(Math.min(audNeed, fundingAud));
+    if (irtLeg <= 0 || (audLeg <= 0 && !prefunded) || counterpart.user_id === anchor.user_id) valid = false;
     irt -= irtLeg; audNeed = aud(audNeed - audLeg);
     transfersByRequest[counterpart.id] = 0;
     if (irtLeg > 0) { legs.push({ payerRequestId: anchor.id, payeeRequestId: counterpart.id, currency: "IRT", amount: irtLeg }); transfersByRequest[anchor.id] += 1; }
     if (audLeg > 0) { legs.push({ payerRequestId: counterpart.id, payeeRequestId: anchor.id, currency: "AUD", amount: audLeg }); transfersByRequest[counterpart.id] += 1; }
-    const rest = aud(fundingAud - audLeg);
+    const rest = prefunded ? 0 : aud(fundingAud - audLeg);
     if (rest > 0) { legs.push({ payerRequestId: counterpart.id, payeeRequestId: null, currency: "AUD", amount: rest }); transfersByRequest[counterpart.id] += 1; ownIn.AUD = aud(ownIn.AUD + rest); }
     shortfallByRequest[counterpart.id] = recipientIrt - irtLeg;
   }
   if (irt > 0) { legs.push({ payerRequestId: anchor.id, payeeRequestId: null, currency: "IRT", amount: irt }); transfersByRequest[anchor.id] += 1; ownIn.IRT = irt; }
+  if (transfersByRequest[anchor.id] > MAX_ACCOUNTS_PER_PAYER) valid = false;
   shortfallByRequest[anchor.id] = audNeed;
   const shortfall = {
     AUD: audNeed,
     IRT: counterparts.reduce((sum, counterpart) => sum + (shortfallByRequest[counterpart.id] ?? 0), 0),
   };
   const rate = Number(anchor.quote.applied_rate) || 0;
-  const transfers = Object.values(transfersByRequest).reduce((sum, count) => sum + count, 0);
-  return { legs, valid, transfersByRequest, transfers, ownIn, shortfall, shortfallByRequest,
+  const counts = Object.values(transfersByRequest);
+  const transfers = counts.reduce((sum, count) => sum + count, 0);
+  // Everyone who still has to pay makes one transfer anyway; only the rest is caused by the match.
+  const extraTransfers = transfers - counts.filter(count => count > 0).length;
+  return { legs, valid, transfersByRequest, transfers, extraTransfers, ownIn, shortfall, shortfallByRequest,
     ourMoneyToman: Math.round(ownIn.IRT + shortfall.IRT + (ownIn.AUD + shortfall.AUD) * rate) };
 }
 
@@ -118,7 +136,9 @@ function* orderedSubsets<T>(items: T[], size: number): Generator<T[]> {
 
 /**
  * Ranked match options for an anchor. Rule (Pezhman, 22 Dec 2026): customers make the
- * fewest transfers; among equals, the least money passes through our accounts.
+ * fewest transfers; among equals, the least money passes through our accounts. After the
+ * best option, the best one for each other number of customers comes before near-equal
+ * alternatives, so the admin can trade one more transfer for less money through us.
  */
 export function suggestMatches(anchor: MatchSource, candidates: MatchSource[], limit = MAX_OPTIONS): MatchOption[] {
   if (matchIneligibility(anchor, "anchor")) return [];
@@ -140,11 +160,13 @@ export function suggestMatches(anchor: MatchSource, candidates: MatchSource[], l
     // Larger groups only when they could still reduce our money; keeps work bounded.
     if (size >= 2 && best.size > 200) break;
   }
-  return [...best.values()].sort(compareOptions).slice(0, limit);
+  const ranked = [...best.values()].sort(compareOptions);
+  const leaders = ranked.filter((option, index) => ranked.findIndex(other => other.counterparts.length === option.counterparts.length) === index);
+  return [...leaders, ...ranked.filter(option => !leaders.includes(option))].slice(0, limit).sort(compareOptions);
 }
 
 function compareOptions(left: MatchPlan, right: MatchPlan) {
-  return left.transfers - right.transfers || left.ourMoneyToman - right.ourMoneyToman;
+  return left.extraTransfers - right.extraTransfers || left.ourMoneyToman - right.ourMoneyToman;
 }
 
 /** Minutes left of the wait for a match, or 0 once it has passed. */
