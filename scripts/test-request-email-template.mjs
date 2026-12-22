@@ -123,3 +123,14 @@ test("only the completion receipt email invites a Google Maps review, with a wor
     assert.doesNotMatch(mail.html + mail.text, /g\.page|Google review/);
   }
 });
+
+test("two requests with one recipient: the approval email lists one transfer for the total, then our account", () => {
+  const shared = { account_name: "Reza Example", iban: "IR110000000000000000000001" };
+  const { text } = templates.renderRequestNotification(delivery({ event_type: "await_funds", workflow_status: "awaiting_funds", payload_snapshot: {
+    funding_currency: "IRT", funding_total: 300000000, payment_details: { account_name: "Zarman Preview", iban: "IR000000000000000000000000" },
+    payment_legs: [{ currency: "IRT", amount: 100650000, account: shared, direct: true }, { currency: "IRT", amount: "100280000", account: shared, direct: true },
+      { currency: "IRT", amount: 99070000, account: { account_name: "Zarman Preview", iban: "IR000000000000000000000000" }, direct: false }],
+  } }), settings);
+  assert.match(text, /Transfer 1: [^\n]*200,930,000/); assert.match(text, /Transfer 2: [^\n]*99,070,000/);
+  assert.doesNotMatch(text, /Transfer 3|100,650,000|100,280,000/);
+});

@@ -260,7 +260,7 @@ test("each receipt belongs to one account; the customer still has to pay while a
     await db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('exchange-request-receipts',$1)", [path]);
     return rpc("SELECT attach_matched_request_receipt($1,$2,$3,$4,'receipt.pdf','application/pdf',2048,$5,$3,$6) AS result", [actor, a.id, id, path, sha.repeat(64), leg]);
   };
-  const link = compile("lib/requests/match-receipts.ts");
+  const link = compile("lib/requests/match-receipts.ts", { "./matching": matching });
   const source = { from: table => ({ select: columns => ({ in: async (column, values) => ({ data: await rows(`SELECT ${columns} FROM ${table} WHERE ${column}::text = ANY($1)`, [values]), error: null }) }) }) };
   const shown = async () => (await link.withMissingReceipts(source, [await get(a.id)]))[0].evidence_submitted_at;
   await rejected(() => attach(saraLeg.id, "9"), /no longer part of the payment/);
@@ -355,4 +355,34 @@ test("a customer is shown at most three accounts, and the options trade transfer
   assert.ok(options.every(option => option.transfersByRequest[a.id] <= matching.MAX_ACCOUNTS_PER_PAYER));
   for (const option of options) assert.equal(option.legs.at(-1).payeeRequestId, null, "our account comes last");
   assert.ok((await approveWithMatch(a, pair.counterparts)).payment_approved_at);
+});
+
+test("two requests with one recipient: the customer makes one transfer for the total, with one receipt", async () => {
+  let a = await ali(3000); const s = await payUs(await sara(600)), t = await payUs(await sara(500)), h = await payUs(await sara(550, HAMED, MINA));
+  const option = matching.suggestMatches(a, [s, t])[0];
+  assert.equal(option.counterparts.length, 2); assert.equal(option.legs.length, 3); assert.equal(option.transfersByRequest[a.id], 2);
+  assert.equal(matching.suggestMatches(a, [s, h])[0].transfersByRequest[a.id], 3, "different recipients stay separate");
+  a = await approveWithMatch(a, option.counterparts);
+  const legs = await rows("SELECT * FROM exchange_request_match_legs ORDER BY position");
+  assert.equal(legs.length, 3, "each request keeps its own record");
+  const shown = matching.sameAccountGroups(legs.map(l => ({ id: l.id, amount: Number(l.amount), account: l.account_snapshot, direct: !!l.payee_request_id, receiptIds: [] })), l => l.direct).map(matching.mergedLeg);
+  assert.deepEqual(shown.map(l => [l.direct, l.amount]), [[true, s.quote.recipient_amount + t.quote.recipient_amount], [false, a.quote.funding_total - s.quote.recipient_amount - t.quote.recipient_amount]]);
+
+  const link = compile("lib/requests/match-receipts.ts", { "./matching": matching });
+  const source = { from: table => ({ select: columns => ({ in: async (column, values) => ({ data: await rows(`SELECT ${columns} FROM ${table} WHERE ${column}::text = ANY($1)`, [values]), error: null }) }) }) };
+  const attach = async (leg, sha) => {
+    const id = randomUUID(), path = `${ALI}/${a.id}/${id}.pdf`;
+    await db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('exchange-request-receipts',$1)", [path]);
+    return rpc("SELECT attach_matched_request_receipt($1,$2,$3,$4,'receipt.pdf','application/pdf',2048,$5,$3,$6) AS result", [ALI, a.id, id, path, sha.repeat(64), leg]);
+  };
+  const waiting = async () => (await link.withMissingReceipts(source, [await get(a.id)]))[0].evidence_submitted_at === null;
+  await attach(shown[0].id, "a"); assert.equal(await waiting(), true, "our account still needs its receipt");
+  await attach(shown[1].id, "b"); assert.equal(await waiting(), false, "the shared account needs only one receipt");
+
+  a = await finalizeMatched(await get(a.id), { own_account_id: IRT });
+  await completeMatched(await get(s.id)); await completeMatched(await get(t.id)); await completeMatched(a, { shortfall_account_id: AUD });
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "settled");
+  const totals = await balances();
+  assert.equal(totals[await clearing("IRT")] ?? 0, 0); assert.equal(totals[await clearing("AUD")] ?? 0, 0);
+  assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount - t.quote.recipient_amount);
 });

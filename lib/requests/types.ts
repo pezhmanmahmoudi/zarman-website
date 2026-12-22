@@ -179,6 +179,8 @@ export type RequestMatchParty = {
 export type RequestMatchLeg = {
   id?: string; payerRequestId: string; payeeRequestId: string | null; currency: "AUD" | "IRT"; amount: number;
   account: FundingBankDetails; verifiedAt?: string | null; receivedAccountId?: string | null; receiptIds?: string[];
+  /** Every request this transfer pays, when several share one recipient account. */
+  payeeRequestIds?: string[];
 };
 export type RequestMatchView = {
   id: string; status: "active" | "settled" | "released"; anchorRequestId: string; releaseReason: string | null;
@@ -200,6 +202,8 @@ export type RequestMatchContext = {
   lockedCount: number;
   /** Toman payers this AUD payer could be matched with (approve from their page). */
   possibleAnchors: Array<{ requestId: string; reference: string; name: string }>;
+  /** AUD payers who have our account number: they can be matched once their payment is confirmed. */
+  toConfirm: Array<{ requestId: string; reference: string; name: string; amount: number; receiptSent: boolean }>;
   directSettlementAccounts: { AUD: string | null; IRT: string | null };
 };
 export type RequestMutationInput = {
