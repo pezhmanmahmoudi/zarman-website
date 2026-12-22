@@ -67,7 +67,7 @@ function LegList({ legs, parties, payerId }: { legs: RequestMatchLeg[]; parties:
       <span className={styles.legNumber}>{index + 1}</span>
       <div className={styles.legBody}>
         <strong dir="auto">{leg.account.account_name || "—"}</strong>
-        <span><bdi dir="ltr">{accountLine(leg.account)}</bdi>{" · "}{payee ? `${firstName(payee)}'s recipient` : "our account"}</span>
+        <span><bdi dir="ltr">{accountLine(leg.account)}</bdi>{" · "}{payee ? `${firstName(payee)}'s recipient` : "Our account"}</span>
       </div>
       <bdi className={styles.legAmount}>{money(leg.amount, leg.currency)}</bdi>
     </li>;
@@ -185,7 +185,7 @@ export function MatchFundingRows({ context, request, accounts, ownAccount, onOwn
       const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
       return <div key={index} className={styles.row}>
         <div className={styles.rowWho}><strong dir="auto">{leg.account.account_name}{leg.account.bank_name ? ` · ${leg.account.bank_name}` : ""}</strong>
-          <span>{payee ? `${firstName(payee)}'s recipient (${payee.reference})` : "our account"}</span></div>
+          <span>{payee ? `${firstName(payee)}'s recipient (${payee.reference})` : "Our account"}</span></div>
         <div className={styles.rowAmount}><span>Received amount</span><bdi>{money(leg.amount, leg.currency)}</bdi></div>
         {payee ? <div className={styles.rowAccount}><span>Account credited</span><strong>Direct to {payee.reference} recipient</strong></div>
           : <AccountSelect id="request-own-account" label="Account credited" value={ownAccount} onChange={onOwnAccount} accounts={own} currency={leg.currency} disabled={disabled} invalid={invalid} />}
@@ -253,11 +253,19 @@ export function MatchCard({ context, request, onChanged }: { context: RequestMat
   </section>;
 }
 
+/** What we still send ourselves. A matched payout must never read as "send the full amount" again. */
+export function matchPayoutAmount(context: RequestMatchContext | null, request: ExchangeRequest) {
+  const active = activeMatchFor(context, request.id);
+  if (!active || !active.incoming.length) return null;
+  return { toSend: active.shortfall, direct: active.incoming.reduce((sum, leg) => sum + leg.amount, 0), verified: active.incoming.every(leg => !!leg.verifiedAt) };
+}
+
 /** The payout card line that replaces "send from our account" for a matched request. */
 export function MatchPayoutBadge({ context, request }: { context: RequestMatchContext | null; request: ExchangeRequest }) {
   const active = activeMatchFor(context, request.id);
   if (!active || !active.incoming.length) return null;
   const byId = new Map(active.match.parties.map(party => [party.requestId, party]));
   const payers = [...new Set(active.incoming.map(leg => leg.payerRequestId))].map(id => byId.get(id)).filter(Boolean) as RequestMatchParty[];
-  return <p className={styles.payoutBadge}>Paid directly by {payers.map(party => `${party.name} · ${party.reference}`).join(", ")}{active.shortfall > 0 ? `; we pay the rest, ${money(active.shortfall, request.quote.recipient_currency)}` : ""}</p>;
+  const verified = active.incoming.every(leg => !!leg.verifiedAt);
+  return <p className={styles.payoutBadge}>{verified ? "Paid directly by" : "Will be paid directly by"} {payers.map(party => `${party.name} · ${party.reference}`).join(", ")}{active.shortfall > 0 ? `; we pay the rest, ${money(active.shortfall, request.quote.recipient_currency)}` : ""}</p>;
 }

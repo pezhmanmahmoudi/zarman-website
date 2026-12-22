@@ -6,7 +6,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, Download, ExternalLink, Mail, RefreshCw, Trash2 } from "lucide-react";
 import { approveRequestWithMatch, deleteAdminRequest, getAdminRequest, getMyRequest, getRequestBankAccounts, mutateAdminRequest, mutateMyRequest, retryAdminRequestEmail } from "@/app/actions/request.actions";
-import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, MatchChooser, MatchFundingRows, MatchLoadNotice, MatchPayout, MatchPayoutBadge, useRequestMatch } from "./RequestMatchPanels";
+import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, MatchChooser, MatchFundingRows, MatchLoadNotice, MatchPayout, matchPayoutAmount, MatchPayoutBadge, useRequestMatch } from "./RequestMatchPanels";
 import type { ExchangeRequest, RequestCommand, RequestDetail, RequestMutationInput } from "@/lib/requests/types";
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
 import { requestDate, requestLabel, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
@@ -392,6 +392,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const matchedPayout = !!matched?.active && ["complete", "reconcile_complete"].includes(currentAction);
   const selectedMatch = admin && currentAction === "await_funds" && request && !request.payment_approved_at && !matched && matchContext?.options.length
     ? (matchChoice === undefined ? 0 : matchChoice) : null;
+  const directPayout = admin && request ? matchPayoutAmount(matchContext, request) : null;
   const matchLoading = admin && !matchContext && !matchError;
   const approvalBlocked = admin && currentAction === "await_funds" && (matchLoading || matchApprovalBlocked(matchContext, id));
   const expectedCurrency = request?.quote.funding_currency || "AUD";
@@ -597,7 +598,9 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           <section className={`${styles.card} ${workspace.payoutCard}`} aria-labelledby="request-payout-title">
             <div className={workspace.cardHeading}><h2 id="request-payout-title">Payout details</h2><span className={styles.badge}>{request.quote.institution_name ? "Institution payment" : request.quote.recipient_currency === "AUD" ? "AUD bank transfer" : "Toman bank transfer"}</span></div>
             <MatchPayoutBadge context={matchContext} request={request} />
-            <div className={workspace.payoutAmount}><div><span>Amount to send</span><strong><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></strong></div><AdminCopyButton value={payoutAmount} label="amount to send" /></div>
+            {directPayout
+              ? <div className={workspace.payoutAmount}><div><span>{directPayout.toSend > 0 ? "We send only the rest" : "Nothing for us to send"}</span><strong><bdi>{requestMoney(directPayout.toSend, request.quote.recipient_currency, locale)}</bdi></strong></div>{directPayout.toSend > 0 && <AdminCopyButton value={request.quote.recipient_currency === "AUD" ? directPayout.toSend.toFixed(2) : String(Math.round(directPayout.toSend))} label="amount to send" />}</div>
+              : <div className={workspace.payoutAmount}><div><span>Amount to send</span><strong><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></strong></div><AdminCopyButton value={payoutAmount} label="amount to send" /></div>}
             <dl className={workspace.copyList}>
               <AdminCopyRow label={request.quote.institution_name ? "Institution" : "Recipient name"} value={recipientName} />
               {snapshotText("bank_name") && <AdminCopyRow label="Bank" value={snapshotText("bank_name")} copy={false} />}

@@ -242,3 +242,5 @@
 .legAmount span{color:#626a76;font-size:12px}
 .legAmount strong{color:#423ba9;font-size:18px;font-weight:650;margin-inline-start:auto}
 .legReference{margin-top:10px}
+
+@media (max-width:480px){.legAmount{display:grid;grid-template-columns:minmax(0,1fr) auto}.legAmount span{grid-column:1/-1}.legAmount strong{margin-inline-start:0}}

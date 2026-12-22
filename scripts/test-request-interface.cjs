@@ -2015,6 +2015,21 @@ test("direct settlement: a matched AUD payer cannot be approved before the Toman
   assert.match(markup(tree), /Neda Test/);
 });
 
+test("direct settlement: the payout card never offers an amount another customer already pays", () => {
+  const funded = { ...aliRequest, status: "ready", payment_approved_at: "2026-12-22T02:00:00Z", funding_status: "confirmed", funding_received: 352000000, funds_confirmed_at: "2026-12-22T03:00:00Z" };
+  const view = (legs, match = { status: "active" }) => {
+    const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: funded, events: [], receipts: [], messages: [] }, 1: false },
+      matchContext: { ...noMatchContext, available: true, match: { id: "m", anchorRequestId: "ali", releaseReason: null, parties: matchParties, legs, ...match } } });
+    return markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" }));
+  };
+  const full = view(matchLegs);
+  assert.match(full, /Nothing for us to send/); assert.match(full, /Will be paid directly by Sara Test/);
+  assert.doesNotMatch(full, /Amount to send|Copy amount to send/);
+  const partly = view(matchLegs.map(leg => leg.payeeRequestId === "ali" ? { ...leg, amount: 1900, verifiedAt: "2026-12-22T04:00:00Z" } : leg));
+  assert.match(partly, /We send only the rest/); assert.match(partly, /Paid directly by Sara Test · ZX2002; we pay the rest/);
+  assert.match(view(matchLegs, { status: "released" }), /Amount to send/, "a released match goes back to the full payout");
+});
+
 test("direct settlement: the customer sees names, accounts and amounts only; Toman copies as rial", async () => {
   const approved = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z" };
   const legs = [{ currency: "IRT", amount: 348000000, account: rezaAccount, direct: true }, { currency: "IRT", amount: 4000000, account: policy.payment_details_irt, direct: false }];
