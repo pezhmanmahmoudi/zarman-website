@@ -14,6 +14,9 @@ import { useAdminRefresh } from "@/components/admin/ui/useAdminRefresh";
 import { useAdminSnapshot } from "@/components/admin/ui/useAdminSnapshot";
 import { AdminRefreshScope } from "@/components/admin/ui/AdminRefreshScope";
 import { AdminRefreshNotice } from "@/components/admin/ui/AdminRefreshNotice";
+import { AustracDataEntrySection } from "@/components/admin/reports/AustracDataEntrySection";
+import { downloadAustracReport } from "@/components/admin/reports/download-austrac-report";
+import { formatAustracDate as formatDate, urgencyClass, urgencyLabel } from "@/components/admin/reports/austrac-format";
 import s from "@/styles/admin/AustracCompliance.module.css";
 
 type Props = {
@@ -27,42 +30,10 @@ const TYPE_LABEL: Record<AustracReportType, string> = {
   incoming: "Incoming (Sell AUD)",
 };
 
-const EXPORT_ENDPOINT: Record<AustracReportType, string> = {
-  outgoing: "/api/admin/reports/ifti-dra-outgoing",
-  incoming: "/api/admin/reports/ifti-dra-incoming",
-};
-
-function parseFileName(contentDisposition: string | null): string {
-  if (!contentDisposition) return "AML.Report.AustracIFTI.xlsx";
-  const utfMatch = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
-  if (utfMatch?.[1]) return decodeURIComponent(utfMatch[1]);
-  const plainMatch = contentDisposition.match(/filename="?([^";]+)"?/i);
-  return plainMatch?.[1] ?? "AML.Report.AustracIFTI.xlsx";
-}
-
-function formatDate(value: string | null): string {
-  if (!value) return "-";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString("en-AU", { year: "numeric", month: "short", day: "numeric" });
-}
-
 function formatDateTime(value: string | null): string {
   if (!value) return "-";
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString("en-AU");
-}
-
-function urgencyLabel(daysRemaining: number): string {
-  if (daysRemaining < 0) return `${Math.abs(daysRemaining)} business day${Math.abs(daysRemaining) === 1 ? "" : "s"} overdue`;
-  if (daysRemaining === 0) return "Due today";
-  return `${daysRemaining} business day${daysRemaining === 1 ? "" : "s"} left`;
-}
-
-function urgencyClass(urgency: string): string {
-  if (urgency === "overdue") return s.urgencyOverdue;
-  if (urgency === "urgent") return s.urgencyUrgent;
-  if (urgency === "soon") return s.urgencySoon;
-  return s.urgencyOk;
 }
 
 function SummaryCard({ status }: { status: AustracTypeStatus }) {
@@ -120,8 +91,11 @@ function PendingQueueSection({
   const [isExporting, setIsExporting] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
-  const allIds = status.pending.map((row) => row.id);
-  const overdueIds = status.pending.filter((row) => row.urgency === "overdue").map((row) => row.id);
+  // Transactions with more people than AUSTRAC's spreadsheet holds are entered by hand, below.
+  const spreadsheetRows = status.pending.filter((row) => !row.dataEntry);
+  const dataEntryRows = status.pending.filter((row) => row.dataEntry);
+  const allIds = spreadsheetRows.map((row) => row.id);
+  const overdueIds = spreadsheetRows.filter((row) => row.urgency === "overdue").map((row) => row.id);
 
   function toggleOne(id: string, checked: boolean) {
     setSelectedIds((prev) => {
@@ -143,32 +117,11 @@ function PendingQueueSection({
     setIsExporting(true);
     setMessage(null);
     try {
-      const response = await fetch(EXPORT_ENDPOINT[status.reportType], {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transactionIds: Array.from(selectedIds) }),
-      });
-
-      if (!response.ok) {
-        let text = "Failed to generate the AUSTRAC report.";
-        try {
-          const json = (await response.json()) as { message?: string };
-          if (json.message) text = json.message;
-        } catch { /* keep fallback message */ }
-        setMessage({ type: "error", text });
+      const error = await downloadAustracReport(status.reportType, { transactionIds: Array.from(selectedIds) });
+      if (error) {
+        setMessage({ type: "error", text: error });
         return;
       }
-
-      const blob = await response.blob();
-      const fileName = parseFileName(response.headers.get("content-disposition"));
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = objectUrl;
-      anchor.download = fileName;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(objectUrl);
 
       setMessage({ type: "success", text: `Report generated for ${selectedIds.size} transaction(s) and marked as reported.` });
       setSelectedIds(new Set());
@@ -198,8 +151,8 @@ function PendingQueueSection({
 
       {message && <p className={`${s.message} ${message.type === "success" ? s.messageSuccess : s.messageError}`}>{message.text}</p>}
 
-      {status.pending.length === 0 ? (
-        <p className={s.emptyState}>No approved {status.reportType === "outgoing" ? "buy AUD" : "sell AUD"} transactions are waiting to be reported.</p>
+      {spreadsheetRows.length === 0 ? (
+        <p className={s.emptyState}>No approved {status.reportType === "outgoing" ? "buy AUD" : "sell AUD"} transactions are waiting {dataEntryRows.length ? "for the spreadsheet report" : "to be reported"}.</p>
       ) : (
         <div className={s.tableWrap}>
           <table className={s.table}>
@@ -215,7 +168,7 @@ function PendingQueueSection({
               </tr>
             </thead>
             <tbody>
-              {status.pending.map((row) => (
+              {spreadsheetRows.map((row) => (
                 <tr key={row.id}>
                   <td><input type="checkbox" checked={selectedIds.has(row.id)} onChange={(e) => toggleOne(row.id, e.target.checked)} aria-label={`Select ${row.referenceCode ?? row.id}`} /></td>
                   <td>{row.referenceCode ?? row.id.slice(0, 8)}</td>
@@ -230,6 +183,8 @@ function PendingQueueSection({
           </table>
         </div>
       )}
+
+      {dataEntryRows.length > 0 && <AustracDataEntrySection reportType={status.reportType} rows={dataEntryRows} />}
     </section>
   );
 }

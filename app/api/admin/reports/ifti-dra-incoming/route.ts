@@ -3,10 +3,12 @@ import { createClient } from "@supabase/supabase-js";
 import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 import {
   generateIftiDraIncomingWorkbook,
+  iftiDraIncomingForm,
   type IftiSourceRecord,
 } from "@/lib/reporting/ifti-dra-incoming";
 import { recordAustracReportBatch } from "@/lib/reporting/austrac-compliance";
 import { loadDirectSettlementParties } from "@/lib/reporting/direct-settlement-parties";
+import { generateDataEntryWorkbook, spreadsheetRefusal } from "@/lib/reporting/ifti-data-entry";
 
 const PRIVILEGED_ROLES = new Set(["admin", "supabase_admin", "service_role"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -51,6 +53,19 @@ function buildFileName(records: IftiSourceRecord[]) {
   const start = dates[0].toISOString().slice(0, 10);
   const end = dates[dates.length - 1].toISOString().slice(0, 10);
   return `AML.Report.AustracIncoming ${start} to ${end}.xlsx`;
+}
+
+function workbookResponse(buffer: Buffer, fileName: string) {
+  return new Response(new Uint8Array(buffer), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Length": String(buffer.byteLength),
+      "Cache-Control": "no-store, no-cache",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -149,6 +164,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ message: "Could not load direct settlement records." }, { status: 500 });
   }
 
+  // One transaction as a list to type into AUSTRAC Online. Nothing is marked as reported here.
+  if ((body as { dataEntry?: unknown })?.dataEntry === true) {
+    if (orderedRows.length !== 1) return NextResponse.json({ message: "Download the details of one transaction at a time." }, { status: 400 });
+    const [row] = orderedRows;
+    try {
+      const buffer = await generateDataEntryWorkbook(iftiDraIncomingForm(row), row.direct_settlement);
+      return workbookResponse(buffer, `AML.Report.DataEntry ${(row.reference_code || row.id).replace(/[^\w-]/g, "")}.xlsx`);
+    } catch {
+      return NextResponse.json({ message: "Could not prepare the details for data entry." }, { status: 500 });
+    }
+  }
+
+  const refusal = spreadsheetRefusal(orderedRows);
+  if (refusal) return NextResponse.json({ message: refusal }, { status: 400 });
+
   let workbookBuffer: Buffer;
   try {
     workbookBuffer = await generateIftiDraIncomingWorkbook(orderedRows);
@@ -173,16 +203,7 @@ export async function POST(req: NextRequest) {
     // admin still needs the file. These rows simply stay in the pending queue.
   }
 
-  return new Response(new Uint8Array(workbookBuffer), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
-      "Content-Length": String(workbookBuffer.byteLength),
-      "Cache-Control": "no-store, no-cache",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
+  return workbookResponse(workbookBuffer, fileName);
 }
 
 export function GET() {

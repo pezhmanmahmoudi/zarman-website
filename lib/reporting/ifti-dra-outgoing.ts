@@ -435,6 +435,11 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   return row;
 }
 
+/** The same report as a list of form fields, for typing it into AUSTRAC Online. */
+export function iftiDraOutgoingForm(record: IftiSourceRecord) {
+  return { sections: HEADER_GROUP_ROW, fields: HEADER_ROW, values: createDataRow(record) };
+}
+
 export async function generateIftiDraOutgoingWorkbook(records: IftiSourceRecord[]) {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Zarman Admin";

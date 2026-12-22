@@ -21,6 +21,7 @@ function compile(path, imports = {}) {
 }
 const institutions = compile("lib/payments/institutions.ts");
 const { loadDirectSettlementParties } = compile("lib/reporting/direct-settlement-parties.ts");
+const dataEntry = compile("lib/reporting/ifti-data-entry.ts", { exceljs: ExcelJS });
 const outgoing = compile("lib/reporting/ifti-dra-outgoing.ts", { exceljs: ExcelJS, "../payments/institutions": institutions });
 const incoming = compile("lib/reporting/ifti-dra-incoming.ts", { exceljs: ExcelJS, "../payments/institutions": institutions });
 
@@ -99,4 +100,40 @@ test("a customer who paid us before the match: we accepted their money, the Toma
   assert.equal(parties.get("tx-sara").accepting, null); assert.equal(parties.get("tx-sara").acceptsAll, false);
   assert.equal(parties.get("tx-sara").distributing.name, "Ali Test"); assert.equal(parties.get("tx-sara").distributesAll, true);
   assert.equal(parties.get("tx-ali").accepting.name, "Reza Test"); assert.equal(parties.get("tx-ali").distributing, null); assert.equal(parties.get("tx-ali").distributesAll, false);
+});
+
+test("several people: the spreadsheet refuses the transaction and the data entry sheet names everyone", async () => {
+  const mina = { id: "mina", direction: "irt", full_name: "Mina Test", irt_address: "5 Enghelab St", irt_city: "Shiraz", irt_state: "Fars", irt_postcode: "33333", irt_country: "Iran" };
+  const parties = await loadDirectSettlementParties(database({ ...tables,
+    recipients: [...tables.recipients, mina],
+    exchange_requests: tables.exchange_requests.map(row => row.id === "omid" ? { ...row, quote: { ...row.quote, recipient_id: "mina", recipient_amount: 4000000 } } : row),
+    exchange_request_match_members: [...tables.exchange_request_match_members, { match_id: "m1", request_id: "omid" }],
+    exchange_request_match_legs: tables.exchange_request_match_legs.map(leg => leg.payee_request_id === null ? { ...leg, payee_request_id: "omid" } : leg).map(leg => ({ ...leg, currency: leg.payer_request_id === "ali" ? "IRT" : "AUD" })) }), ids);
+  const ali = parties.get("tx-ali");
+  assert.equal(ali.needsDataEntry, true); assert.equal(ali.acceptsAll, true);
+  assert.equal(parties.get("tx-sara").needsDataEntry, false); assert.equal(parties.get("tx-omid").needsDataEntry, false);
+
+  assert.equal(dataEntry.spreadsheetRefusal([{ id: "tx-sara", reference_code: "ZE1", direct_settlement: parties.get("tx-sara") }, { id: "tx-plain" }]), null);
+  assert.match(dataEntry.spreadsheetRefusal([{ id: "tx-ali", reference_code: "ZE2", direct_settlement: ali }]), /^ZE2: more than one person/);
+
+  const form = incoming.iftiDraIncomingForm({ ...base, id: "tx-ali", type: "sell_aud", direct_settlement: ali });
+  const lines = dataEntry.dataEntryLines(form, ali);
+  const accepting = lines.filter(line => line.section.startsWith("Person/organisation accepting the money or property"));
+  assert.deepEqual(accepting.filter(line => line.field === "Full name").map(line => [line.section.split(" – ")[1], line.value]), [["person 1 of 2", "Reza Test"], ["person 2 of 2", "Mina Test"]]);
+  assert.deepEqual(accepting.filter(line => line.field === "City/town/suburb").map(line => line.value), ["Tehran", "Shiraz"]);
+  assert.deepEqual(accepting.filter(line => line.field.startsWith("Amount")).map(line => line.value), ["348,000,000 Toman", "4,000,000 Toman"]);
+  assert.deepEqual(lines.filter(line => line.section.startsWith("Person/organisation distributing")).filter(line => line.field === "Full name").map(line => line.value), ["Sara Test"]);
+  assert.equal(lines.find(line => line.field === "Is this person/organisation accepting the money or property?").value, "No");
+  assert.ok(lines.every(line => line.value !== "" && line.section && line.field));
+
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await dataEntry.generateDataEntryWorkbook(form, ali));
+  const sheet = workbook.getWorksheet("Data entry");
+  assert.equal(sheet.rowCount, lines.length + 1); assert.equal(sheet.getCell("C1").value, "What to type");
+});
+
+test("two people with nothing on file still count as two", async () => {
+  const legs = [{ match_id: "m1", payer_request_id: "ali", payee_request_id: "sara", amount: 1 }, { match_id: "m1", payer_request_id: "ali", payee_request_id: "omid", amount: 2 }];
+  const parties = await loadDirectSettlementParties(database({ ...tables, exchange_request_match_legs: legs, exchange_requests: tables.exchange_requests.map(row => ({ ...row, quote: {} })) }), ids);
+  assert.equal(parties.get("tx-ali").needsDataEntry, true); assert.equal(parties.get("tx-ali").accepting, null);
 });

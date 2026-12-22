@@ -28,6 +28,7 @@ function compile(file, mocks = {}) {
 const deadlines = compile("lib/reporting/austrac-deadlines.ts");
 const helpers = compile("lib/reporting/austrac-compliance.ts", {
   "@/lib/reporting/austrac-deadlines": deadlines,
+  "@/lib/reporting/direct-settlement-parties": compile("lib/reporting/direct-settlement-parties.ts"),
 });
 
 // Minimal in-memory fake mirroring the small subset of the Supabase
@@ -168,4 +169,46 @@ test("reverting a batch clears the transaction tracking fields and soft-deletes 
   await helpers.revertAustracReportBatch(db, "batch-1", "someone-else@example.invalid");
   assert.equal(batch1.reverted_at, firstRevertedAt);
   assert.equal(batch1.reverted_by_email, "admin@example.invalid");
+});
+
+// Ali (Toman) settles with Sara and Omid (AUD): two people receive his money and two pay his recipient.
+function settlementSeed() {
+  const transaction = (id, type) => ({ id, reference_code: id.toUpperCase(), type, status: "approved", amount_aud: 3000, approved_at: "2026-12-22T00:00:00.000Z", created_at: "2026-12-22T00:00:00.000Z", austrac_reported_at: null, profiles: { first_name: id, last_name: "Test" } });
+  const request = (id, recipient, amount) => ({ id, transaction_id: `tx-${id}`, user_id: `u-${id}`, quote: { recipient_id: recipient, recipient_amount: amount } });
+  return {
+    transactions: [transaction("tx-ali", "sell_aud"), transaction("tx-sara", "buy_aud"), transaction("tx-omid", "buy_aud")],
+    exchange_requests: [request("ali", "neda", 3000), request("sara", "reza", 348000000), request("omid", "mina", 174000000)],
+    exchange_request_matches: [{ id: "m1", status: "settled" }],
+    exchange_request_match_members: ["ali", "sara", "omid"].map((request_id) => ({ match_id: "m1", request_id })),
+    exchange_request_match_legs: [
+      { match_id: "m1", payer_request_id: "ali", payee_request_id: "omid", currency: "IRT", amount: 174000000 },
+      { match_id: "m1", payer_request_id: "ali", payee_request_id: "sara", currency: "IRT", amount: 348000000 },
+      { match_id: "m1", payer_request_id: "sara", payee_request_id: "ali", currency: "AUD", amount: 2000 },
+      { match_id: "m1", payer_request_id: "omid", payee_request_id: "ali", currency: "AUD", amount: 1000 },
+    ],
+    profiles: ["ali", "sara", "omid"].map((id) => ({ id: `u-${id}`, first_name: id, last_name: "Test" })),
+    recipients: [{ id: "reza", direction: "irt", full_name: "Reza Test" }, { id: "mina", direction: "irt", full_name: "Mina Test" }, { id: "neda", direction: "aud", full_name: "Neda Test" }],
+  };
+}
+
+test("only the transaction with several people is held back for data entry, with everyone named", async () => {
+  const db = makeFakeDb(settlementSeed());
+  const [ali] = await helpers.getAustracPendingQueue(db, "incoming", "2026-12-22T00:00:00.000Z");
+  assert.deepEqual(ali.dataEntry.acceptingAll.map((person) => [person.name, person.amount, person.currency]), [["Reza Test", 348000000, "IRT"], ["Mina Test", 174000000, "IRT"]]);
+  assert.deepEqual(ali.dataEntry.distributingAll.map((person) => person.name), ["sara Test", "omid Test"]);
+  const outgoing = await helpers.getAustracPendingQueue(db, "outgoing", "2026-12-22T00:00:00.000Z");
+  assert.deepEqual(outgoing.map((row) => row.dataEntry), [null, null]);
+});
+
+test("marking as entered works once, only for a transaction that needs it, and can be reverted", async () => {
+  const db = makeFakeDb(settlementSeed());
+  const by = { submittedById: "admin", submittedByEmail: "admin@example.com" };
+  await assert.rejects(helpers.recordAustracDataEntry(db, { transactionId: "tx-sara", ...by }), /fits the spreadsheet/);
+  await helpers.recordAustracDataEntry(db, { transactionId: "tx-ali", ...by });
+  const [batch] = db.store.austrac_report_batches;
+  assert.equal(batch.report_type, "incoming"); assert.equal(batch.transaction_count, 1); assert.equal(batch.file_name, "Typed into AUSTRAC Online");
+  assert.equal((await helpers.getAustracPendingQueue(db, "incoming")).length, 0);
+  await assert.rejects(helpers.recordAustracDataEntry(db, { transactionId: "tx-ali", ...by }), /already marked/);
+  await helpers.revertAustracReportBatch(db, batch.id, "admin@example.com");
+  assert.equal((await helpers.getAustracPendingQueue(db, "incoming")).length, 1);
 });

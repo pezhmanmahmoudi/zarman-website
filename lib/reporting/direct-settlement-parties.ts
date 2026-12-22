@@ -5,11 +5,13 @@
  * another customer received the ordering customer's money, that person goes in
  * "accepting the money or property (if different)"; when another customer paid the
  * beneficiary, that customer goes in "distributing money or property (if different)".
- * Each slot holds one name: with several people, the largest transfer is reported.
- * AUSTRAC's answer to our email may change this; the ledger keeps every transfer.
+ * The spreadsheet has room for one person in each. AUSTRAC's answer (22 Dec 2026): when
+ * it can't hold everyone, report that transaction with data entry in AUSTRAC Online.
  */
 
 export type ReportParty = { name: string; address: string; city: string; state: string; postcode: string; country: string };
+/** One person and how much of the customer's or the beneficiary's money they handled. */
+export type ReportPartyShare = ReportParty & { amount: number; currency: string };
 export type DirectSettlementReportInfo = {
   accepting: ReportParty | null;
   /** True when none of the ordering customer's money reached our own account. */
@@ -17,21 +19,34 @@ export type DirectSettlementReportInfo = {
   distributing: ReportParty | null;
   /** True when other customers paid the whole payout. */
   distributesAll: boolean;
+  /** Everyone other than us, largest amount first. */
+  acceptingAll: ReportPartyShare[];
+  distributingAll: ReportPartyShare[];
+  /** More people than the spreadsheet can hold: the report is typed into AUSTRAC Online. */
+  needsDataEntry: boolean;
 };
 
-type Leg = { match_id: string; payer_request_id: string; payee_request_id: string | null; amount: number | string };
+type Leg = { match_id: string; payer_request_id: string; payee_request_id: string | null; currency?: string | null; amount: number | string };
 type RequestRow = { id: string; transaction_id: string | null; user_id: string; quote: { recipient_id?: string | null; recipient_amount?: number | string; recipient_currency?: string } };
 type Query = PromiseLike<{ data: unknown[] | null; error: { code?: string; message?: string } | null }>;
 type Db = { from: (table: string) => { select: (columns: string) => { in: (column: string, values: string[]) => Query } } };
 
+const UNNAMED: ReportParty = { name: "", address: "", city: "", state: "", postcode: "", country: "" };
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const missing = (error: { code?: string } | null) => ["42P01", "PGRST205", "PGRST200", "42703"].includes(error?.code || "");
 
+// The ids travel in the URL, so a long list is read in parts.
+const IDS_PER_READ = 100;
+
 async function rowsIn<T>(db: Db, table: string, columns: string, column: string, values: string[]): Promise<T[] | null> {
-  if (!values.length) return [];
-  const { data, error } = await db.from(table).select(columns).in(column, values);
-  if (error) { if (missing(error)) return null; throw new Error(error.message || "Could not load direct settlement records."); }
-  return (data || []) as T[];
+  const parts = Array.from({ length: Math.ceil(values.length / IDS_PER_READ) }, (_, part) => values.slice(part * IDS_PER_READ, (part + 1) * IDS_PER_READ));
+  const results = await Promise.all(parts.map(part => db.from(table).select(columns).in(column, part)));
+  const rows: T[] = [];
+  for (const { data, error } of results) {
+    if (error) { if (missing(error)) return null; throw new Error(error.message || "Could not load direct settlement records."); }
+    rows.push(...(data || []) as T[]);
+  }
+  return rows;
 }
 
 function recipientParty(recipient: Record<string, unknown> | undefined): ReportParty | null {
@@ -66,7 +81,7 @@ export async function loadDirectSettlementParties(db: Db, transactionIds: string
   const matches = await rowsIn<{ id: string; status: string }>(db, "exchange_request_matches", "id,status", "id", [...new Set(members.map(member => member.match_id))]);
   const live = new Set((matches || []).filter(match => match.status !== "released").map(match => match.id));
   if (!live.size) return result;
-  const legs = (await rowsIn<Leg>(db, "exchange_request_match_legs", "match_id,payer_request_id,payee_request_id,amount", "match_id", [...live])) || [];
+  const legs = (await rowsIn<Leg>(db, "exchange_request_match_legs", "match_id,payer_request_id,payee_request_id,currency,amount", "match_id", [...live])) || [];
   const involvedIds = [...new Set(legs.flatMap(leg => [leg.payer_request_id, leg.payee_request_id].filter((id): id is string => !!id)))];
   const involved = (await rowsIn<RequestRow>(db, "exchange_requests", "id,transaction_id,user_id,quote", "id", involvedIds)) || [];
   const requestById = new Map(involved.map(row => [row.id, row]));
@@ -77,22 +92,40 @@ export async function loadDirectSettlementParties(db: Db, transactionIds: string
     "id,direction,label,full_name,account_name,residential_address,residential_city,residential_state,residential_postcode,residential_country,irt_address,irt_city,irt_state,irt_postcode,irt_country",
     "id", [...new Set(involved.map(row => text(row.quote?.recipient_id)).filter(Boolean))])) || [];
   const recipientById = new Map(recipients.map(recipient => [String(recipient.id), recipient]));
-  const largest = (list: Leg[]) => list.reduce<Leg | null>((best, leg) => !best || Number(leg.amount) > Number(best.amount) ? leg : best, null);
+  // Without a person on file the request id stands in, so two unknown people never count as one.
+  const recipientOf = (requestId: string) => text(requestById.get(requestId)?.quote?.recipient_id) || requestId;
+  const customerOf = (requestId: string) => requestById.get(requestId)?.user_id || requestId;
+
+  /** One entry per person, even when they appear in several transfers. */
+  function shares(list: Leg[], personOf: (leg: Leg) => string, partyOf: (person: string) => ReportParty | null): ReportPartyShare[] {
+    const totals = new Map<string, { amount: number; currency: string }>();
+    for (const leg of list) {
+      const person = personOf(leg);
+      totals.set(person, { amount: (totals.get(person)?.amount || 0) + Number(leg.amount), currency: text(leg.currency) });
+    }
+    return [...totals].map(([person, total]) => ({ ...(partyOf(person) || UNNAMED), ...total })).sort((a, b) => b.amount - a.amount);
+  }
+  const named = (share?: ReportPartyShare): ReportParty | null => {
+    if (!share?.name) return null;
+    const { name, address, city, state, postcode, country } = share;
+    return { name, address, city, state, postcode, country };
+  };
 
   for (const request of reported) {
     if (!request.transaction_id || !members.some(member => member.request_id === request.id && live.has(member.match_id))) continue;
     const outgoing = legs.filter(leg => leg.payer_request_id === request.id);
     const incoming = legs.filter(leg => leg.payee_request_id === request.id);
-    const toCustomer = largest(outgoing.filter(leg => leg.payee_request_id));
-    const fromCustomer = largest(incoming);
-    const payee = toCustomer?.payee_request_id ? requestById.get(toCustomer.payee_request_id) : undefined;
-    const payer = fromCustomer ? requestById.get(fromCustomer.payer_request_id) : undefined;
+    const acceptingAll = shares(outgoing.filter(leg => leg.payee_request_id), leg => recipientOf(leg.payee_request_id!), id => recipientParty(recipientById.get(id)));
+    const distributingAll = shares(incoming, leg => customerOf(leg.payer_request_id), id => customerParty(profileById.get(id)));
     const paidDirectly = incoming.reduce((sum, leg) => sum + Number(leg.amount), 0);
     result.set(request.transaction_id, {
-      accepting: payee ? recipientParty(recipientById.get(text(payee.quote?.recipient_id))) : null,
+      accepting: named(acceptingAll[0]),
       acceptsAll: outgoing.length > 0 && outgoing.every(leg => !!leg.payee_request_id),
-      distributing: payer ? customerParty(profileById.get(payer.user_id)) : null,
+      distributing: named(distributingAll[0]),
       distributesAll: paidDirectly > 0 && paidDirectly >= Number(request.quote?.recipient_amount ?? Infinity),
+      acceptingAll,
+      distributingAll,
+      needsDataEntry: acceptingAll.length > 1 || distributingAll.length > 1,
     });
   }
   return result;
