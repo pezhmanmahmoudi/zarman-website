@@ -2123,6 +2123,32 @@ test("several accounts: Step 2 shows which transfer still has no receipt", () =>
   assert.match(html, />Our account</); assert.doesNotMatch(html, /Receipts not linked/);
 });
 
+test("direct settlement: a payment counts only after both ticks, who paid and that it arrived", async () => {
+  const funding = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z", evidence_submitted_at: "2026-12-22T02:10:00Z" };
+  const detail = { request: funding, events: [], receipts: [], messages: [] };
+  const context = legs => ({ ...noMatchContext, available: true, match: { id: "m", status: "active", anchorRequestId: "ali", releaseReason: null, parties: matchParties, legs } });
+  const props = { id: "ali", admin: true, locale: "en" }, calls = [];
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false, 6: "finalize_funds", 10: "0", 11: "176000", 30: "irt-account" }, matchContext: context(matchLegs),
+    actions: { mutateAdminRequest: async input => { calls.push(input); return { data: funding }; }, getAdminRequest: async () => ({ data: detail }) } });
+  let tree = h.rerender("RequestDetailView", props);
+  const tick = id => elements(tree, node => node.type === "input" && node.props.id === id)[0];
+  const submit = async () => { await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} }); tree = h.rerender("RequestDetailView", props); };
+  const text = markup(tree).replace(/<[^>]+>/g, "");
+  assert.match(text, /I checked every receipt: the amount is right and the money was sent from an account in the name of Ali Test\./);
+  assert.match(text, /Sara Test, or the recipient Reza Test, told us that the money arrived\./);
+  assert.doesNotMatch(text, /I verified the customer payment/, "two ticks, not three");
+  await submit(); assert.equal(calls.length, 0); assert.match(markup(tree), /tick the first box/);
+  tick("request-confirmation").props.onChange({ target: { checked: true } }); tree = h.rerender("RequestDetailView", props);
+  await submit(); assert.equal(calls.length, 0); assert.match(markup(tree), /tick the second box/);
+  tick("request-arrival").props.onChange({ target: { checked: true } }); tree = h.rerender("RequestDetailView", props);
+  await submit(); assert.equal(calls.length, 1);
+  assert.deepEqual([calls[0].payload.direct_settlement, calls[0].payload.payer_name_checked, calls[0].payload.arrival_confirmed], [true, true, true]);
+  assert.equal(tick("request-arrival")?.props.checked ?? false, false, "the ticks are cleared after saving");
+
+  const unmatched = markup(load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false, 6: "finalize_funds" } }).rerender("RequestDetailView", props));
+  assert.match(unmatched, /I verified the customer payment/); assert.doesNotMatch(unmatched, /request-arrival/, "ordinary payments keep their one tick");
+});
+
 // ---- Direct settlement with customers whose AUD is already in our account.
 const prefundedParties = [
   { ...matchParties[0], prefunded: false },

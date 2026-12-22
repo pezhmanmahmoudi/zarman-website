@@ -255,6 +255,18 @@ export function MatchFundingRows({ context, request, receipts, accounts, ownAcco
   </div>;
 }
 
+/** The two things to check before a direct payment counts as paid. It never shows in our own bank. */
+export function matchPaymentChecks(active: ReturnType<typeof activeMatchFor>): { payer: string; arrival: string } {
+  const direct = active?.outgoing.filter(leg => leg.payeeRequestId) ?? [];
+  const customer = active?.match.parties.find(party => party.requestId === direct[0]?.payeeRequestId);
+  const recipient = direct[0]?.account.account_name || "The recipient";
+  return {
+    payer: `I checked ${(active?.outgoing.length ?? 0) > 1 ? "every receipt" : "the receipt"}: the amount is right and the money was sent from an account in the name of ${active?.me.name ?? "this customer"}.`,
+    arrival: direct.length > 1 ? "Each recipient, or their customer, told us that the money arrived."
+      : `${customer && customer.name !== recipient ? `${customer.name}, or the recipient ${recipient},` : recipient} told us that the money arrived.`,
+  };
+}
+
 /** Step 3 of a matched request: who paid the recipient, and any rest we paid. */
 export function MatchPayout({ context, request, accounts, shortfallAccount, onShortfallAccount, disabled, invalid }: {
   context: RequestMatchContext | null; request: ExchangeRequest; accounts: Account[]; shortfallAccount: string; onShortfallAccount: (value: string) => void; disabled?: boolean; invalid?: boolean;

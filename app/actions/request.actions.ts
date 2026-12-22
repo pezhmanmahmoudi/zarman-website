@@ -418,6 +418,12 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     p_actor_id: actor.id, p_request_id: input.requestId, p_expected_version: input.expectedVersion,
     p_command_key: input.commandKey, p_payload: payload,
   };
+  // The money never reaches our bank, so the two checks are kept on record before it counts as paid.
+  if (direct && input.action === "finalize_funds") {
+    const { error: auditError } = await db.from("audit_logs").insert([{ actor_id: actor.id, actor_email: actor.email ?? "", action: "DIRECT_SETTLEMENT_PAYMENT_CHECKED",
+      target_type: "exchange_request", target_id: input.requestId, new_value: { payer_name_checked: true, arrival_confirmed: true, command_key: input.commandKey } }]);
+    if (auditError) throw new Error("Your checks could not be recorded, so nothing was saved. Please try again.");
+  }
   // A dedicated RPC commits the payment and accounting terms together. If its
   // migration is missing, fail before recording funds rather than ignoring fees.
   const { data, error } = direct && input.action === "finalize_funds" ? await db.rpc("finalize_matched_request_funds", args)

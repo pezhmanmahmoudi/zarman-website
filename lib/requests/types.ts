@@ -230,6 +230,9 @@ export type RequestMutationInput = {
     accounting_fee_aud?: number;
     /** Direct settlement forms: accounts come from the match, not from the admin's picks. */
     direct_settlement?: boolean;
+    /** Admin's two checks on a direct payment, which never shows in our own bank: who paid, and that it arrived. */
+    payer_name_checked?: boolean;
+    arrival_confirmed?: boolean;
     /** Our account that received the customer's transfer to us, in a direct settlement. */
     own_account_id?: string;
     /** Our account that paid the part of the payout the other customers did not cover. */

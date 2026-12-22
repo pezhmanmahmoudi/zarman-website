@@ -189,6 +189,10 @@ export function mutationInputError(input: RequestMutationInput, admin: boolean):
       || (payload.received_currency === "IRT" && !Number.isInteger(payload.received_amount)))) return "Enter the reconciled amount and currency (whole Toman).";
   if (input.action === "confirm_funds" && !isUuid(payload.receiver_account_id)) return "Choose the account where the cleared funds were received.";
   if (payload.direct_settlement !== undefined && (!admin || payload.direct_settlement !== true || !["finalize_funds", "complete", "reconcile_complete"].includes(input.action))) return "This action is not available.";
+  const checksPayment = payload.direct_settlement === true && input.action === "finalize_funds";
+  if (!checksPayment && (payload.payer_name_checked !== undefined || payload.arrival_confirmed !== undefined)) return "This action is not available.";
+  if (checksPayment && payload.payer_name_checked !== true) return "Check the payer's name on every receipt first.";
+  if (checksPayment && payload.arrival_confirmed !== true) return "Confirm that the money arrived first.";
   if (payload.own_account_id !== undefined && (payload.direct_settlement !== true || input.action !== "finalize_funds" || !isUuid(payload.own_account_id))) return "Choose the account that received the transfer.";
   if (payload.shortfall_account_id !== undefined && (payload.direct_settlement !== true || !["complete", "reconcile_complete"].includes(input.action) || !isUuid(payload.shortfall_account_id))) return "Choose the account we paid the rest from.";
   if (input.action === "finalize_funds" && !payload.direct_settlement && (!isMoney(payload.final_funding_total) || !isMoney(payload.final_recipient_amount)
