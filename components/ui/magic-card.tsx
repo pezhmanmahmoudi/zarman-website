@@ -3,6 +3,7 @@
 import { useCallback, useEffect, type HTMLAttributes, type PointerEvent } from "react"
 import { motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring } from "motion/react"
 import { cn } from "@/lib/utils"
+import { isPageScrolling, watchPageScroll } from "@/lib/dashboard/scroll-activity"
 
 interface MagicCardBaseProps extends HTMLAttributes<HTMLDivElement> {
   contentClassName?: string
@@ -63,10 +64,12 @@ export function MagicCard({
     const hide = () => { if (document.visibilityState !== "visible") reset() }
     window.addEventListener("blur", reset)
     document.addEventListener("visibilitychange", hide)
-    return () => { window.removeEventListener("blur", reset); document.removeEventListener("visibilitychange", hide) }
-  }, [enabled, reset])
+    // While the page scrolls, the light goes out: redrawing it on every card that passes under the mouse made scrolling shake.
+    const stopWatching = watchPageScroll(() => { visible.set(0); glowFade.jump(0) })
+    return () => { window.removeEventListener("blur", reset); document.removeEventListener("visibilitychange", hide); stopWatching() }
+  }, [enabled, reset, visible, glowFade])
   const track = (event: PointerEvent<HTMLDivElement>, entering = false) => {
-    if (!enabled || event.pointerType !== "mouse") return
+    if (!enabled || event.pointerType !== "mouse" || isPageScrolling()) return
     const bounds = event.currentTarget.getBoundingClientRect()
     const x = event.clientX - bounds.left, y = event.clientY - bounds.top
     mouseX.set(x)

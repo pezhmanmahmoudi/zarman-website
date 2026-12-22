@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Clock3 } from "lucide-react";
+import { Check, Clock3, Download, FileText } from "lucide-react";
 import { getRequestMatchContext, getRequestReceiptUrl, releaseRequestMatch } from "@/app/actions/request.actions";
 import type { ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestReceipt } from "@/lib/requests/types";
-import { requestMoney } from "./request-labels";
+import { requestDate, requestMoney } from "./request-labels";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import styles from "@/styles/requests/RequestMatch.module.css";
 
@@ -59,15 +59,19 @@ function accountLine(account: FundingBankDetails) {
     .filter(Boolean).join(" · ");
 }
 
+/** Money that touches our own accounts stands out from what customers pay each other. */
+function OwnAccount() { return <em className={styles.own}>Our account</em>; }
+
 function LegList({ legs, parties, payerId }: { legs: RequestMatchLeg[]; parties: RequestMatchParty[]; payerId: string }) {
   const byId = new Map(parties.map(party => [party.requestId, party]));
   return <ol className={styles.legs}>{legs.filter(leg => leg.payerRequestId === payerId).map((leg, index) => {
     const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
-    return <li key={`${leg.payeeRequestId ?? "own"}-${index}`}>
+    return <li key={`${leg.payeeRequestId ?? "own"}-${index}`} data-own={!payee || undefined}>
       <span className={styles.legNumber}>{index + 1}</span>
       <div className={styles.legBody}>
         <strong dir="auto">{leg.account.account_name || "—"}</strong>
-        <span><bdi dir="ltr">{accountLine(leg.account)}</bdi>{" · "}{payee ? `${firstName(payee)}'s recipient` : "Our account"}</span>
+        <span><bdi dir="ltr">{accountLine(leg.account)}</bdi>{payee && ` · ${firstName(payee)}'s recipient`}</span>
+        {!payee && <OwnAccount />}
       </div>
       <bdi className={styles.legAmount}>{money(leg.amount, leg.currency)}</bdi>
     </li>;
@@ -189,9 +193,8 @@ function AccountSelect({ id, label, value, onChange, accounts, currency, disable
     labeledOptions={accounts.filter(account => account.currency.toUpperCase() === currency || (currency === "IRT" && account.currency.toLowerCase() === "toman")).map(account => ({ value: account.id, label: `${account.account_name} (${currency})` }))} /></div>;
 }
 
-/** Step 2 of a matched payer: one row for each transfer the customer made. */
-/** The receipt the customer sent for one account, or that it is still missing. */
-function LegReceipts({ receipts }: { receipts: RequestReceipt[] }) {
+/** The receipts sent for one account, right under it. */
+function LegReceipts({ receipts, missing = true }: { receipts: RequestReceipt[]; missing?: boolean }) {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
   async function open(id: string) {
@@ -205,11 +208,23 @@ function LegReceipts({ receipts }: { receipts: RequestReceipt[] }) {
     } catch { tab?.close(); setError("Could not open the receipt."); }
     finally { setOpening(false); }
   }
-  if (!receipts.length) return <span className={styles.noReceipt}>No receipt yet</span>;
-  return <>{receipts.map((receipt, index) => <button key={receipt.id} type="button" className={styles.receipt} disabled={opening} title={receipt.original_name} onClick={() => void open(receipt.id)}>View receipt{receipts.length > 1 ? ` ${index + 1}` : ""}</button>)}
-    {error && <span className={styles.noReceipt} role="alert">{error}</span>}</>;
+  if (!receipts.length) return missing ? <p className={styles.noReceipt}>No receipt yet</p> : null;
+  return <ul className={styles.receipts}>{receipts.map(receipt => <li key={receipt.id}>
+      <FileText size={16} aria-hidden="true" />
+      <div><strong dir="auto">{receipt.original_name}</strong><small><bdi dir="ltr">{requestDate(receipt.created_at, "en")}</bdi> · {Math.ceil(receipt.size_bytes / 1024)} KB</small></div>
+      <button type="button" className={styles.receipt} disabled={opening} aria-label={`View receipt: ${receipt.original_name}`} onClick={() => void open(receipt.id)}><Download size={14} aria-hidden="true" />View receipt</button>
+    </li>)}
+    {error && <li className={styles.noReceipt} role="alert">{error}</li>}</ul>;
 }
 
+/** Which account each receipt was sent for, once the rows below are no longer on screen. */
+export function receiptAccounts(context: RequestMatchContext | null, requestId: string): Record<string, string> {
+  const legs = activeMatchFor(context, requestId)?.outgoing ?? [];
+  if (legs.length < 2) return {};
+  return Object.fromEntries(legs.flatMap((leg, index) => (leg.receiptIds ?? []).map(id => [id, `Account ${index + 1} of ${legs.length} · ${leg.account.account_name || "—"}`])));
+}
+
+/** Step 2 of a matched payer: one card for each account the customer paid, with its receipt. */
 export function MatchFundingRows({ context, request, receipts, accounts, ownAccount, onOwnAccount, disabled, invalid }: {
   context: RequestMatchContext | null; request: ExchangeRequest; receipts: RequestReceipt[]; accounts: Account[]; ownAccount: string; onOwnAccount: (value: string) => void; disabled?: boolean; invalid?: boolean;
 }) {
@@ -217,18 +232,24 @@ export function MatchFundingRows({ context, request, receipts, accounts, ownAcco
   if (!active) return null;
   const byId = new Map(active.match.parties.map(party => [party.requestId, party]));
   const own = accounts.filter(account => account.id !== context?.directSettlementAccounts.AUD && account.id !== context?.directSettlementAccounts.IRT);
+  const several = active.outgoing.length > 1;
+  const receiptsFor = (leg: RequestMatchLeg) => several ? receipts.filter(receipt => leg.receiptIds?.includes(receipt.id)) : receipts;
+  const linked = new Set(active.outgoing.flatMap(leg => receiptsFor(leg).map(receipt => receipt.id)));
+  const unlinked = receipts.filter(receipt => !linked.has(receipt.id));
   return <div className={styles.rows}>
+    <div className={styles.rowsHead}><h3>Payment evidence</h3>{several && <span>{active.outgoing.filter(leg => receiptsFor(leg).length).length} of {active.outgoing.length} accounts have a receipt</span>}</div>
     {active.outgoing.map((leg, index) => {
       const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
-      return <div key={index} className={styles.row}>
-        <div className={styles.rowWho}>{active.outgoing.length > 1 && <span>Account {index + 1} of {active.outgoing.length}</span>}<strong dir="auto">{leg.account.account_name}{leg.account.bank_name ? ` · ${leg.account.bank_name}` : ""}</strong>
-          <span>{payee ? `${firstName(payee)}'s recipient (${payee.reference})` : "Our account"}</span>
-          {active.outgoing.length > 1 && <LegReceipts receipts={receipts.filter(receipt => leg.receiptIds?.includes(receipt.id))} />}</div>
+      return <div key={index} className={styles.row} data-own={!payee || undefined}>
+        <div className={styles.rowWho}>{several && <span>Account {index + 1} of {active.outgoing.length}</span>}<strong dir="auto">{leg.account.account_name}{leg.account.bank_name ? ` · ${leg.account.bank_name}` : ""}</strong>
+          {payee ? <span>{`${firstName(payee)}'s recipient (${payee.reference})`}</span> : <OwnAccount />}</div>
         <div className={styles.rowAmount}><span>Received amount</span><bdi>{money(leg.amount, leg.currency)}</bdi></div>
         {payee ? <div className={styles.rowAccount}><span>Account credited</span><strong>Direct to {payee.reference} recipient</strong></div>
           : <AccountSelect id="request-own-account" label="Account credited" value={ownAccount} onChange={onOwnAccount} accounts={own} currency={leg.currency} disabled={disabled} invalid={invalid} />}
+        <div className={styles.rowReceipts}><LegReceipts receipts={receiptsFor(leg)} /></div>
       </div>;
     })}
+    {unlinked.length > 0 && <div className={styles.unlinked}><strong>Receipts not linked to an account</strong><LegReceipts receipts={unlinked} missing={false} /></div>}
     <p className={styles.muted}>Check every transfer in the receipts before you confirm. Direct transfers are recorded through the direct settlement account and need no bank entry.</p>
   </div>;
 }
@@ -253,7 +274,7 @@ export function MatchPayout({ context, request, accounts, shortfallAccount, onSh
       <strong>Do not pay this amount yourself</strong>
       <p>You can complete this request after {[...new Set(active.incoming.filter(leg => !leg.verifiedAt).map(leg => firstName(byId.get(leg.payerRequestId))))].join(" and ")}&apos;s payment is verified.</p>
     </div>}
-    {active.shortfall > 0 && <div className={styles.row}>
+    {active.shortfall > 0 && <div className={styles.row} data-own>
       <div className={styles.rowWho}><strong>{active.incoming.length ? "Rest paid by us" : "Paid by us"}</strong><span>{active.incoming.length ? "Pay this part to the recipient yourself" : "Pay the recipient yourself"}</span></div>
       <div className={styles.rowAmount}><span>Amount</span><bdi>{money(active.shortfall, request.quote.recipient_currency)}</bdi></div>
       <AccountSelect id="request-shortfall-account" label="Paid from" value={shortfallAccount} onChange={onShortfallAccount} accounts={own} currency={request.quote.recipient_currency} disabled={disabled} invalid={invalid} />

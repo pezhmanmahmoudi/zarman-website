@@ -1,3 +1,4 @@
+import { withoutTransactionCode } from "./deposit-guide";
 import { receiptAmount, validateRequestReceipt, type RequestCompletionReceiptSnapshot } from "./receipt";
 import { validNotificationEmail, validatedRequestSiteUrl } from "./notification-config";
 import { ZARMAN_GOOGLE_REVIEW_URL } from "../google-review";
@@ -225,7 +226,7 @@ export function renderRequestNotification(
       ? legs.flatMap((leg, index) => [`Transfer ${index + 1}: ${formattedAmount(leg.amount, leg.currency)}`, ...linesFor(leg.account)])
       : linesFor(legs ? legs[0].account : bank);
     const paysOurAccount = !legs || legs.some(leg => !leg.direct);
-    const note = details?.payment_instructions;
+    const note = details?.funding_currency === "IRT" ? withoutTransactionCode(details.payment_instructions) : details?.payment_instructions;
     if ((!bankLines.length && !note?.trim()) || !["AUD", "IRT"].includes(details?.funding_currency ?? "") || !Number.isFinite(Number(details?.funding_total)) || Number(details?.funding_total) <= 0) {
       throw new Error("funding_instructions_unavailable");
     }

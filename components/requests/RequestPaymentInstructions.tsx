@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
 import type { CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestLocale, RequestReceipt } from "@/lib/requests/types";
 import { copyableAmount } from "@/lib/requests/matching";
+import { depositGuide } from "@/lib/requests/deposit-guide";
 import { getRequestJourney } from "@/lib/requests/journey";
 import { DashboardCard, StatusBadge } from "@/components/dashboard/dashboard-ui";
 import { DashboardLottieScene } from "@/components/dashboard/DashboardLottieScene";
@@ -25,7 +26,7 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs,
   // looks exactly like the ordinary card, only with that account's details.
   const legs = paymentLegs?.length ? paymentLegs : null;
   const bank = legs?.length === 1 ? legs[0].account : request.payment_details;
-  const instructions = fa ? request.payment_instructions_fa || request.payment_instructions : request.payment_instructions;
+  const instructions = depositGuide(request, locale);
   const isAustralianFunding = request.quote.funding_currency === "AUD";
   const journey = getRequestJourney(request);
   const several = legs && legs.length > 1 ? legs : null;
@@ -67,6 +68,9 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs,
     </button>;
   }
 
+  // Iranian banks take rial: the copy button adds the extra zero, so say so under the amount.
+  const rialNote = !isAustralianFunding && <small className={compact.rialNote}>{fa ? "مبلغ به ریال کپی می‌شود؛ نیازی به اضافه کردن صفر نیست." : "The amount is copied in rial, so there is no zero to add."}</small>;
+
   const renderFields = (list: typeof fields, prefix = "") => list.map(field => { const key = prefix + field.key; return <div className={`${compact.bankField} ${["iban", "card_number"].includes(field.key) || (field.key === "account_number" && !isAustralianFunding) ? compact.full : ""}`} key={key}>
         <dt>{isAustralianFunding && ["bsb", "account_number"].includes(field.key) ? <bdi dir="ltr">{field.label}</bdi> : field.label}</dt><dd><bdi className={["bsb", "account_number", "iban", "card_number"].includes(field.key) ? compact.bankNumber : undefined} dir={["account_name", "bank_name"].includes(field.key) ? "auto" : "ltr"}>{field.value}</bdi>{(isAustralianFunding ? ["account_name", "bsb", "account_number"].includes(field.key) : !["account_name", "bank_name"].includes(field.key)) && copyButton(key, field.label, field.value)}</dd>
       </div>; });
@@ -79,7 +83,7 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs,
   const archived = journey.receiptSubmitted || journey.fundsReceived || journey.closed || !journey.canPay;
   const content = <>
     {journey.closed && <div className="mb-4 flex items-center gap-3"><DashboardLottieScene name="warning" size={42}/><p className={`${styles.warning} m-0! flex-1`}>{fa ? "درخواست بسته شده؛ وجه جدید واریز نکنید." : "Request closed. Do not send further payment."}</p></div>}
-    <div className="flex items-center justify-between gap-3"><dl className={`${compact.amountList} min-w-0 flex-1`}><div className={compact.amount}><dt>{fa ? "مبلغی که باید واریز کنید" : "Amount you need to transfer"}</dt><dd className={compact.amountValue}>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}{(!legs || legs.length === 1) && copyButton("amount", fa ? "مبلغ" : "amount", copyableAmount(request.quote.funding_total, request.quote.funding_currency))}</dd></div></dl>{journey.canPay && !journey.receiptSubmitted && <DashboardLottieScene name="mobile-payment" size={78}/>}</div>
+    <div className="flex items-center justify-between gap-3"><dl className={`${compact.amountList} min-w-0 flex-1`}><div className={compact.amount}><dt>{fa ? "مبلغی که باید واریز کنید" : "Amount you need to transfer"}</dt><dd className={compact.amountValue}>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}{(!legs || legs.length === 1) && copyButton("amount", fa ? "مبلغ" : "amount", copyableAmount(request.quote.funding_total, request.quote.funding_currency))}{(!legs || legs.length === 1) && rialNote}</dd></div></dl>{journey.canPay && !journey.receiptSubmitted && <DashboardLottieScene name="mobile-payment" size={78}/>}</div>
     {!fields.length && !instructions && <div className="mb-4 flex items-center gap-3"><DashboardLottieScene name="warning" size={42}/><p className={`${styles.warning} m-0! flex-1`}>{fa ? "تا نمایش مشخصات حساب در این صفحه، واریز نکنید." : "Wait for bank details here before sending payment."}</p></div>}
     {journey.canPay && isAustralianFunding && paysOurAccount && <div className={`${compact.paymentNotice} ${compact.bankWarning}`} role="alert">
       <span className={compact.paymentNoticeIcon} aria-hidden="true"><DashboardLottieScene name="warning" size={52} /></span>
@@ -99,7 +103,7 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs,
       : `Please complete your payment to these ${accountCount} accounts. The amount for each one is shown above its details; send each receipt under its own account.`}</p>}
     {several ? <div className={compact.legGroups}>{several.map((leg, index) => <section className={compact.legGroup} key={leg.id} aria-labelledby={`payment-account-${index + 1}`}>
       <h3 className={compact.legTitle} id={`payment-account-${index + 1}`}><span className={compact.legNumber} aria-hidden="true">{digits(index + 1)}</span>{fa ? `حساب ${digits(index + 1)} از ${digits(several.length)}` : `Account ${index + 1} of ${several.length}`}</h3>
-      <div className={compact.legAmount}><span>{fa ? "مبلغ واریز به این حساب" : "Amount for this account"}</span><strong>{requestMoney(leg.amount, leg.currency, locale)}</strong>{copyButton(`leg-${index}-amount`, fa ? "مبلغ" : "amount", copyableAmount(leg.amount, leg.currency))}</div>
+      <div className={compact.legAmount}><span>{fa ? "مبلغ واریز به این حساب" : "Amount for this account"}</span><strong>{requestMoney(leg.amount, leg.currency, locale)}</strong>{copyButton(`leg-${index}-amount`, fa ? "مبلغ" : "amount", copyableAmount(leg.amount, leg.currency))}{rialNote}</div>
       <dl className={`${compact.bankGrid} ${isAustralianFunding ? compact.australianBankGrid : ""}`}>
         {renderFields(fieldsFor(leg.account), `leg-${index}-`)}
         {referenceField}

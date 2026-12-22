@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useDashboardMotion } from "./DashboardMotion";
 import { MagicCard } from "@/components/ui/magic-card";
 import { dashboardPalette, type DashboardTone } from "@/lib/dashboard/palette";
+import { isPageScrolling } from "@/lib/dashboard/scroll-activity";
 
 /** Shared customer surfaces. Use the same hierarchy from onboarding to settlement. */
 export function DashboardCard({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -30,7 +31,7 @@ export function DashboardMagicCard({ tone = "violet", motionEnabled, pointerEffe
     mode="gradient" gradientSize={260} gradientOpacity={.20} edgeOpacity={.10}
     gradientColor={colors.glow} gradientFrom={colors.accent} gradientTo={colors.glow}
     onPointerEnter={event => {
-      if (replayLottieOnHover && enabled && motionEnabled !== false && reduced === false && event.pointerType === "mouse") setReplay(value => value + 1);
+      if (replayLottieOnHover && enabled && motionEnabled !== false && reduced === false && event.pointerType === "mouse" && !isPageScrolling()) setReplay(value => value + 1);
       onPointerEnter?.(event);
     }}
     className={cn("min-w-0 rounded-3xl text-[#242137]", className)} contentClassName={cn("p-6 sm:p-7", contentClassName)}

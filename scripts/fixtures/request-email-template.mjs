@@ -20,7 +20,7 @@ function compile(file, dependencies = {}) {
 const receipts = compile("lib/requests/receipt.ts", { "./receipt-scene": compile("lib/requests/receipt-scene.ts") });
 const config = compile("lib/requests/notification-config.ts");
 const googleReview = compile("lib/google-review.ts");
-export const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": config, "../google-review": googleReview });
+export const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": config, "../google-review": googleReview, "./deposit-guide": compile("lib/requests/deposit-guide.ts") });
 export const settings = { from: "Zarman <preview@example.test>", siteUrl: "https://example.test" };
 export const completion = {
   version: 1,

@@ -2077,6 +2077,8 @@ test("several accounts: the card numbers them, says to pay both, and takes each 
   assert.doesNotMatch(html, /id="request-receipt-upload"/, "no second general upload box");
   assert.doesNotMatch(html, /ZX1001<\/bdi><button/, "no transaction code to copy for payments from Iran");
 
+  assert.match(html, /رسید حساب ۲<\/h3>/); assert.match(html, /فایل رسید را اینجا رها کنید یا برای انتخاب کلیک کنید/, "each account has the full upload box");
+
   const sent = [];
   const upload = load("components/requests/RequestReceiptUpload.tsx", { actions: { uploadRequestReceipt: async body => { sent.push(body); return { data: receipt }; } } });
   const props = { request: approved, receipts: [], locale: "fa", onUploaded: async () => {}, leg: { id: "leg-2", number: "۲" } };
@@ -2092,6 +2094,20 @@ test("several accounts: the card numbers them, says to pay both, and takes each 
   assert.match(after, /در حال بررسی واریز شما هستیم/); assert.doesNotMatch(after, /ارسال رسید حساب/);
 });
 
+test("Toman payments: the guide never asks for a transaction code, and the amount says it copies as rial", () => {
+  const code = "حتماً کد تراکنش را در هر دو بخش Description و Reference انتقال بانکی وارد کنید.";
+  const card = (overrides, locale = "fa") => markup(load("components/requests/RequestPaymentInstructions.tsx").rerender("RequestPaymentInstructions", { locale,
+    request: { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z", ...overrides } }));
+  const only = card({ payment_instructions_fa: code });
+  assert.doesNotMatch(only, /کد تراکنش|راهنمای واریز/, "a guide that only asks for the code is not shown at all");
+  assert.match(only, /مبلغ به ریال کپی می‌شود؛ نیازی به اضافه کردن صفر نیست/);
+  const mixed = card({ payment_instructions_fa: `${code} از حساب خودتان واریز کنید.` });
+  assert.match(mixed, /راهنمای واریز/); assert.match(mixed, /از حساب خودتان واریز کنید/); assert.doesNotMatch(mixed, /کد تراکنش/);
+  assert.match(card({ payment_instructions: "Use the transaction code. Pay from your own account." }, "en"), /<p[^>]*>Pay from your own account\.<\/p>/);
+  const aud = markup(load("components/requests/RequestPaymentInstructions.tsx").rerender("RequestPaymentInstructions", { request: { ...request, payment_instructions_fa: code }, locale: "fa" }));
+  assert.match(aud, new RegExp(code)); assert.doesNotMatch(aud, /به ریال کپی/);
+});
+
 test("several accounts: Step 2 shows which transfer still has no receipt", () => {
   const funding = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z", evidence_submitted_at: "2026-12-22T02:10:00Z" };
   const receipt = { id: "receipt-1", request_id: "ali", original_name: "first.pdf", content_type: "application/pdf", size_bytes: 2048, sha256: "x", uploaded_by: "u", created_at: "2026-12-22T02:10:00Z" };
@@ -2099,7 +2115,12 @@ test("several accounts: Step 2 shows which transfer still has no receipt", () =>
     matchContext: { ...noMatchContext, available: true, match: { id: "m", status: "active", anchorRequestId: "ali", releaseReason: null, parties: matchParties,
       legs: matchLegs.map((leg, index) => ({ ...leg, receiptIds: index === 0 ? ["receipt-1"] : [] })) } } });
   const html = markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" }));
-  assert.match(html, /Account 1 of 2/); assert.match(html, />View receipt</); assert.match(html, /No receipt yet/);
+  const rows = html.split("Account 2 of 2");
+  assert.match(rows[0], /Account 1 of 2/); assert.match(rows[0], /first\.pdf/); assert.match(rows[0], /View receipt</);
+  assert.match(rows[1], /No receipt yet/); assert.doesNotMatch(rows[1], /first\.pdf/, "the receipt is listed once, under its own account");
+  assert.match(html, /1 of 2 accounts have a receipt/); assert.doesNotMatch(html, /id="request-receipt-upload"/);
+  assert.equal((html.match(/data-own="true"/g) || []).length, 1, "only our own account is highlighted");
+  assert.match(html, />Our account</); assert.doesNotMatch(html, /Receipts not linked/);
 });
 
 // ---- Direct settlement with customers whose AUD is already in our account.

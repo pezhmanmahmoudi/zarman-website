@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Download, FileText, FileUp, Plus } from "lucide-react";
+import { Download, FileText, FileUp, Plus } from "lucide-react";
 import { getRequestReceiptUrl, uploadRequestReceipt } from "@/app/actions/request.actions";
 import type { ExchangeRequest, RequestLocale, RequestReceipt } from "@/lib/requests/types";
 import { getRequestJourney } from "@/lib/requests/journey";
@@ -13,10 +13,12 @@ import styles from "@/styles/requests/Requests.module.css";
 import compact from "@/styles/requests/RequestPayment.module.css";
 import kyc from "@/styles/dashboard/KycDocumentEvidence.module.css";
 
-export function RequestReceiptUpload({ request, receipts, admin = false, locale, onUploaded, leg }: {
+export function RequestReceiptUpload({ request, receipts, admin = false, locale, onUploaded, leg, accountOf }: {
   request: ExchangeRequest; receipts: RequestReceipt[]; admin?: boolean; locale: RequestLocale; onUploaded: () => Promise<void>;
   /** Several accounts to pay: this upload sits under one of them and its receipt belongs to it. */
   leg?: { id: string; number: string };
+  /** Admin, after several accounts were paid: the account each receipt was sent for. */
+  accountOf?: Record<string, string>;
 }) {
   const fa = locale === "fa";
   const [file, setFile] = useState<File | null>(null);
@@ -88,22 +90,30 @@ export function RequestReceiptUpload({ request, receipts, admin = false, locale,
 
   if (!admin && !journey.approved) return null;
   const receiptFiles = receipts.length > 0 && <ul className={compact.receiptFiles}>{receipts.map(receipt => <li key={receipt.id}>
-      <div><FileText size={17} aria-hidden="true" /><div><strong>{receipt.original_name}</strong><small><bdi dir="ltr">{requestDate(receipt.created_at, locale)}</bdi> · {Math.ceil(receipt.size_bytes / 1024)} {fa ? "کیلوبایت" : "KB"}</small></div></div>
+      <div><FileText size={17} aria-hidden="true" /><div><strong>{receipt.original_name}</strong>{accountOf?.[receipt.id] && <small>{accountOf[receipt.id]}</small>}<small><bdi dir="ltr">{requestDate(receipt.created_at, locale)}</bdi> · {Math.ceil(receipt.size_bytes / 1024)} {fa ? "کیلوبایت" : "KB"}</small></div></div>
       <button className={`${compact.secondaryButton} ${!admin ? compact.fileAction : ""}`} type="button" aria-label={`${fa ? "مشاهده رسید" : "View receipt"}: ${receipt.original_name}`} onClick={() => void openReceipt(receipt.id)} disabled={Boolean(opening)}><Download size={14} aria-hidden="true" />{fa ? "مشاهده" : "View"}</button>
     </li>)}</ul>;
-  if (leg) return <div className={compact.legUpload}>
-    {hasReceipt && <p className={compact.legSent} role="status"><Check size={16} aria-hidden="true" />{fa ? `رسید حساب ${leg.number} ارسال شد` : `Receipt for account ${leg.number} sent`}</p>}
-    {receiptFiles}
-    {showForm && <form onSubmit={submit} className={compact.legForm}>
-      <label className={kyc.fileButton} aria-disabled={busy} data-dragging={dragging || undefined}
-        onDragOver={event => { if (!busy) { event.preventDefault(); setDragging(true); } }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={event => { event.preventDefault(); setDragging(false); if (!busy) chooseFile(event.dataTransfer.files?.[0] ?? null); }}
-      ><FileUp size={18} aria-hidden="true"/><span className={compact.legFile} dir="auto">{file ? file.name : fa ? `انتخاب رسید حساب ${leg.number}` : `Choose the receipt for account ${leg.number}`}</span><input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required={!file} disabled={busy} onChange={event => chooseFile(event.target.files?.[0] ?? null)} /></label>
+  const uploadForm = showForm && <form onSubmit={submit} className={`${compact.receiptForm} ${hasReceipt ? compact.additionalReceipt : ""}`}>
+    <div
+      className={`${kyc.upload} ${compact.receiptDropzone}`}
+      data-dragging={dragging}
+      onDragEnter={event => { if (!busy) { event.preventDefault(); setDragging(true); } }}
+      onDragOver={event => { if (!busy) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+      onDrop={event => { event.preventDefault(); setDragging(false); if (!busy) chooseFile(event.dataTransfer.files?.[0] ?? null); }}
+    >
+      <div className={kyc.uploadHeading}><span className={kyc.animation}><DashboardLottieScene name={busy ? "document-upload" : "document-upload-idle"} size={80}/></span><div><h3>{leg ? (fa ? `رسید حساب ${leg.number}` : `Receipt for account ${leg.number}`) : (fa ? "فایل رسید بانکی" : "Bank receipt file")}</h3><p>{file ? file.name : dragging ? (fa ? "رسید را اینجا رها کنید" : "Drop receipt here") : (fa ? "فایل رسید را اینجا رها کنید یا برای انتخاب کلیک کنید" : "Drop your receipt here or click to select a file")}</p></div></div>
+      <label className={kyc.fileButton} aria-disabled={busy}><FileUp size={18} aria-hidden="true"/>{file ? (fa ? "تغییر فایل" : "Replace file") : (fa ? "انتخاب فایل" : "Choose file")}<input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required={!file} disabled={busy} onChange={event => chooseFile(event.target.files?.[0] ?? null)} /></label>
       <p className={kyc.fileHint}>{fa ? "PDF، JPG یا PNG · حداکثر ۴ مگابایت" : "PDF, JPG or PNG · up to 4 MB"}</p>
-      <button className={`${styles.button} ${compact.customerPrimary}`} type="submit" disabled={!file || busy}>{busy ? (fa ? "در حال ارسال…" : "Sending receipt…") : (fa ? `ارسال رسید حساب ${leg.number}` : `Send receipt for account ${leg.number}`)}</button>
-    </form>}
-    {canUpload && hasReceipt && !additional && <button type="button" className={`${compact.secondaryButton} ${compact.customerSecondary}`} onClick={() => setAdditional(true)}><Plus size={14} aria-hidden="true" />{fa ? "افزودن رسید دیگر" : "Add another receipt"}</button>}
+    </div>
+    <button className={admin ? styles.button : `${styles.button} ${compact.customerPrimary}`} type="submit" disabled={!file || busy}>{busy ? (fa ? "در حال ارسال…" : "Sending receipt…") : leg ? (fa ? `ارسال رسید حساب ${leg.number}` : `Send receipt for account ${leg.number}`) : (fa ? "ارسال و ثبت نهایی رسید" : "Submit and finalize receipt")}</button>
+  </form>;
+  const addAnother = canUpload && hasReceipt && !additional && <button type="button" className={`${compact.secondaryButton} ${compact.additionalReceipt} ${compact.customerSecondary}`} onClick={() => setAdditional(true)}><Plus size={14} aria-hidden="true" />{fa ? "افزودن رسید دیگر" : "Add another receipt"}</button>;
+  if (leg) return <div className={compact.legUpload}>
+    {hasReceipt && <div className={compact.receiptStatus} role="status"><DashboardLottieScene name="document-upload-success" size={64} /><p>{fa ? `رسید حساب ${leg.number} ارسال شد` : `Receipt for account ${leg.number} sent`}</p></div>}
+    {receiptFiles}
+    {uploadForm}
+    {addAnother}
     {error && <p className={styles.error} role="alert">{requestError(error, locale)}</p>}
   </div>;
   const content = <>
@@ -112,22 +122,8 @@ export function RequestReceiptUpload({ request, receipts, admin = false, locale,
     {!admin && journey.fundsReceived && !transferComplete && !journey.closed && <div className={compact.receiptStatus} role="status"><DashboardLottieScene name="payment-confirmed" size={54} /><p>{fa ? "واریز شما توسط زرمان تأیید شد." : "Your payment has been confirmed by Zarman."}</p></div>}
     {!admin && transferComplete && <div className={compact.receiptStatus} role="status"><DashboardLottieScene name="transfer-complete" size={54} /><p>{fa ? "پرداخت به گیرنده تکمیل و حواله نهایی شد." : "The recipient payment is complete and your transfer is finalised."}</p></div>}
     {!admin && paymentFailed && <div className={compact.receiptStatus} role="status"><DashboardLottieScene name="payment-failed" size={54} /><p>{fa ? "پرداخت تکمیل نشد. برای جزئیات، وضعیت درخواست یا پیام‌های زرمان را بررسی کنید." : "The payment was not completed. Check the request status or Zarman messages for details."}</p></div>}
-    {showForm && <form onSubmit={submit} className={`${compact.receiptForm} ${hasReceipt ? compact.additionalReceipt : ""}`}>
-      <div
-        className={`${kyc.upload} ${compact.receiptDropzone}`}
-        data-dragging={dragging}
-        onDragEnter={event => { if (!busy) { event.preventDefault(); setDragging(true); } }}
-        onDragOver={event => { if (!busy) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }}
-        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
-        onDrop={event => { event.preventDefault(); setDragging(false); if (!busy) chooseFile(event.dataTransfer.files?.[0] ?? null); }}
-      >
-        <div className={kyc.uploadHeading}><span className={kyc.animation}><DashboardLottieScene name={busy ? "document-upload" : "document-upload-idle"} size={80}/></span><div><h3>{fa ? "فایل رسید بانکی" : "Bank receipt file"}</h3><p>{file ? file.name : dragging ? (fa ? "رسید را اینجا رها کنید" : "Drop receipt here") : (fa ? "فایل رسید را اینجا رها کنید یا برای انتخاب کلیک کنید" : "Drop your receipt here or click to select a file")}</p></div></div>
-        <label className={kyc.fileButton} aria-disabled={busy}><FileUp size={18} aria-hidden="true"/>{file ? (fa ? "تغییر فایل" : "Replace file") : (fa ? "انتخاب فایل" : "Choose file")}<input ref={input} type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png" required={!file} disabled={busy} onChange={event => chooseFile(event.target.files?.[0] ?? null)} /></label>
-        <p className={kyc.fileHint}>{fa ? "PDF، JPG یا PNG · حداکثر ۴ مگابایت" : "PDF, JPG or PNG · up to 4 MB"}</p>
-      </div>
-      <button className={admin ? styles.button : `${styles.button} ${compact.customerPrimary}`} type="submit" disabled={!file || busy}>{busy ? (fa ? "در حال ارسال…" : "Sending receipt…") : (fa ? "ارسال و ثبت نهایی رسید" : "Submit and finalize receipt")}</button>
-    </form>}
-    {canUpload && hasReceipt && !additional && <button type="button" className={`${compact.secondaryButton} ${compact.additionalReceipt} ${compact.customerSecondary}`} onClick={() => setAdditional(true)}><Plus size={14} aria-hidden="true" />{fa ? "افزودن رسید دیگر" : "Add another receipt"}</button>}
+    {uploadForm}
+    {addAnother}
     {error && <p className={styles.error} role="alert">{requestError(error, locale)}</p>}
     {notice && !(hasReceipt && !journey.fundsReceived && !journey.closed) && <span className={styles.srOnly} role="status">{notice}</span>}
     {receiptFiles}

@@ -6,7 +6,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, Download, ExternalLink, Mail, RefreshCw, Trash2 } from "lucide-react";
 import { approveRequestWithMatch, deleteAdminRequest, getAdminRequest, getMyRequest, getRequestBankAccounts, mutateAdminRequest, mutateMyRequest, retryAdminRequestEmail } from "@/app/actions/request.actions";
-import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, MatchChooser, MatchFundingRows, MatchLoadNotice, MatchPayout, matchPayoutAmount, MatchPayoutBadge, matchPayoutBlocked, useRequestMatch } from "./RequestMatchPanels";
+import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, MatchChooser, MatchFundingRows, MatchLoadNotice, MatchPayout, matchPayoutAmount, MatchPayoutBadge, matchPayoutBlocked, receiptAccounts, useRequestMatch } from "./RequestMatchPanels";
 import type { ExchangeRequest, RequestCommand, RequestDetail, RequestMutationInput } from "@/lib/requests/types";
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
 import { requestDate, requestLabel, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
@@ -479,7 +479,6 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         {currentAction === "await_funds" && <div className={workspace.approvalSummary}><span>{request.quote.sender_snapshot.name}</span><strong>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}<ArrowRight size={16} />{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</strong></div>}
         {matchedFunding && <>
           <div className={workspace.paymentDirection}><div><span>Incoming from customer</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>
-          {(detail?.receipts.length || 0) > 0 && <div className={workspace.evidenceReview}><RequestReceiptUpload request={request} receipts={detail?.receipts || []} admin locale={locale} onUploaded={refresh} /></div>}
           <MatchFundingRows context={matchContext} request={request} receipts={detail?.receipts || []} accounts={accounts} ownAccount={ownAccount} onOwnAccount={value => { setOwnAccount(value); setConfirmed(false); }} disabled={busy} invalid={validation?.field === "own-account"} />
           <div className={styles.fields}>
             <label className={styles.field}>{fa ? "کارمزد" : "Transfer fee"} (AUD)<input id="request-accounting-fee" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingFeeValue, locale)} onChange={event => { setAccountingFee(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-fee")} /></label>
@@ -597,7 +596,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           </section>}
           {actionPanel && <section className={`${styles.card} ${workspace.approvalCard}`}>{!currentAction && <div className={workspace.waitingAdmin}><Clock3 size={24} /><h2>{isRequestTerminal(request.status) ? requestStageLabel(request, locale) : journey?.customerActionRequired ? "Waiting for customer response" : hasMismatchedDeposit ? "Review recorded deposit" : journey?.fundsReceived || request.action_required ? "Admin review required" : "Waiting for customer receipt"}</h2></div>}{actionPanel}</section>}
           {request.status === "completed" && <section className={`${styles.card} ${workspace.receiptReady}`}><div><Check size={20} /><h2>Transfer completed</h2></div><a className={styles.button} href={`/api/requests/${request.id}/receipt`} target="_blank" rel="noopener noreferrer"><Download size={17} />Final receipt</a></section>}
-          {!["confirm_funds", "finalize_funds"].includes(currentAction) && detail.receipts.length > 0 && <RequestReceiptUpload request={request} receipts={detail.receipts} admin locale={locale} onUploaded={refresh} />}
+          {!["confirm_funds", "finalize_funds"].includes(currentAction) && detail.receipts.length > 0 && <RequestReceiptUpload request={request} receipts={detail.receipts} accountOf={receiptAccounts(matchContext, request.id)} admin locale={locale} onUploaded={refresh} />}
           <RequestConversation requestId={id} version={request.version} messages={messages} admin locale={locale} disabled={busy} onUpdated={refresh} onSendingChange={sending => { pending.current = sending; setBusy(sending); }} />
         </div>
         <div className={`${workspace.column} ${workspace.sideColumn}`}>

@@ -25,7 +25,7 @@ function compile(file, dependencies = {}) {
 const receipts = compile("lib/requests/receipt.ts", { "./receipt-scene": compile("lib/requests/receipt-scene.ts") });
 const configuration = compile("lib/requests/notification-config.ts");
 const googleReview = compile("lib/google-review.ts");
-const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": configuration, "../google-review": googleReview });
+const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": configuration, "../google-review": googleReview, "./deposit-guide": compile("lib/requests/deposit-guide.ts") });
 const notifications = compile("lib/requests/notifications.ts", {
   "./receipt": receipts, "./notification-template": templates, "./notification-config": configuration,
   "@supabase/supabase-js": { createClient() { throw new Error("Live database connections forbidden in tests"); } },
@@ -94,6 +94,15 @@ test("bank delay advice is conditional on the incoming currency and ends after f
       assert.doesNotMatch(ready.text, /24|۲۴|first-time/);
     }
   }
+});
+
+test("Toman payment emails leave out a saved note that asks for the transaction code; AUD emails keep it", () => {
+  const code = "حتماً کد تراکنش را در هر دو بخش Description و Reference انتقال بانکی وارد کنید.";
+  const bank = { payment_details: { account_name: "TEST ONLY", iban: "IR000000000000000000000000" }, funding_total: 234675000 };
+  const irt = templates.renderRequestNotification(delivery({ payload_snapshot: { ...bank, funding_currency: "IRT", payment_instructions: `${code} Pay from your own account.` } }), settings);
+  assert.doesNotMatch(irt.text, /کد تراکنش/); assert.match(irt.text, /Pay from your own account\./);
+  const aud = templates.renderRequestNotification(delivery({ payload_snapshot: { payment_details: { account_name: "TEST ONLY", bsb: "000-000", account_number: "1" }, funding_currency: "AUD", funding_total: 1025, payment_instructions: code } }), settings);
+  assert.match(aud.text, /کد تراکنش/);
 });
 
 test("submission waits for approval and never releases bank details, even from a legacy snapshot", () => {

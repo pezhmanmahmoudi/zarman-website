@@ -128,6 +128,23 @@ test("Magic Card clears stale lighting on background or blur and removes listene
   } finally { h.cleanup(); }
 });
 
+test("the light goes out while the page scrolls under a still mouse, and returns with the next move", async () => {
+  const h = magicHarness();
+  try {
+    const tree = h.render(); h.h.effects();
+    tree.props.onPointerMove(h.event("mouse"));
+    assert.equal(h.values[2].value, 1);
+    h.windowListeners.get("scroll")();
+    assert.equal(h.values[2].value, 0);
+    const reads = h.boundsReads;
+    tree.props.onPointerEnter(h.event("mouse")); tree.props.onPointerMove(h.event("mouse"));
+    assert.equal(h.values[2].value, 0); assert.equal(h.boundsReads, reads, "cards passing under the mouse are not measured or lit");
+    await new Promise(resolve => setTimeout(resolve, 200));
+    tree.props.onPointerMove(h.event("mouse"));
+    assert.equal(h.values[2].value, 1);
+  } finally { h.cleanup(); }
+});
+
 test("dashboard pointer lighting is restored but forms can opt out independently of Lottie motion", () => {
   for (const reduced of [false, true, null]) for (const enabled of [true, false]) {
     const h = dashboardHarness({ mocks: {
