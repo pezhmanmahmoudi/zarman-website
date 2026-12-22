@@ -30,6 +30,8 @@ const journey = compile("lib/requests/journey.ts");
 const activity = compile("lib/dashboard/activity.ts", { "@/lib/requests/journey": journey });
 const paging = compile("lib/dashboard/paging.ts");
 const conflicts = compile("lib/requests/conflicts.ts");
+const matching = compile("lib/requests/matching.ts");
+const matchReceipts = compile("lib/requests/match-receipts.ts");
 
 test("reopen: admin server action uses the atomic RPC, rejects customers and requires a reason", async () => {
   const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 2, action: "reopen", sendEmail: false,
@@ -145,6 +147,7 @@ function harness(overrides = {}) {
         state.calls.push({ ...query });
         if (query.operation === "update") return { data: null, error: null };
         if (query.operation === "insert") {
+          if (state.insertErrors?.[table]) return { data: null, error: state.insertErrors[table] };
           state.inserts.push(query);
           return { data: { id: COMMAND, ...query.value, created_at: new Date().toISOString() }, error: null };
         }
@@ -173,6 +176,8 @@ function harness(overrides = {}) {
             const request = { id: REQUEST, user_id: state.requestOwner, status: "awaiting_funds", payment_approved_at: null, funding_status: "unpaid", priority_fee_status: "not_applicable", ...state.request };
             return { data: query.single ? request : [request], error: null };
           }
+          case "exchange_request_match_members": return { data: query.single ? state.matchMember || null : [], error: null };
+          case "exchange_request_matches": return { data: { status: "active" }, error: null };
           case "exchange_request_receipts": return state.receipt ? { data: state.receipt, error: null } : { data: null, count: 0, error: null };
           case "exchange_request_notification_deliveries": return { data: state.deliveries || [], error: state.deliveryReadError || null };
           default: return { data: [], error: null };
@@ -205,6 +210,8 @@ function harness(overrides = {}) {
     "@/lib/requests/validation": validation, "@/lib/requests/receipt-upload": upload, "@/lib/pricing": pricing,
     "@/lib/requests/notification-config": notificationConfig,
     "@/lib/requests/conflicts": conflicts,
+    "@/lib/requests/matching": matching,
+    "@/lib/requests/match-receipts": matchReceipts,
     "@/lib/compliance/request-compliance": { COMPLIANCE_GATED_COMMANDS: ["await_funds", "resume_funded_request", "finalize_funds", "start_processing", "reconcile_complete", "complete"],
       complianceGateError: async (_db, requestId) => { state.gateChecks = (state.gateChecks || []).concat([requestId]); if (state.gateThrows) throw state.gateThrows; return state.gateBlock ?? null; } },
     "@/lib/compliance/screening": { complianceDb: () => db, isComplianceUnavailable: error => error?.code === "42P01" },
@@ -223,7 +230,7 @@ function harness(overrides = {}) {
     "@/lib/payments/institutions": institutions,
     "@/lib/payments/account-access": accountAccess,
     "@/lib/dashboard/activity": activity,
-    "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db } }),
+    "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db }, "@/lib/requests/match-receipts": matchReceipts }),
     "@/lib/dashboard/paging": paging,
     "next/server": { after: callback => { state.after = (state.after || []).concat(callback); } },
     "next/cache": { revalidateTag: tag => { state.revalidated = (state.revalidated || []).concat(tag); } },
@@ -1106,4 +1113,31 @@ test("routes: public policy closes every route when requests or the market are p
   assert.equal(routePolicy.toRoutePolicy(null), null);
   // Only route switches and limits go out: never bank details.
   assert.deepEqual(Object.keys(open.sell_aud).sort(), ["active", "max_aud", "min_aud"]);
+});
+
+test("a direct settlement payment needs both checks, and they are on record before it counts as paid", async () => {
+  const member = { match_id: OTHER, role: "anchor", funded_at: null, prefunded: false };
+  const command = payload => ({ requestId: REQUEST, expectedVersion: 1, commandKey: COMMAND, action: "finalize_funds", sendEmail: false,
+    payload: { direct_settlement: true, accounting_fee_aud: 0, accounting_rate: 176000, own_account_id: ACCOUNT, ...payload } });
+  for (const [payload, message] of [[{}, /payer's name/], [{ payer_name_checked: true }, /money arrived/], [{ payer_name_checked: true, arrival_confirmed: false }, /money arrived/], [{ arrival_confirmed: true }, /payer's name/]]) {
+    const h = harness({ admin: true, matchMember: member });
+    assert.match((await h.actions.mutateAdminRequest(command(payload))).error, message);
+    assert.equal(h.state.calls.some(call => call.rpc), false); assert.equal(h.state.inserts.length, 0);
+  }
+  const ordinary = harness({ admin: true });
+  assert.ok((await ordinary.actions.mutateAdminRequest({ ...command({}), payload: { final_funding_total: 1, final_recipient_amount: 1, receiver_account_id: ACCOUNT, arrival_confirmed: true } })).error);
+  assert.equal(ordinary.state.calls.some(call => call.rpc), false);
+
+  const checks = { payer_name_checked: true, arrival_confirmed: true };
+  const h = harness({ admin: true, matchMember: member });
+  await h.actions.mutateAdminRequest(command(checks));
+  const audit = h.state.calls.findIndex(call => call.table === "audit_logs" && call.operation === "insert"), paid = h.state.calls.findIndex(call => call.rpc === "finalize_matched_request_funds");
+  assert.ok(audit >= 0 && paid > audit, "the checks are recorded first");
+  assert.deepEqual({ ...h.state.calls[audit].value[0].new_value }, { ...checks, command_key: COMMAND });
+  assert.equal(h.state.calls[audit].value[0].target_id, REQUEST);
+  assert.equal("payer_name_checked" in h.state.calls[paid].args.p_payload || "arrival_confirmed" in h.state.calls[paid].args.p_payload, false);
+
+  const failed = harness({ admin: true, matchMember: member, insertErrors: { audit_logs: { message: "offline" } } });
+  assert.match((await failed.actions.mutateAdminRequest(command(checks))).error, /nothing was saved/);
+  assert.equal(failed.state.calls.some(call => call.rpc), false);
 });

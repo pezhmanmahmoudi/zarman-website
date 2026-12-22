@@ -9,6 +9,7 @@ import {
   getAustracPendingQueue,
   getLatestAustracBatch,
   getRecentAustracBatches,
+  recordAustracDataEntry,
   revertAustracReportBatch as revertAustracReportBatchRow,
   type AustracReportType,
   type AustracReportBatchSummary,
@@ -270,6 +271,28 @@ export async function getAustracComplianceStatus(): Promise<{
     getRecentAustracBatches(db),
   ]);
   return { outgoing, incoming, recentBatches };
+}
+
+export async function markAustracDataEntry(transactionId: string): Promise<{ success: true } | { error: string }> {
+  const admin = await requireAdmin();
+  if (!transactionId) return { error: "Missing transaction id." };
+
+  const db = makeServiceRoleClient();
+  try {
+    await recordAustracDataEntry(db, { transactionId, submittedById: admin.id, submittedByEmail: admin.email ?? null });
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Failed to mark the transaction as reported." };
+  }
+
+  await db.from("audit_logs").insert({
+    actor_id: admin.id,
+    actor_email: admin.email ?? "",
+    action: "AUSTRAC_DATA_ENTRY_REPORTED",
+    target_type: "transactions",
+    target_id: transactionId,
+  });
+
+  return { success: true };
 }
 
 export async function revertAustracReportBatch(batchId: string): Promise<{ success: true } | { error: string }> {

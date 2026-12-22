@@ -2,24 +2,39 @@
 
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
-import type { ExchangeRequest, RequestLocale } from "@/lib/requests/types";
+import type { CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestLocale, RequestReceipt } from "@/lib/requests/types";
+import { copyableAmount } from "@/lib/requests/matching";
+import { depositGuide } from "@/lib/requests/deposit-guide";
 import { getRequestJourney } from "@/lib/requests/journey";
 import { DashboardCard, StatusBadge } from "@/components/dashboard/dashboard-ui";
 import { DashboardLottieScene } from "@/components/dashboard/DashboardLottieScene";
 import { requestMoney } from "./request-labels";
 import { RequestBankTiming } from "./RequestBankTiming";
+import { RequestReceiptUpload } from "./RequestReceiptUpload";
 import styles from "@/styles/requests/Requests.module.css";
 import compact from "@/styles/requests/RequestPayment.module.css";
 
-export function RequestPaymentInstructions({ request, locale }: { request: ExchangeRequest; locale: RequestLocale }) {
+const COUNT_WORDS = { fa: ["", "یک", "دو", "سه", "چهار"], en: ["", "one", "two", "three", "four"] };
+
+export function RequestPaymentInstructions({ request, locale, legs: paymentLegs, receipts = [], onUploaded }: {
+  request: ExchangeRequest; locale: RequestLocale; legs?: CustomerPaymentLeg[]; receipts?: RequestReceipt[]; onUploaded?: () => Promise<void>;
+}) {
   const fa = locale === "fa";
   const [copied, setCopied] = useState("");
   const [copyError, setCopyError] = useState(false);
-  const bank = request.payment_details;
-  const instructions = fa ? request.payment_instructions_fa || request.payment_instructions : request.payment_instructions;
+  // Direct settlement: one or more accounts, each with its own amount. One account
+  // looks exactly like the ordinary card, only with that account's details.
+  const legs = paymentLegs?.length ? paymentLegs : null;
+  const bank = legs?.length === 1 ? legs[0].account : request.payment_details;
+  const instructions = depositGuide(request, locale);
   const isAustralianFunding = request.quote.funding_currency === "AUD";
   const journey = getRequestJourney(request);
-  const fields = [
+  const several = legs && legs.length > 1 ? legs : null;
+  const digits = (value: number) => value.toLocaleString(fa ? "fa-IR" : "en-AU");
+  const accountCount = several ? COUNT_WORDS[locale][several.length] ?? digits(several.length) : "";
+  // The CommBank restriction is about our account only.
+  const paysOurAccount = !legs || legs.some(leg => !leg.direct);
+  const fieldsFor = (bank: FundingBankDetails | null | undefined) => [
     { key: "account_name", label: fa ? "نام صاحب حساب" : "Account name", value: bank?.account_name },
     { key: "bank_name", label: fa ? "بانک" : "Bank", value: bank?.bank_name },
     { key: "bsb", label: isAustralianFunding ? "BSB" : fa ? "کد شعبه (BSB)" : "BSB", value: bank?.bsb },
@@ -27,6 +42,7 @@ export function RequestPaymentInstructions({ request, locale }: { request: Excha
     { key: "iban", label: fa ? "شماره شبا" : "SHABA/IBAN", value: bank?.iban },
     { key: "card_number", label: fa ? "شماره کارت" : "Card number", value: bank?.card_number },
   ].filter((field): field is { key: string; label: string; value: string } => Boolean(field.value?.trim()));
+  const fields = fieldsFor(bank);
 
   useEffect(() => {
     if (!copied) return;
@@ -52,13 +68,24 @@ export function RequestPaymentInstructions({ request, locale }: { request: Excha
     </button>;
   }
 
+  // Iranian banks take rial: the copy button adds the extra zero, so say so under the amount.
+  const rialNote = !isAustralianFunding && <small className={compact.rialNote}>{fa ? "مبلغ به ریال کپی می‌شود؛ نیازی به اضافه کردن صفر نیست." : "The amount is copied in rial, so there is no zero to add."}</small>;
+
+  const renderFields = (list: typeof fields, prefix = "") => list.map(field => { const key = prefix + field.key; return <div className={`${compact.bankField} ${["iban", "card_number"].includes(field.key) || (field.key === "account_number" && !isAustralianFunding) ? compact.full : ""}`} key={key}>
+        <dt>{isAustralianFunding && ["bsb", "account_number"].includes(field.key) ? <bdi dir="ltr">{field.label}</bdi> : field.label}</dt><dd><bdi className={["bsb", "account_number", "iban", "card_number"].includes(field.key) ? compact.bankNumber : undefined} dir={["account_name", "bank_name"].includes(field.key) ? "auto" : "ltr"}>{field.value}</bdi>{(isAustralianFunding ? ["account_name", "bsb", "account_number"].includes(field.key) : !["account_name", "bank_name"].includes(field.key)) && copyButton(key, field.label, field.value)}</dd>
+      </div>; });
+  // Payments from Iran show no transaction code (Pezhman, 22 Dec 2026); AUD transfers keep it in the description.
+  const referenceField = isAustralianFunding ? <div className={`${compact.bankField} ${compact.reference} ${compact.full}`}>
+    <dt>{fa ? "کد تراکنش / شرح واریز" : "Transaction code / transfer reference"}</dt>
+    <dd><bdi className={compact.bankNumber} dir="ltr">{request.reference_code}</bdi>{copyButton("reference", fa ? "کد تراکنش" : "transaction code", request.reference_code)}</dd>
+  </div> : null;
   if (!journey.approved) return null;
   const archived = journey.receiptSubmitted || journey.fundsReceived || journey.closed || !journey.canPay;
   const content = <>
     {journey.closed && <div className="mb-4 flex items-center gap-3"><DashboardLottieScene name="warning" size={42}/><p className={`${styles.warning} m-0! flex-1`}>{fa ? "درخواست بسته شده؛ وجه جدید واریز نکنید." : "Request closed. Do not send further payment."}</p></div>}
-    <div className="flex items-center justify-between gap-3"><dl className={`${compact.amountList} min-w-0 flex-1`}><div className={compact.amount}><dt>{fa ? "مبلغی که باید واریز کنید" : "Amount you need to transfer"}</dt><dd>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}</dd></div></dl>{journey.canPay && !journey.receiptSubmitted && <DashboardLottieScene name="mobile-payment" size={78}/>}</div>
+    <div className="flex items-center justify-between gap-3"><dl className={`${compact.amountList} min-w-0 flex-1`}><div className={compact.amount}><dt>{fa ? "مبلغی که باید واریز کنید" : "Amount you need to transfer"}</dt><dd className={compact.amountValue}>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}{(!legs || legs.length === 1) && copyButton("amount", fa ? "مبلغ" : "amount", copyableAmount(request.quote.funding_total, request.quote.funding_currency))}{(!legs || legs.length === 1) && rialNote}</dd></div></dl>{journey.canPay && !journey.receiptSubmitted && <DashboardLottieScene name="mobile-payment" size={78}/>}</div>
     {!fields.length && !instructions && <div className="mb-4 flex items-center gap-3"><DashboardLottieScene name="warning" size={42}/><p className={`${styles.warning} m-0! flex-1`}>{fa ? "تا نمایش مشخصات حساب در این صفحه، واریز نکنید." : "Wait for bank details here before sending payment."}</p></div>}
-    {journey.canPay && isAustralianFunding && <div className={`${compact.paymentNotice} ${compact.bankWarning}`} role="alert">
+    {journey.canPay && isAustralianFunding && paysOurAccount && <div className={`${compact.paymentNotice} ${compact.bankWarning}`} role="alert">
       <span className={compact.paymentNoticeIcon} aria-hidden="true"><DashboardLottieScene name="warning" size={52} /></span>
       <div className={compact.paymentNoticeCopy}>
         <span className={compact.paymentNoticeLabel}>{fa ? "هشدار مهم" : "Important warning"}</span>
@@ -71,15 +98,21 @@ export function RequestPaymentInstructions({ request, locale }: { request: Excha
           : "Use a bank account in your own name at another bank to make your payment."}</p>
       </div>
     </div>}
-    <dl className={`${compact.bankGrid} ${isAustralianFunding ? compact.australianBankGrid : ""}`}>
-      {fields.map(field => <div className={`${compact.bankField} ${["iban", "card_number"].includes(field.key) || (field.key === "account_number" && !isAustralianFunding) ? compact.full : ""}`} key={field.key}>
-        <dt>{isAustralianFunding && ["bsb", "account_number"].includes(field.key) ? <bdi dir="ltr">{field.label}</bdi> : field.label}</dt><dd><bdi className={["bsb", "account_number", "iban", "card_number"].includes(field.key) ? compact.bankNumber : undefined} dir={["account_name", "bank_name"].includes(field.key) ? "auto" : "ltr"}>{field.value}</bdi>{(isAustralianFunding ? ["account_name", "bsb", "account_number"].includes(field.key) : !["account_name", "bank_name"].includes(field.key)) && copyButton(field.key, field.label, field.value)}</dd>
-      </div>)}
-      <div className={`${compact.bankField} ${compact.reference} ${compact.full}`}>
-        <dt>{isAustralianFunding ? (fa ? "کد تراکنش / شرح واریز" : "Transaction code / transfer reference") : (fa ? "کد تراکنش" : "Transaction code")}</dt>
-        <dd><bdi className={compact.bankNumber} dir="ltr">{request.reference_code}</bdi>{isAustralianFunding && copyButton("reference", fa ? "کد تراکنش" : "transaction code", request.reference_code)}</dd>
-      </div>
-    </dl>
+    {several && journey.canPay && !journey.receiptSubmitted && <p className={compact.receiptPrompt}>{fa
+      ? `لطفاً واریز خود را به این ${accountCount} حساب تکمیل کنید. مبلغ هر حساب بالای آن نوشته شده است؛ رسید هر واریز را زیر همان حساب بفرستید.`
+      : `Please complete your payment to these ${accountCount} accounts. The amount for each one is shown above its details; send each receipt under its own account.`}</p>}
+    {several ? <div className={compact.legGroups}>{several.map((leg, index) => <section className={compact.legGroup} key={leg.id} aria-labelledby={`payment-account-${index + 1}`}>
+      <h3 className={compact.legTitle} id={`payment-account-${index + 1}`}><span className={compact.legNumber} aria-hidden="true">{digits(index + 1)}</span>{fa ? `حساب ${digits(index + 1)} از ${digits(several.length)}` : `Account ${index + 1} of ${several.length}`}</h3>
+      <div className={compact.legAmount}><span>{fa ? "مبلغ واریز به این حساب" : "Amount for this account"}</span><strong>{requestMoney(leg.amount, leg.currency, locale)}</strong>{copyButton(`leg-${index}-amount`, fa ? "مبلغ" : "amount", copyableAmount(leg.amount, leg.currency))}{rialNote}</div>
+      <dl className={`${compact.bankGrid} ${isAustralianFunding ? compact.australianBankGrid : ""}`}>
+        {renderFields(fieldsFor(leg.account), `leg-${index}-`)}
+        {referenceField}
+      </dl>
+      {!archived && onUploaded && <RequestReceiptUpload request={request} receipts={receipts.filter(receipt => leg.receiptIds.includes(receipt.id))} locale={locale} onUploaded={onUploaded} leg={{ id: leg.id, number: digits(index + 1) }} />}
+    </section>)}</div> : <dl className={`${compact.bankGrid} ${isAustralianFunding ? compact.australianBankGrid : ""}`}>
+      {renderFields(fields)}
+      {referenceField}
+    </dl>}
     {journey.canPay && isAustralianFunding && <div className={`${compact.paymentNotice} ${compact.referenceNotice}`} role="note">
       <span className={compact.paymentNoticeIcon} aria-hidden="true"><DashboardLottieScene name="alert" size={52} /></span>
       <div className={compact.paymentNoticeCopy}>
@@ -93,7 +126,7 @@ export function RequestPaymentInstructions({ request, locale }: { request: Excha
           : "We need this code to identify and process your deposit."}</p>
       </div>
     </div>}
-    {journey.canPay && !journey.receiptSubmitted && <p className={compact.receiptPrompt}>{fa ? "پس از واریز، لطفاً رسید بانکی را در بخش زیر ارسال بفرمایید." : "After transferring the funds, please upload your bank receipt below."}</p>}
+    {!several && journey.canPay && !journey.receiptSubmitted && <p className={compact.receiptPrompt}>{fa ? "پس از واریز، لطفاً رسید بانکی را در بخش زیر ارسال بفرمایید." : "After transferring the funds, please upload your bank receipt below."}</p>}
     <div className={compact.reviewFlow}>
       {instructions && <details className={compact.reviewDisclosure}>
         <summary className={compact.reviewTitle}><span className={compact.reviewTitleContent}><DashboardLottieScene name="announcement" size={40}/>{fa ? "راهنمای واریز" : "Deposit guidelines"}</span><ChevronDown className={compact.reviewChevron} size={18} aria-hidden="true"/></summary>

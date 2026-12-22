@@ -13,7 +13,7 @@ import { requireAdmin } from "@/app/actions/admin.actions";
 import { applyPromoCode, checkPromoEligibility, toPromoCodeData, calcLoyaltyDiscount, FINANCE_CONFIG_DEFAULTS, toCompanyTradeType, type PromoCodeData } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { DEFAULT_REQUEST_SETTINGS, isMoney, isUuid, messageInputError, mutationInputError, normalizeRequestRoutes, publicRequestSettings, quoteInputError, routeAmountIssue, routeIssueMessage, settingsInputError, withRouteMaximum } from "@/lib/requests/validation";
-import type { ActionResult, CompletionEmailState, ExchangeRequest, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
+import type { ActionResult, CompletionEmailState, CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestMatchView, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
 import { inspectReceiptUpload, MAX_REQUEST_RECEIPT_BYTES, REQUEST_RECEIPTS_BUCKET } from "@/lib/requests/receipt-upload";
 import { validatedNotificationSettings } from "@/lib/requests/notification-config";
 import { createNotificationDatabase, createRequestEmailSender, notificationRuntimeSettings, notificationWorkerFailureDiagnostic, sendRequestNotifications } from "@/lib/requests/notifications";
@@ -25,6 +25,8 @@ import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conf
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
+import { computeMatchLegs, isPrefunded, matchIneligibility, matchWaitMinutesLeft, recipientAccountForMatch, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
+import { receiptsMissing, stillPaying, withMissingReceipts } from "@/lib/requests/match-receipts";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
 
@@ -250,7 +252,7 @@ export async function listMyRequests(): Promise<ActionResult<ExchangeRequest[]>>
     const user = await customer();
     const { data, error } = await database().from("exchange_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
-    return (data as ExchangeRequest[]).map(customerRequest);
+    return withMissingReceipts(database(), (data as ExchangeRequest[]).map(customerRequest));
   });
 }
 export async function listMyOverviewRequests(): Promise<ActionResult<ExchangeRequest[]>> {
@@ -276,7 +278,7 @@ export async function listMyRequestPage(input: { filter?: ActivityFilter; search
       withFinished ? finished(true) : null,
     ]);
     for (const response of [openResult, allResult, completedResult, finishedCount]) if (response?.error) throw response.error;
-    const open = (openResult.data as ExchangeRequest[]).map(customerRequest), attention = open.filter(requestNeedsAttention);
+    const open = await withMissingReceipts(db, (openResult.data as ExchangeRequest[]).map(customerRequest)), attention = open.filter(requestNeedsAttention);
     const counts = { all: allResult.count ?? 0, active: open.length, attention: attention.length, completed: completedResult.count ?? 0 };
     const ranked = (filter === "attention" ? attention : filter === "completed" ? [] : [...attention, ...open.filter(request => !requestNeedsAttention(request))])
       .filter(request => requestMatchesSearch(request, term));
@@ -328,6 +330,10 @@ async function readDetail(id: string, userId?: string): Promise<RequestDetail> {
   if (receipts.error) throw receipts.error;
   if (messages.error) throw messages.error;
   const detail: RequestDetail = { request: userId ? customerRequest(request.data as ExchangeRequest) : request.data as ExchangeRequest, events: events.data || [], receipts: receipts.data as RequestReceipt[], messages: messages.data || [] };
+  if (userId) {
+    Object.assign(detail, await customerPaymentLegs(db, request.data as ExchangeRequest));
+    if (receiptsMissing(detail.paymentLegs)) detail.request = stillPaying(detail.request);
+  }
   if (deliveries && payments) {
     if (deliveries.error) throw deliveries.error;
     if (payments.error) throw payments.error;
@@ -378,6 +384,16 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
   }
   // Whitelist fields rather than forwarding arbitrary client JSON to privileged SQL.
   const supplied = input.payload || {};
+  // A matched request records its money through the direct settlement functions only,
+  // so the transit accounts and the transfers to our own accounts always balance.
+  const direct = admin && supplied.direct_settlement === true;
+  if (admin && ["confirm_funds", "correct_funds", "finalize_funds", "complete", "reconcile_complete"].includes(input.action)) {
+    const membership = await activeMatchMembership(db, input.requestId);
+    if (membership && !direct) throw new Error("This request is in a direct settlement. Use the direct settlement form on this page.");
+    if (!membership && direct) throw new Error("This request is not in an active direct settlement. Refresh the page.");
+    if (direct && input.action === "finalize_funds" && membership?.prefunded) throw new Error("This customer's payment is already confirmed.");
+    if (direct && input.action === "finalize_funds" && membership?.role === "counterpart" && !membership.anchorFunded) throw new Error("Verify the Toman payment of the matched request first.");
+  }
   // Admins no longer type bank references. Derive one from the command key so a
   // retry of the same command sends an identical, idempotent payload.
   const generatedReference = `AUTO-${input.commandKey.slice(0, 13).toUpperCase()}`;
@@ -393,6 +409,8 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     receiver_account_id: supplied.receiver_account_id, transfer_method: supplied.transfer_method || "free",
     refund_reference: supplied.refund_reference?.trim(), refund_kind: supplied.refund_kind,
     honour_quote: supplied.honour_quote,
+    ...(direct && input.action === "finalize_funds" ? { own_account_id: supplied.own_account_id } : {}),
+    ...(direct && ["complete", "reconcile_complete"].includes(input.action) ? { shortfall_account_id: supplied.shortfall_account_id } : {}),
     ...(admin ? { send_email: input.sendEmail } : {}),
     ...(accountingDate ? { date_jalali: accountingDate } : {}),
   }).filter(([, value]) => value !== undefined));
@@ -400,9 +418,17 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     p_actor_id: actor.id, p_request_id: input.requestId, p_expected_version: input.expectedVersion,
     p_command_key: input.commandKey, p_payload: payload,
   };
+  // The money never reaches our bank, so the two checks are kept on record before it counts as paid.
+  if (direct && input.action === "finalize_funds") {
+    const { error: auditError } = await db.from("audit_logs").insert([{ actor_id: actor.id, actor_email: actor.email ?? "", action: "DIRECT_SETTLEMENT_PAYMENT_CHECKED",
+      target_type: "exchange_request", target_id: input.requestId, new_value: { payer_name_checked: true, arrival_confirmed: true, command_key: input.commandKey } }]);
+    if (auditError) throw new Error("Your checks could not be recorded, so nothing was saved. Please try again.");
+  }
   // A dedicated RPC commits the payment and accounting terms together. If its
   // migration is missing, fail before recording funds rather than ignoring fees.
-  const { data, error } = admin && input.action === "confirm_funds"
+  const { data, error } = direct && input.action === "finalize_funds" ? await db.rpc("finalize_matched_request_funds", args)
+    : direct ? await db.rpc("complete_matched_request", { ...args, p_action: input.action })
+    : admin && input.action === "confirm_funds"
     ? await db.rpc("confirm_exchange_request_funds", args)
     : admin && input.action === "finalize_funds" ? await db.rpc("finalize_exchange_request_funds", args)
     : admin && input.action === "correct_funds" ? await db.rpc("correct_exchange_request_funds", args)
@@ -582,6 +608,182 @@ export async function sendMyRequestMessage(input: RequestMessageInput): Promise<
 export async function sendAdminRequestMessage(input: RequestMessageInput): Promise<ActionResult<RequestMessageResult>> {
   return result(() => sendMessage(input, true));
 }
+
+// ---------------------------------------------------------------------------
+// Direct settlement between customers (migration 20261222_75).
+// ---------------------------------------------------------------------------
+const MATCH_OPEN_STATUSES = ["submitted", "under_review", "action_required"];
+const MATCH_REQUEST_COLUMNS = "id,user_id,reference_code,status,version,quote,payment_details,payment_approved_at,funding_status,funding_received,service_tier,pricing_pending_acceptance,created_at,evidence_submitted_at";
+type Db = ReturnType<typeof database>;
+function missingMatchSchema(error: { code?: string } | null) {
+  return ["42P01", "PGRST205", "PGRST200", "42703", "PGRST202"].includes(error?.code || "");
+}
+async function activeMatchMembership(db: Db, requestId: string): Promise<{ matchId: string; role: "anchor" | "counterpart"; anchorFunded: boolean; prefunded: boolean } | null> {
+  const member = await db.from("exchange_request_match_members").select("*").eq("request_id", requestId).maybeSingle();
+  if (member.error) { if (missingMatchSchema(member.error)) return null; throw member.error; }
+  if (!member.data) return null;
+  const [match, anchor] = await Promise.all([
+    db.from("exchange_request_matches").select("status").eq("id", member.data.match_id).single(),
+    db.from("exchange_request_match_members").select("funded_at").eq("match_id", member.data.match_id).eq("role", "anchor").single(),
+  ]);
+  if (match.error) throw match.error;
+  if (anchor.error) throw anchor.error;
+  if (match.data.status !== "active") return null;
+  return { matchId: member.data.match_id, role: member.data.role, anchorFunded: !!anchor.data.funded_at, prefunded: member.data.prefunded === true };
+}
+async function legReceiptIds(db: Db, legIds: string[]) {
+  const links = legIds.length ? await db.from("exchange_request_match_leg_receipts").select("leg_id,receipt_id").in("leg_id", legIds) : { data: [], error: null };
+  if (links.error) throw links.error;
+  return (legId: string) => (links.data || []).filter(link => link.leg_id === legId).map(link => String(link.receipt_id));
+}
+async function customerPaymentLegs(db: Db, request: ExchangeRequest): Promise<{ paymentLegs?: CustomerPaymentLeg[]; cancelLocked?: boolean }> {
+  const member = await db.from("exchange_request_match_members").select("match_id,role").eq("request_id", request.id).maybeSingle();
+  if (member.error) { if (missingMatchSchema(member.error)) return {}; throw member.error; }
+  if (!member.data) return {};
+  const match = await db.from("exchange_request_matches").select("status").eq("id", member.data.match_id).single();
+  if (match.error) throw match.error;
+  // A released match leaves the request as an ordinary one: our account, as before.
+  if (match.data.status === "released") return {};
+  const cancelLocked = match.data.status === "active" && (member.data.role === "counterpart" || !!request.evidence_submitted_at);
+  if (!request.payment_approved_at) return { cancelLocked };
+  const legs = await db.from("exchange_request_match_legs").select("id,currency,amount,account_snapshot,payee_request_id,position")
+    .eq("match_id", member.data.match_id).eq("payer_request_id", request.id).order("position", { ascending: true });
+  if (legs.error) throw legs.error;
+  // They paid us before the match: nothing changes on their page.
+  if (!legs.data?.length) return { cancelLocked };
+  const receiptIds = await legReceiptIds(db, legs.data.map(leg => leg.id));
+  return { cancelLocked, paymentLegs: (legs.data || []).map(leg => ({ id: leg.id, receiptIds: receiptIds(leg.id), currency: leg.currency, amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, direct: !!leg.payee_request_id })) };
+}
+function matchParty(request: ExchangeRequest, role: "anchor" | "counterpart", fundedAt: string | null = null, prefunded = role === "counterpart" && isPrefunded(request)): RequestMatchParty {
+  const recipient = recipientAccountForMatch(request);
+  return { requestId: request.id, reference: request.reference_code, name: request.quote.sender_snapshot?.name || request.reference_code,
+    recipientName: recipient.account_name || "", role, status: request.status, approved: !!request.payment_approved_at, fundedAt, prefunded,
+    fundingTotal: Number(request.quote.funding_total), fundingCurrency: request.quote.funding_currency,
+    recipientAmount: Number(request.quote.recipient_amount), recipientCurrency: request.quote.recipient_currency };
+}
+function legView(leg: MatchLeg, byId: Map<string, ExchangeRequest>): RequestMatchLeg {
+  const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
+  const payer = byId.get(leg.payerRequestId);
+  return { ...leg, account: payee ? recipientAccountForMatch(payee) : (payer?.payment_details || {}) };
+}
+async function loadMatchView(db: Db, matchId: string): Promise<RequestMatchView> {
+  const [match, members, legs] = await Promise.all([
+    db.from("exchange_request_matches").select("id,status,anchor_request_id,release_reason").eq("id", matchId).single(),
+    db.from("exchange_request_match_members").select("*").eq("match_id", matchId).order("position", { ascending: true }),
+    db.from("exchange_request_match_legs").select("id,payer_request_id,payee_request_id,currency,amount,position,account_snapshot,verified_at,received_account_id").eq("match_id", matchId).order("position", { ascending: true }),
+  ]);
+  for (const response of [match, members, legs]) if (response.error) throw response.error;
+  const requests = await db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("id", (members.data || []).map(member => member.request_id));
+  if (requests.error) throw requests.error;
+  const byId = new Map((requests.data || []).map(request => [request.id, request as unknown as ExchangeRequest]));
+  const receiptIds = await legReceiptIds(db, (legs.data || []).map(leg => leg.id));
+  return {
+    id: match.data!.id, status: match.data!.status, anchorRequestId: match.data!.anchor_request_id, releaseReason: match.data!.release_reason,
+    parties: (members.data || []).flatMap(member => { const request = byId.get(member.request_id); return request ? [matchParty(request, member.role, member.funded_at, member.prefunded === true)] : []; }),
+    legs: (legs.data || []).map(leg => ({ id: leg.id, payerRequestId: leg.payer_request_id, payeeRequestId: leg.payee_request_id, currency: leg.currency,
+      amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, verifiedAt: leg.verified_at, receivedAccountId: leg.received_account_id, receiptIds: receiptIds(leg.id) })),
+  };
+}
+async function openOppositeRequests(db: Db, fundingCurrency: "AUD" | "IRT", includePrefunded = false) {
+  const [open, prefunded] = await Promise.all([
+    db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("status", MATCH_OPEN_STATUSES)
+      .is("payment_approved_at", null).eq("funding_status", "unpaid").eq("quote->>funding_currency", fundingCurrency)
+      .order("created_at", { ascending: true }).limit(200),
+    includePrefunded ? db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("status", "ready")
+      .eq("funding_status", "confirmed").eq("quote->>funding_currency", fundingCurrency)
+      .order("created_at", { ascending: true }).limit(200) : { data: [], error: null },
+  ]);
+  if (open.error || prefunded.error) throw open.error || prefunded.error;
+  const requests = [...(open.data || []), ...(prefunded.data || [])] as unknown as ExchangeRequest[];
+  if (!requests.length) return { free: requests, lockedCount: 0 };
+  const used = await db.from("exchange_request_match_members").select("request_id").in("request_id", requests.map(request => request.id));
+  if (used.error) throw used.error;
+  const usedIds = new Set((used.data || []).map(row => row.request_id));
+  return { free: requests.filter(request => !usedIds.has(request.id)), lockedCount: usedIds.size };
+}
+
+export async function getRequestMatchContext(requestId: string): Promise<ActionResult<RequestMatchContext>> {
+  return result(async () => {
+    await requireAdmin();
+    if (!isUuid(requestId)) throw new Error("Request not found.");
+    const db = database();
+    const base: RequestMatchContext = { available: true, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], directSettlementAccounts: { AUD: null, IRT: null } };
+    const [requestRead, member, transit, prefundedColumn] = await Promise.all([
+      db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("id", requestId).single(),
+      db.from("exchange_request_match_members").select("match_id").eq("request_id", requestId).maybeSingle(),
+      db.from("bank_accounts").select("id,currency").eq("direct_settlement", true),
+      db.from("exchange_request_match_members").select("prefunded").limit(1),
+    ]);
+    if (requestRead.error || !requestRead.data) throw new Error("Request not found.");
+    if (member.error || transit.error) {
+      if (missingMatchSchema(member.error) || missingMatchSchema(transit.error)) return { ...base, available: false };
+      throw member.error || transit.error;
+    }
+    for (const account of transit.data || []) if (account.currency === "AUD" || account.currency === "IRT") base.directSettlementAccounts[account.currency as "AUD" | "IRT"] = String(account.id);
+    const request = requestRead.data as unknown as ExchangeRequest;
+    if (member.data) return { ...base, match: await loadMatchView(db, member.data.match_id) };
+    if (prefundedColumn.error && !missingMatchSchema(prefundedColumn.error)) throw prefundedColumn.error;
+    // Until migration 20261222_76 is installed, only requests waiting for approval are offered.
+    const prefundedInstalled = !prefundedColumn.error;
+    const role = request.quote.funding_currency === "IRT" ? "anchor" : "counterpart";
+    const ineligible = !prefundedInstalled && isPrefunded(request) ? "Only requests waiting for approval can be matched." : matchIneligibility(request, role);
+    if (ineligible) return { ...base, ineligible };
+    if (role === "anchor") {
+      const { free, lockedCount } = await openOppositeRequests(db, "AUD", prefundedInstalled);
+      const options: RequestMatchOption[] = suggestMatches(request, free).map(option => {
+        const byId = new Map([request, ...option.counterparts].map(item => [item.id, item as ExchangeRequest]));
+        return { counterpartIds: option.counterparts.map(item => item.id),
+          parties: [matchParty(request, "anchor"), ...option.counterparts.map(item => matchParty(item as ExchangeRequest, "counterpart"))],
+          legs: option.legs.map(leg => legView(leg, byId)), transfersByRequest: option.transfersByRequest,
+          shortfallByRequest: option.shortfallByRequest, transfers: option.transfers };
+      });
+      return { ...base, options, lockedCount, waitMinutesLeft: matchWaitMinutesLeft(request.created_at) };
+    }
+    const { free } = await openOppositeRequests(db, "IRT");
+    const possibleAnchors = free.filter(anchor => !matchIneligibility(anchor, "anchor") && computeMatchLegs(anchor, [request]).valid)
+      .slice(0, 3).map(anchor => ({ requestId: anchor.id, reference: anchor.reference_code, name: anchor.quote.sender_snapshot?.name || anchor.reference_code }));
+    return { ...base, possibleAnchors };
+  });
+}
+
+export async function approveRequestWithMatch(input: { requestId: string; expectedVersion: number; commandKey: string; sendEmail: boolean; counterpartIds: string[]; expectedLegs: MatchLeg[] }): Promise<ActionResult<ExchangeRequest>> {
+  return result(async () => {
+    const actor = await requireAdmin();
+    if (!input || !isUuid(input.requestId) || !isUuid(input.commandKey) || !Number.isInteger(input.expectedVersion) || typeof input.sendEmail !== "boolean"
+      || !Array.isArray(input.counterpartIds) || input.counterpartIds.length < 1 || input.counterpartIds.length > 3 || !input.counterpartIds.every(isUuid)
+      || !Array.isArray(input.expectedLegs) || input.expectedLegs.length > 10) throw new Error("Choose the requests to match.");
+    // Every request in the match is approved for payment, so each must pass screening.
+    for (const id of [input.requestId, ...input.counterpartIds]) {
+      let blocked: string | null = null;
+      try { blocked = await complianceGateError(complianceDb(), id, actor.id); }
+      catch (error) { if (!isComplianceUnavailable(error)) throw new Error("Compliance status could not be verified. Please try again."); }
+      if (blocked) throw new Error(id === input.requestId ? blocked : `Matched request: ${blocked}`);
+    }
+    const db = database();
+    const { data, error } = await db.rpc("approve_exchange_request_with_match", {
+      p_actor_id: actor.id, p_request_id: input.requestId, p_expected_version: input.expectedVersion, p_command_key: input.commandKey,
+      p_payload: { send_email: input.sendEmail, counterpart_ids: input.counterpartIds,
+        expected_legs: input.expectedLegs.map(leg => ({ payer: leg.payerRequestId, payee: leg.payeeRequestId, currency: leg.currency, amount: Number(leg.amount) })) },
+    });
+    if (error?.code === "PGRST202") throw new Error("Direct settlement is not installed yet. Apply migration 20261222_75_direct_settlement_matching first.");
+    if (error) throw error;
+    after(() => dispatchCustomerTelegramSafely(input.requestId));
+    after(() => dispatchCustomerPushSafely(input.requestId));
+    if (input.sendEmail) after(() => sendApprovedEmails(input.requestId));
+    return data as ExchangeRequest;
+  });
+}
+
+export async function releaseRequestMatch(input: { matchId: string; reason: string }): Promise<ActionResult<{ status: string }>> {
+  return result(async () => {
+    const actor = await requireAdmin();
+    if (!input || !isUuid(input.matchId) || typeof input.reason !== "string" || input.reason.trim().length < 3 || input.reason.length > 500) throw new Error("Enter a reason of at least 3 characters.");
+    const { data, error } = await database().rpc("release_exchange_request_match", { p_actor_id: actor.id, p_match_id: input.matchId, p_reason: input.reason.trim() });
+    if (error) throw error;
+    return { status: String((data as { status?: string })?.status || "released") };
+  });
+}
+
 export async function getRequestSettings(): Promise<ActionResult<SettingsRecord>> {
   // Administrators must be able to repair settings saved before new fields existed.
   return result(async () => { await requireAdmin(); return settingsRecord(false); });
@@ -633,9 +835,11 @@ export async function saveRequestSettings(input: { expectedVersion: number; sett
 export async function getRequestBankAccounts(): Promise<ActionResult<Array<{ id: string; account_name: string; currency: string }>>> {
   return result(async () => {
     await requireAdmin();
-    const { data, error } = await database().from("bank_accounts").select("id,account_name,currency").eq("is_active", true).order("account_name");
+    const { data, error } = await database().from("bank_accounts").select("*").eq("is_active", true).order("account_name");
     if (error) throw error;
-    return data || [];
+    // The direct settlement accounts are internal: money never really reaches them, so they are never offered as a choice.
+    return (data || []).filter(account => account.direct_settlement !== true)
+      .map(account => ({ id: String(account.id), account_name: String(account.account_name), currency: String(account.currency) }));
   });
 }
 
@@ -646,7 +850,9 @@ export async function uploadRequestReceipt(form: FormData): Promise<ActionResult
     const user = await customer();
     if (!(form instanceof FormData)) throw new Error("Choose a bank transfer receipt to upload.");
     const requestId = form.get("requestId"), commandKey = form.get("commandKey"), file = form.get("file");
-    if (!isUuid(requestId) || !isUuid(commandKey) || !(file instanceof File)) throw new Error("Choose a receipt for a valid request.");
+    // Set when the customer pays several accounts: the account this receipt belongs to.
+    const legId = form.get("legId");
+    if (!isUuid(requestId) || !isUuid(commandKey) || !(file instanceof File) || (legId !== null && !isUuid(legId))) throw new Error("Choose a receipt for a valid request.");
     if (!file.size || file.size > MAX_REQUEST_RECEIPT_BYTES) throw new Error("Upload a receipt of up to 4 MB.");
     const db = database();
     const request = await db.from("exchange_requests").select("id,user_id,status,funding_status,priority_fee_status,payment_approved_at").eq("id", requestId).eq("user_id", user.id).single();
@@ -657,16 +863,17 @@ export async function uploadRequestReceipt(form: FormData): Promise<ActionResult
     const digest = createHash("sha256").update(bytes).digest("hex");
     const duplicate = await db.from("exchange_request_receipts").select(RECEIPT_PUBLIC_COLUMNS).eq("request_id", requestId).eq("sha256", digest).maybeSingle();
     if (duplicate.error) throw duplicate.error;
-    if (duplicate.data) return duplicate.data as RequestReceipt;
+    if (duplicate.data && !legId) return duplicate.data as RequestReceipt;
     if (!["submitted", "under_review", "action_required", "awaiting_funds"].includes(request.data.status)
       || ["confirmed", "refund_pending", "refunded"].includes(request.data.funding_status)
       || ["refund_pending", "refunded"].includes(request.data.priority_fee_status)) throw new Error("Receipts can only be uploaded while your payment is awaiting review.");
     const count = await db.from("exchange_request_receipts").select("id", { count: "exact", head: true }).eq("request_id", requestId);
     if (count.error) throw count.error;
-    if ((count.count || 0) >= 10) throw new Error("This request already has ten receipts. Please use the request response to contact the team.");
+    if ((count.count || 0) >= 10 && !duplicate.data) throw new Error("This request already has ten receipts. Please use the request response to contact the team.");
     const path = `${user.id}/${requestId}/${commandKey}.${inspected.extension}`;
     const bucket = db.storage.from(REQUEST_RECEIPTS_BUCKET);
-    const upload = await bucket.upload(path, bytes, { contentType: inspected.contentType, upsert: false, cacheControl: "0" });
+    // The same file can prove two transfers: it is stored once and linked to both accounts.
+    const upload = duplicate.data ? { error: null } : await bucket.upload(path, bytes, { contentType: inspected.contentType, upsert: false, cacheControl: "0" });
     if (upload.error) {
       // A timeout/retry can encounter an already-uploaded object. Verify the
       // existing bytes; never overwrite evidence under an existing command key.
@@ -675,22 +882,22 @@ export async function uploadRequestReceipt(form: FormData): Promise<ActionResult
       const existingHash = createHash("sha256").update(new Uint8Array(await existing.data.arrayBuffer())).digest("hex");
       if (existingHash !== digest) throw new Error("This upload attempt belongs to a different file. Select the receipt again.");
     }
-    const attached = await db.rpc("attach_exchange_request_receipt", {
+    const attached = await db.rpc(legId ? "attach_matched_request_receipt" : "attach_exchange_request_receipt", {
       p_actor_id: user.id, p_request_id: requestId, p_receipt_id: commandKey, p_path: path,
       p_original_name: inspected.filename, p_content_type: inspected.contentType, p_size_bytes: file.size,
-      p_sha256: digest, p_command_key: commandKey,
+      p_sha256: digest, p_command_key: commandKey, ...(legId ? { p_leg_id: legId } : {}),
     });
     if (attached.error) {
       // Only delete a new object after a definite rejected DB command. A network
       // timeout may have committed; preserve its evidence for reconciliation.
-      if (!upload.error && attached.error.code && attached.error.code !== "PGRST000") {
+      if (!duplicate.data && !upload.error && attached.error.code && attached.error.code !== "PGRST000") {
         const committed = await db.from("exchange_request_receipts").select("id").eq("id", commandKey).maybeSingle();
         if (!committed.error && !committed.data) await bucket.remove([path]);
       }
       throw attached.error;
     }
     const receipt = attached.data as RequestReceipt;
-    if (receipt.id !== commandKey && !upload.error) await bucket.remove([path]);
+    if (receipt.id !== commandKey && !duplicate.data && !upload.error) await bucket.remove([path]);
     // The RPC contains server-only storage metadata. Enumerate the public shape.
     return { id: receipt.id, request_id: receipt.request_id, original_name: receipt.original_name,
       content_type: receipt.content_type, size_bytes: receipt.size_bytes, sha256: receipt.sha256,

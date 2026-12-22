@@ -17,153 +17,18 @@ function descendants(tree, predicate) {
 }
 const motion = new Proxy({}, { get: (_, name) => `motion.${name}` });
 
-function magicHarness({ reduced = false, enabled = true } = {}) {
-  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
-  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
-  const windowListeners = new Map(), documentListeners = new Map();
-  const listenable = listeners => ({
-    addEventListener: (name, callback) => listeners.set(name, callback),
-    removeEventListener: (name, callback) => { if (listeners.get(name) === callback) listeners.delete(name); },
-  });
-  const document = { ...listenable(documentListeners), visibilityState: "visible" };
-  Object.defineProperty(globalThis, "window", { configurable: true, value: listenable(windowListeners) });
-  Object.defineProperty(globalThis, "document", { configurable: true, value: document });
-  const values = [];
-  let valueIndex = 0, boundsReads = 0;
-  const useMotionValue = initial => {
-    const index = valueIndex++;
-    return values[index] ||= { value: initial, get() { return this.value; }, set(next) { this.value = next; }, jump(next) { this.value = next; } };
-  };
-  const h = dashboardHarness({ mocks: { "motion/react": {
-    motion, useReducedMotion: () => reduced, useMotionValue,
-    useSpring: source => useMotionValue(source.value),
-    useMotionTemplate: (strings, ...parts) => ({ strings, parts }),
-  } } });
-  const { MagicCard } = h.load("components/ui/magic-card.tsx");
-  let props = { motionEnabled: enabled, children: React.createElement("button", { type: "button" }, "View transfer") };
-  const render = updates => {
-    props = { ...props, ...updates };
-    valueIndex = 0;
-    return h.render(MagicCard, props);
-  };
-  const event = pointerType => ({
-    pointerType, clientX: 120, clientY: 95,
-    currentTarget: { getBoundingClientRect() { boundsReads++; return { left: 20, top: 30 }; } },
-  });
-  return {
-    render, event, values, h, document, windowListeners, documentListeners,
-    reduced(value) { reduced = value; },
-    get boundsReads() { return boundsReads; },
-    cleanup() {
-      h.cleanup();
-      if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow); else delete globalThis.window;
-      if (originalDocument) Object.defineProperty(globalThis, "document", originalDocument); else delete globalThis.document;
-    },
-  };
-}
-
-test("Magic Card keeps real controls on a light surface and tracks only mouse pointers", () => {
-  const h = magicHarness();
-  try {
-    const events = [];
-    const tree = h.render({ onPointerMove: event => events.push(event.pointerType), contentClassName: "p-6", "aria-label": "Current transfer" });
-    assert.equal(tree.props["aria-label"], "Current transfer");
-    assert.equal(tree.props["data-magic-motion"], "on");
-    assert.match(tree.props.className, /bg-white/);
-    assert.doesNotMatch(tree.props.className, /dark:/);
-    assert.equal(descendants(tree, node => node.type === "button")[0].props.children, "View transfer");
-    const overlay = descendants(tree, node => node.type === "motion.div" && node.props["aria-hidden"] === "true")[0];
-    assert.match(overlay.props.className, /pointer-events-none/);
-    for (const type of ["touch", "pen"]) tree.props.onPointerMove(h.event(type));
-    assert.equal(h.boundsReads, 0, "Touch gestures must not read layout or trigger spring tracking");
-    assert.equal(h.values[2].value, 0);
-    tree.props.onPointerMove(h.event("mouse"));
-    assert.equal(h.boundsReads, 1);
-    assert.deepEqual(h.values.slice(0, 3).map(value => value.value), [100, 65, 1]);
-    assert.deepEqual(events, ["touch", "pen", "mouse"], "Consumer pointer handlers remain intact");
-    tree.props.onPointerLeave(h.event("mouse"));
-    assert.equal(h.values[2].value, 0);
-    assert.deepEqual(h.values.slice(0, 2).map(value => value.value), [100, 65], "the glow fades out where the pointer left");
-  } finally { h.cleanup(); }
-});
-
-test("pause and system reduced motion remove Magic Card lighting without removing its content", () => {
-  for (const options of [{ enabled: false }, { reduced: true }, { reduced: null }]) {
-    const h = magicHarness(options);
-    try {
-      const tree = h.render(); h.h.effects();
-      assert.equal(tree.props["data-magic-motion"], "off");
-      assert.equal(descendants(tree, node => node.type === "motion.div").length, 0);
-      tree.props.onPointerMove(h.event("mouse"));
-      assert.equal(h.boundsReads, 0);
-      assert.equal(descendants(tree, node => node.type === "button").length, 1);
-      assert.equal(h.windowListeners.size + h.documentListeners.size, 0);
-    } finally { h.cleanup(); }
-  }
-  const h = magicHarness();
-  try {
-    h.render().props.onPointerMove(h.event("mouse"));
-    assert.equal(h.values[2].value, 1);
-    h.render({ motionEnabled: false }); h.h.effects();
-    assert.equal(h.values[2].value, 0, "Pausing clears an already visible glow");
-  } finally { h.cleanup(); }
-});
-
-test("Magic Card clears stale lighting on background or blur and removes listeners on unmount", () => {
-  const h = magicHarness();
-  try {
-    let tree = h.render({ mode: "orb" }); h.h.effects();
-    tree.props.onPointerEnter(h.event("mouse"));
-    assert.equal(h.values[2].value, 1);
-    h.document.visibilityState = "hidden";
-    h.documentListeners.get("visibilitychange")();
-    assert.equal(h.values[2].value, 0);
-    assert.ok(h.values[3].value < 0 && h.values[4].value < 0, "Orb springs jump offscreen immediately");
-    h.document.visibilityState = "visible";
-    tree.props.onPointerEnter(h.event("mouse"));
-    h.windowListeners.get("blur")();
-    assert.equal(h.values[2].value, 0);
-    h.h.cleanup();
-    assert.equal(h.windowListeners.size + h.documentListeners.size, 0);
-  } finally { h.cleanup(); }
-});
-
-test("dashboard pointer lighting is restored but forms can opt out independently of Lottie motion", () => {
-  for (const reduced of [false, true, null]) for (const enabled of [true, false]) {
-    const h = dashboardHarness({ mocks: {
-      "framer-motion": { useReducedMotion: () => reduced },
-      "./DashboardMotion": { useDashboardMotion: () => enabled },
-      "@/components/ui/magic-card": { MagicCard: () => null },
-    } });
-    const { DashboardMagicCard } = h.load("components/dashboard/dashboard-ui.tsx");
-    for (const props of [{}, { motionEnabled: false }, { pointerEffect: false }]) {
-      const tree = h.render(DashboardMagicCard, { ...props, tone: "amber", children: "Payment details", replayLottieOnHover: true });
-      assert.equal(tree.props.motionEnabled, enabled && reduced === false && props.motionEnabled !== false && props.pointerEffect !== false);
-      assert.equal(tree.props.pointerEffect, undefined, "do not leak custom props to the DOM");
-      assert.equal(tree.props.children.props.children, "Payment details");
-      assert.equal(tree.props["data-card-tone"], "amber");
-    }
-    h.cleanup();
-  }
-});
-
-test("dashboard lighting retains the original palette and spread with slightly softer intensity", () => {
-  const h = dashboardHarness({ mocks: {
-    "framer-motion": { useReducedMotion: () => false },
-    "./DashboardMotion": { useDashboardMotion: () => true },
-    "@/components/ui/magic-card": { MagicCard: () => null },
-  } });
+test("dashboard cards keep their colours and content but have no light that follows the mouse", () => {
+  const h = dashboardHarness({ mocks: { "framer-motion": { useReducedMotion: () => false }, "./DashboardMotion": { useDashboardMotion: () => true } } });
   const { DashboardMagicCard } = h.load("components/dashboard/dashboard-ui.tsx");
   const { dashboardPalette } = h.load("lib/dashboard/palette.ts");
   for (const [tone, colors] of Object.entries(dashboardPalette)) {
-    const { props } = h.render(DashboardMagicCard, { tone });
-    assert.equal(props.mode, "gradient");
-    assert.equal(props.gradientSize, 260);
-    assert.equal(props.gradientOpacity, .20);
-    assert.equal(props.edgeOpacity, .10);
-    assert.equal(props.gradientColor, colors.glow);
-    assert.equal(props.gradientFrom, colors.accent);
-    assert.equal(props.gradientTo, colors.glow);
+    const tree = h.render(DashboardMagicCard, { tone, "aria-label": "Current transfer", contentClassName: "p-0", children: React.createElement("button", { type: "button" }, "View transfer") });
+    assert.equal(tree.type, "div"); assert.equal(tree.props["data-card-tone"], tone); assert.equal(tree.props["aria-label"], "Current transfer");
+    assert.equal(tree.props.style.borderColor, colors.border); assert.ok(tree.props.style.background.includes(colors.soft));
+    assert.equal(tree.props.onPointerMove, undefined, "nothing runs while the mouse moves over a card");
+    assert.equal(React.Children.count(tree.props.children), 1, "no decorative layer above or below the content");
+    assert.equal(descendants(tree, node => node.type === "button")[0].props.children, "View transfer");
+    assert.equal(tree.props.motionEnabled, undefined); assert.equal(tree.props.replayLottieOnHover, undefined);
   }
   h.cleanup();
 });

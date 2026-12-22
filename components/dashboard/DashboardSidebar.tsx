@@ -18,7 +18,7 @@ export function DashboardSidebar({ activeTab, motionEnabled = true }: { activeTa
     return <motion.span aria-hidden="true" layoutId={animate ? `${id}-${mobile ? "mobile" : "desktop"}` : undefined} className={cn("absolute inset-0 -z-10 rounded-2xl", mobile ? "bg-[#eeedff]" : "bg-[#eeedff]")} transition={{ type: "spring", stiffness: 420, damping: 38, duration: animate ? .3 : 0 }}/>;
   }
   return <>
-    <aside className="fixed inset-y-0 start-0 z-30 hidden w-[220px] flex-col border-e border-white/70 bg-white/50 backdrop-blur-xl px-4 py-7 min-[900px]:flex xl:w-[248px] xl:px-6">
+    <aside className="fixed inset-y-0 start-0 z-30 hidden w-[220px] flex-col border-e border-white/70 bg-white/50 px-4 py-7 min-[900px]:flex xl:w-[248px] xl:px-6">
       <Link href={dashboardHref(locale, "overview")} className="mb-12 flex w-fit items-center rounded-xl px-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#635bff]" aria-label="Zarman">
         <Image src="/images/brand/zarman-mark-small.svg" width={60} height={60} alt="Zarman" className="size-[60px] shrink-0 object-contain drop-shadow-[0_8px_18px_#1e49e238]" style={{ transform: "none" }}/>
       </Link>

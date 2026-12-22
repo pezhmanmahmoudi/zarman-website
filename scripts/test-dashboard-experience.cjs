@@ -275,8 +275,8 @@ test("transfer matches the identity stepper, clarifies all four controls and sco
     let chosen;
     const props={isApproved:true,txType,setTxType(value){chosen=value;},amountStr:"500",setAmountStr(){},loyaltyBonus:0,tailoredRate:100000,baseRate:100000,profile:{id:"test"},motionEnabled:true};
     const tree=h.render(DashboardRequestHub,props);
-    assert.equal(elements(tree,n=>n.props["data-transfer-form"])[0].props.pointerEffect,false);
-    assert.equal(elements(tree,n=>n.props["data-transfer-summary"])[0].props.pointerEffect,true);
+    assert.equal(elements(tree,n=>n.props["data-transfer-form"]).length,1);
+    assert.equal(elements(tree,n=>n.props["data-transfer-summary"]).length,1);
     const stepper=elements(tree,n=>n.props.stepListLabel)[0];
     assert.match(stepper.props.className,/DashboardProfileFlow_stepper/);
     assert.equal(stepper.props.dir,locale==="fa"?"rtl":"ltr");

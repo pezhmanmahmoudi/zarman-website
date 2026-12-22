@@ -54,8 +54,7 @@ test("account headings stay bilingual while the stepper uses English copy and re
     assert.equal(englishForm.props.dir, "ltr");
     assert.doesNotMatch(nodeText(englishForm), /[\u0600-\u06ff]/);
     assert.match(html, /data-profile-verification="true"/);
-    assert.equal(elements(h.render(), node => node.props["data-profile-verification"])[0].props.pointerEffect, false);
-    assert.match(html, /data-magic-card="true"/);
+    assert.match(html, /data-dashboard-card="true"/);
     const stepper = h.stepper();
     assert.match(stepper.props.stepCircleContainerClassName, /border-0!.*bg-transparent!.*shadow-none!/);
     const footer = elements(h.render(), node => node.type === "footer")[0];

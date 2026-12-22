@@ -8,6 +8,7 @@ import {
   classifyAustracUrgency,
   type AustracUrgency,
 } from "@/lib/reporting/austrac-deadlines";
+import { loadDirectSettlementParties, type DirectSettlementReportInfo } from "@/lib/reporting/direct-settlement-parties";
 
 // Callers each construct their own service-role client locally (consistent
 // with the rest of this codebase), and each resolves to a slightly different
@@ -31,6 +32,8 @@ export type AustracPendingTransaction = {
   dueDate: string;
   daysRemaining: number;
   urgency: AustracUrgency;
+  /** Set when the spreadsheet can't hold everyone, so the report is typed into AUSTRAC Online. */
+  dataEntry: DirectSettlementReportInfo | null;
 };
 
 export type AustracReportBatchSummary = {
@@ -65,7 +68,11 @@ export async function getAustracPendingQueue(
 
   if (error) throw new Error(error.message);
 
-  return ((data ?? []) as any[]).map((row) => {
+  const rows = (data ?? []) as any[];
+  const parties = await loadDirectSettlementParties(db, rows.map((row) => String(row.id)));
+
+  return rows.map((row) => {
+    const direct = parties.get(String(row.id));
     const referenceDate: string = row.approved_at ?? row.created_at;
     const dueDate = calcAustracDueDate(referenceDate);
     const daysRemaining = calcBusinessDaysRemaining(dueDate, nowIso);
@@ -80,6 +87,7 @@ export async function getAustracPendingQueue(
       dueDate,
       daysRemaining,
       urgency: classifyAustracUrgency(daysRemaining),
+      dataEntry: direct?.needsDataEntry ? direct : null,
     };
   });
 }
@@ -172,6 +180,33 @@ export async function recordAustracReportBatch(
   if (updateError) throw new Error(updateError.message);
 
   return { batchId: String((batch as any).id), updatedCount: updated?.length ?? 0 };
+}
+
+/** Marks one transaction as reported after the admin typed it into AUSTRAC Online. */
+export async function recordAustracDataEntry(
+  db: ServiceClient,
+  args: { transactionId: string; submittedById: string | null; submittedByEmail: string | null },
+): Promise<void> {
+  const { data: row, error } = await db
+    .from("transactions")
+    .select("id, type, status, approved_at, created_at, austrac_reported_at")
+    .eq("id", args.transactionId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row || row.status !== "approved") throw new Error("Only an approved transaction can be marked as reported.");
+  if (row.austrac_reported_at) throw new Error("This transaction is already marked as reported.");
+
+  const parties = await loadDirectSettlementParties(db, [args.transactionId]);
+  if (!parties.get(args.transactionId)?.needsDataEntry) throw new Error("This transaction fits the spreadsheet. Export it instead.");
+
+  await recordAustracReportBatch(db, {
+    reportType: row.type === AUSTRAC_TRANSACTION_TYPE.incoming ? "incoming" : "outgoing",
+    transactionIds: [args.transactionId],
+    referenceDates: [row.approved_at ?? row.created_at],
+    fileName: "Typed into AUSTRAC Online",
+    submittedById: args.submittedById,
+    submittedByEmail: args.submittedByEmail,
+  });
 }
 
 export async function revertAustracReportBatch(

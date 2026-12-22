@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, Download, ExternalLink, Mail, RefreshCw, Trash2 } from "lucide-react";
-import { deleteAdminRequest, getAdminRequest, getMyRequest, getRequestBankAccounts, mutateAdminRequest, mutateMyRequest, retryAdminRequestEmail } from "@/app/actions/request.actions";
+import { approveRequestWithMatch, deleteAdminRequest, getAdminRequest, getMyRequest, getRequestBankAccounts, mutateAdminRequest, mutateMyRequest, retryAdminRequestEmail } from "@/app/actions/request.actions";
+import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, MatchChooser, MatchFundingRows, MatchLoadNotice, MatchPayout, matchPaymentChecks, matchPayoutAmount, MatchPayoutBadge, matchPayoutBlocked, receiptAccounts, useRequestMatch } from "./RequestMatchPanels";
 import type { ExchangeRequest, RequestCommand, RequestDetail, RequestMutationInput } from "@/lib/requests/types";
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
 import { requestDate, requestLabel, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
@@ -137,6 +138,11 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const [savedDeposit, setSavedDeposit] = useState<{ requestId: string; amount: number; currency: "AUD" | "IRT"; version: number } | null>(null);
   const [retryingEmail, setRetryingEmail] = useState<string | null>(null);
   const [finalRecipient, setFinalRecipient] = useState<string | null>(null);
+  // Direct settlement: undefined = the recommended (first) option; null = no match.
+  const [matchChoice, setMatchChoice] = useState<number | null | undefined>(undefined);
+  const [ownAccount, setOwnAccount] = useState("");
+  const [shortfallAccount, setShortfallAccount] = useState("");
+  const [arrivalConfirmed, setArrivalConfirmed] = useState(false);
   const emailRetryPending = useRef(false);
   const pending = useRef(false);
   const attempt = useRef<{ signature: string; key: string; expectedVersion: number } | null>(null);
@@ -214,7 +220,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
     }).catch(() => setError("Could not load bank accounts."));
   }, [admin]);
 
-  useEffect(() => { setConfirmed(false); }, [detail?.request.version]);
+  useEffect(() => { setConfirmed(false); setArrivalConfirmed(false); }, [detail?.request.version]);
   useEffect(() => { if (validation?.field === "submission") document.getElementById("request-form-feedback")?.focus(); }, [validation]);
 
   async function retryEmail(deliveryId: string) {
@@ -254,7 +260,12 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       if (showAccountingTerms && !isMoney(Number(accountingRateValue), 100_000_000)) return invalid("accounting-rate", "Enter the exchange rate in Toman per AUD.");
       if (!fundingAccount) return invalid("funding-account", fa ? "حسابی که وجه در آن تسویه شده را انتخاب کنید." : `Select the ${currencyLabel(fundingCurrency)} account that received the cleared deposit.`);
     }
-    if (currentAction === "finalize_funds") {
+    if (currentAction === "finalize_funds" && matchedFunding) {
+      if (!accountingFeeValue.trim() || !(Number(accountingFeeValue) === 0 || isMoney(Number(accountingFeeValue), 100_000))) return invalid("accounting-fee", "Enter a valid fee in AUD (0 or more).");
+      if (!isExchangeRate(Number(accountingRateValue))) return invalid("accounting-rate", "Enter a valid exchange rate.");
+      if (matched?.ownLeg && !ownAccount) return invalid("own-account", "Select the account that received the transfer to our account.");
+    }
+    if (currentAction === "finalize_funds" && !matchedFunding) {
       if (!isMoney(Number(finalFundingValue)) || (expectedCurrency === "IRT" && !Number.isInteger(Number(finalFundingValue)))) return invalid("final-funding", fa ? "مبلغ نهایی پرداخت مشتری را وارد کنید؛ تومان بدون اعشار است." : "Enter the final customer payment; Toman must be a whole number.");
       if (!isMoney(Number(finalRecipientValue)) || (detail.request.quote.recipient_currency === "IRT" && !Number.isInteger(Number(finalRecipientValue)))) return invalid("final-recipient", fa ? "مبلغ نهایی دریافتی گیرنده را وارد کنید؛ تومان بدون اعشار است." : "Enter the final recipient amount; Toman must be a whole number.");
       if (!fundingAccountValue) return invalid("funding-account", fa ? "حساب دریافت‌کننده را انتخاب کنید." : "Select the account that received the customer payment.");
@@ -262,7 +273,10 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       if (!isExchangeRate(Number(accountingRateValue))) return invalid("accounting-rate", "Enter a valid exchange rate.");
     }
     if (currentAction === "resume_funded_request" && !honourQuote) return invalid("honour-quote", fa ? "پس از بررسی، نرخ پذیرفته‌شده را تأیید کنید." : "Confirm the accepted quote after completing the checks.");
-    if (["complete", "reconcile_complete"].includes(currentAction)) {
+    if (matchedPayout && (matched?.shortfall ?? 0) > 0 && !shortfallAccount) return invalid("shortfall-account", "Select the account you paid the rest from.");
+    if (payoutBlocked) return invalid("confirmation", matchLoading ? "Wait until the match check finishes." : "Complete this request after the other customer's payment is verified.");
+    if (approvalBlocked) return invalid("confirmation", matchLoading ? "Wait until the match check finishes." : "Approve this request after the matched Toman payment is verified.");
+    if (["complete", "reconcile_complete"].includes(currentAction) && !matchedPayout) {
       if (!payerAccount) return invalid("payer-account", "Select the account used for the recipient payment.");
       if (!receiverAccount) return invalid("receiver-account", "Select the account that collected the customer funds.");
       if (payerAccount === receiverAccount) return invalid("receiver-account", "Choose the separate collection account.");
@@ -272,6 +286,8 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       if (!refundAccount) return invalid("refund-account", "Select the account debited for the refund.");
     }
     if (messageRequired && (message.trim().length < 3 || message.trim().length > 2000)) return invalid("action-message", fa ? "دلیل یا پیام را با حداقل سه نویسه وارد کنید." : "Enter a message or reason of at least 3 characters.");
+    if (matchedFunding && !confirmed) return invalid("confirmation", "Check the amounts and the payer's name on every receipt, then tick the first box.");
+    if (matchedFunding && !arrivalConfirmed) return invalid("arrival", "Ask if the money arrived, then tick the second box.");
     if (!confirmed) return invalid("confirmation", currentAction === "confirm_funds" ? (fa ? "وجه تسویه‌شده را در حساب بانکی بررسی کرده و گزینه تأیید را انتخاب کنید." : "Check the bank account, then tick the cleared-funds verification.") : (fa ? "پس از بررسی، گزینه تأیید را انتخاب کنید." : "Review the details, then tick the approval confirmation."));
     setValidation(null);
     const submittedAction = currentAction;
@@ -280,20 +296,30 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
     const submittedAmount = Number(receivedAmountValue);
     if (submittedAction === "confirm_funds") { payload.received_amount = submittedAmount; payload.received_currency = fundingCurrency; payload.receiver_account_id = fundingAccount; }
     if (submittedAction === "confirm_funds" && showAccountingTerms) { payload.accounting_fee_aud = Number(accountingFeeValue); payload.accounting_rate = Number(accountingRateValue); }
-    if (submittedAction === "finalize_funds") {
+    if (submittedAction === "finalize_funds" && matchedFunding) {
+      payload.direct_settlement = true; payload.payer_name_checked = confirmed; payload.arrival_confirmed = arrivalConfirmed;
+      if (matched?.ownLeg) payload.own_account_id = ownAccount;
+      payload.accounting_fee_aud = Number(accountingFeeValue); payload.accounting_rate = Number(accountingRateValue);
+    }
+    if (submittedAction === "finalize_funds" && !matchedFunding) {
       payload.final_funding_total = Number(finalFundingValue); payload.final_recipient_amount = Number(finalRecipientValue);
       payload.receiver_account_id = fundingAccountValue;
       payload.accounting_fee_aud = Number(accountingFeeValue); payload.accounting_rate = Number(accountingRateValue);
     }
     if (submittedAction === "resume_funded_request") payload.honour_quote = honourQuote;
-    if (["complete", "reconcile_complete"].includes(submittedAction)) { payload.payer_account_id = payerAccount; payload.receiver_account_id = receiverAccount; payload.transfer_method = transferMethod; }
+    if (["complete", "reconcile_complete"].includes(submittedAction) && matchedPayout) { payload.direct_settlement = true; if ((matched?.shortfall ?? 0) > 0) payload.shortfall_account_id = shortfallAccount; }
+    if (["complete", "reconcile_complete"].includes(submittedAction) && !matchedPayout) { payload.payer_account_id = payerAccount; payload.receiver_account_id = receiverAccount; payload.transfer_method = transferMethod; }
     if (submittedAction === "confirm_refund") { payload.refund_kind = activeRefundKind; payload.refund_reference = refundReference.trim(); payload.payer_account_id = refundAccount; }
     const input = { requestId: id, action: submittedAction, payload, ...(admin ? { sendEmail } : {}) };
-    const signature = JSON.stringify(input);
+    const chosenMatch = submittedAction === "await_funds" && selectedMatch !== null ? matchContext?.options[selectedMatch] ?? null : null;
+    const signature = JSON.stringify({ ...input, match: chosenMatch?.counterpartIds ?? null });
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID(), expectedVersion: detail.request.version };
     pending.current = true; setBusy(true); setError(""); setNotice("");
     try {
-      const result = await (admin ? mutateAdminRequest : mutateMyRequest)({ ...input, commandKey: attempt.current.key, expectedVersion: attempt.current.expectedVersion });
+      const result = chosenMatch
+        ? await approveRequestWithMatch({ requestId: id, expectedVersion: attempt.current.expectedVersion, commandKey: attempt.current.key, sendEmail, counterpartIds: chosenMatch.counterpartIds,
+          expectedLegs: chosenMatch.legs.map(leg => ({ payerRequestId: leg.payerRequestId, payeeRequestId: leg.payeeRequestId, currency: leg.currency, amount: leg.amount })) })
+        : await (admin ? mutateAdminRequest : mutateMyRequest)({ ...input, commandKey: attempt.current.key, expectedVersion: attempt.current.expectedVersion });
       if (result.error) {
         if (isRequestConflict(result)) {
           conflictedVersion.current = { requestId: id, version: attempt.current.expectedVersion };
@@ -312,10 +338,11 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           ...current, request: updated,
           ...(submittedAction === "finalize_funds" ? { payments: [] } : {}),
         } : current);
-        attempt.current = null; setAction(""); setMessage(""); setConfirmed(false); setHonourQuote(false);
+        attempt.current = null; setAction(""); setMessage(""); setConfirmed(false); setArrivalConfirmed(false); setHonourQuote(false);
         setReceivedAmount(null); setAccountingFee(null); setAccountingRate(null); setPayerAccount(""); setReceiverAccount(""); setFundingAccount(""); setRefundAccount(""); setRefundReference("");
         setDifferentCurrency(false); setSeparateDeposit(false); setReceivedCurrency("");
-        setFinalRecipient(null);
+        setFinalRecipient(null); setMatchChoice(undefined); setOwnAccount(""); setShortfallAccount("");
+        if (admin) void reloadMatch();
         if (submittedAction === "confirm_funds") {
           setSavedDeposit({ requestId: updated.id, amount: submittedAmount, currency: fundingCurrency, version: updated.version });
           const outstanding = Math.max(0, Number(updated.quote.funding_total) - Number(updated.funding_received));
@@ -348,6 +375,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
 
   const request = detail?.request;
   const compliance = useRequestCompliance(admin ? id : undefined, request?.version, admin);
+  const { context: matchContext, error: matchError, reload: reloadMatch } = useRequestMatch(admin ? id : undefined, request?.version, admin);
   const [complianceOpen, setComplianceOpen] = useState<boolean | null>(null);
   const showCompliance = complianceOpen ?? complianceNeedsAction(compliance);
   const openCompliance = () => {
@@ -357,12 +385,24 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const visibleSavedDeposit = savedDeposit?.requestId === request?.id ? savedDeposit : null;
   const payments = admin ? detail?.payments || [] : [];
   const hasMismatchedDeposit = payments.some(payment => !payment.excluded && payment.currency !== request?.quote.funding_currency) || !!(visibleSavedDeposit && visibleSavedDeposit.currency !== request?.quote.funding_currency);
-  const commands = request ? allowedCommands(request, admin, payments.length > 0).filter(command => !(hasMismatchedDeposit && ["await_funds", "resume_funded_request"].includes(command))) : [];
+  const matched = admin && request ? activeMatchFor(matchContext, request.id) : null;
+  // Another customer pays this recipient, so our received AUD can be neither re-entered nor returned.
+  const matchedPrefunded = !!matched?.active && matched.me.prefunded;
+  const commands = request ? allowedCommands(request, admin, payments.length > 0).filter(command => !(matchedPrefunded && ["finalize_funds", "reject"].includes(command))).filter(command => !(hasMismatchedDeposit && ["await_funds", "resume_funded_request"].includes(command)) && !(command === "cancel" && detail?.cancelLocked)) : [];
   const recommended = admin && request ? recommendedCommand(request, commands) : undefined;
   const selectedAction = commands.includes(action as RequestCommand) ? action : recommended || "";
   const currentAction = selectedAction === "confirm_funds" && hasMismatchedDeposit && !separateDeposit ? "" : selectedAction;
   const otherCommands = commands.filter(command => command !== recommended && !(command === "confirm_funds" && hasMismatchedDeposit));
   const referenceRequired = currentAction === "confirm_funds";
+  const matchedFunding = !!matched?.active && currentAction === "finalize_funds";
+  const matchedPayout = !!matched?.active && ["complete", "reconcile_complete"].includes(currentAction);
+  const selectedMatch = admin && currentAction === "await_funds" && request && !request.payment_approved_at && !matched && matchContext?.options.length
+    ? (matchChoice === undefined ? 0 : matchChoice) : null;
+  const directPayout = admin && request ? matchPayoutAmount(matchContext, request) : null;
+  const matchLoading = admin && !matchContext && !matchError;
+  const approvalBlocked = admin && currentAction === "await_funds" && (matchLoading || matchApprovalBlocked(matchContext, id));
+  // A payout is never confirmed while a match may exist that we have not loaded, or its payer has not paid.
+  const payoutBlocked = admin && ["complete", "reconcile_complete"].includes(currentAction) && (matchLoading || matchPayoutBlocked(matchContext, id));
   const expectedCurrency = request?.quote.funding_currency || "AUD";
   const fundingCurrency = differentCurrency ? receivedCurrency || (expectedCurrency === "AUD" ? "IRT" : "AUD") : expectedCurrency;
   const currencyLabel = (currency: "AUD" | "IRT") => currency === "AUD" ? "AUD" : "Toman (IRT)";
@@ -397,7 +437,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const fieldValidation = (field: string) => ({ "aria-invalid": validation?.field === field || undefined, "aria-describedby": validation?.field === field ? "request-form-feedback" : undefined });
   const chooseAction = (command: RequestCommand) => {
     if (!request) return;
-    setAction(command); setConfirmed(false); setHonourQuote(false); setNotice(""); setMessage(""); setSendEmail(false);
+    setAction(command); setConfirmed(false); setArrivalConfirmed(false); setHonourQuote(false); setNotice(""); setMessage(""); setSendEmail(false);
     setFinalRecipient(null);
     setValidation(null); setDifferentCurrency(false); setSeparateDeposit(command === "confirm_funds" && hasMismatchedDeposit);
     setReceivedAmount(command === "confirm_funds" && hasMismatchedDeposit ? "" : null); setAccountingFee(null); setAccountingRate(null);
@@ -436,8 +476,19 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       <fieldset disabled={busy} className={workspace.fieldset}>
         <div className={workspace.actionHeading}>{admin && <span className={workspace.kicker}>Next step</span>}<h2>{actionTitle}</h2></div>
         {currentAction === "reopen" && <p className={workspace.actionNote}>{fa ? "درخواست با همان مبالغ، نرخ و رسیدها به مرحلهٔ بررسی برمی‌گردد. سپس می‌توانید تأیید درخواست و بررسی پرداخت را ادامه دهید." : "Return this request to review with its existing amounts, rate and receipts. You can then continue approval and payment verification."}</p>}
+        {currentAction === "await_funds" && admin && <MatchLoadNotice loading={matchLoading} error={matchError} onRetry={() => void reloadMatch()} />}
+        {currentAction === "await_funds" && admin && <MatchChooser context={matchContext} request={request} value={selectedMatch} onChange={value => { setMatchChoice(value); setConfirmed(false); }} disabled={busy} />}
+        {currentAction === "await_funds" && admin && <MatchApprovalNotice context={matchContext} request={request} />}
         {currentAction === "await_funds" && <div className={workspace.approvalSummary}><span>{request.quote.sender_snapshot.name}</span><strong>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}<ArrowRight size={16} />{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</strong></div>}
-        {currentAction === "finalize_funds" && <>
+        {matchedFunding && <>
+          <div className={workspace.paymentDirection}><div><span>Incoming from customer</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>
+          <MatchFundingRows context={matchContext} request={request} receipts={detail?.receipts || []} accounts={accounts} ownAccount={ownAccount} onOwnAccount={value => { setOwnAccount(value); setConfirmed(false); }} disabled={busy} invalid={validation?.field === "own-account"} />
+          <div className={styles.fields}>
+            <label className={styles.field}>{fa ? "کارمزد" : "Transfer fee"} (AUD)<input id="request-accounting-fee" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingFeeValue, locale)} onChange={event => { setAccountingFee(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-fee")} /></label>
+            <label className={styles.field}>{fa ? "نرخ تبدیل (تومان)" : "Exchange rate (Toman)"}<input id="request-accounting-rate" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingRateValue, locale)} onChange={event => { setAccountingRate(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-rate")} /></label>
+          </div>
+        </>}
+        {currentAction === "finalize_funds" && !matchedFunding && <>
           <div className={workspace.paymentDirection}><div><span>Incoming from customer</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>
           {(detail?.receipts.length || 0) > 0 && <div className={workspace.evidenceReview}><RequestReceiptUpload request={request} receipts={detail?.receipts || []} admin locale={locale} onUploaded={refresh} /></div>}
           <div className={styles.fields}>
@@ -468,7 +519,10 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           <details className={workspace.depositException}><summary>Deposit arrived in another currency</summary><label className={styles.checkbox}><input type="checkbox" checked={differentCurrency} onChange={event => { setDifferentCurrency(event.target.checked); setReceivedCurrency(expectedCurrency === "AUD" ? "IRT" : "AUD"); setReceivedAmount(null); setFundingAccount(""); setConfirmed(false); setValidation(null); }} /><span>Record an actual {currencyLabel(expectedCurrency === "AUD" ? "IRT" : "AUD")} deposit for administrator review</span></label>{differentCurrency && <p className={workspace.actionNote}>This records the deposit in its actual currency. It does not confirm the expected {currencyLabel(expectedCurrency)} payment.</p>}</details>
         </>}
         {currentAction === "resume_funded_request" && <label className={styles.checkbox}><input id="request-honour-quote" type="checkbox" required checked={honourQuote} onChange={event => setHonourQuote(event.target.checked)} {...fieldValidation("honour-quote")} /><span>Checks complete. Honour the accepted quote and release the confirmed funds for processing. *</span></label>}
-        {["complete", "reconcile_complete"].includes(currentAction) && <>
+        {["complete", "reconcile_complete"].includes(currentAction) && admin && <MatchLoadNotice payout loading={matchLoading} error={matchError} onRetry={() => void reloadMatch()} />}
+        {currentAction === "reconcile_complete" && admin && !matched && <MatchApprovalNotice context={matchContext} request={request} />}
+        {matchedPayout && <MatchPayout context={matchContext} request={request} accounts={accounts} shortfallAccount={shortfallAccount} onShortfallAccount={value => { setShortfallAccount(value); setConfirmed(false); }} disabled={busy} invalid={validation?.field === "shortfall-account"} />}
+        {["complete", "reconcile_complete"].includes(currentAction) && !matchedPayout && <>
           <div className={styles.fields}>{accountSelect("payer-account", "Payout account", payerAccount, setPayerAccount, request.quote.recipient_currency)}{accountSelect("receiver-account", "Collection account", receiverAccount, setReceiverAccount, request.quote.funding_currency)}</div>
           <div className={`${styles.field} ${workspace.selectField}`}><span>Transfer method *</span><SelectBox ariaLabel="Transfer method" dir="ltr" value={transferMethod} onChange={value => setTransferMethod(value as typeof transferMethod)} disabled={busy} labeledOptions={[{ value: "free", label: "Free transfer" }, { value: "pol", label: "Pol" }, { value: "paya", label: "Paya" }, { value: "satna", label: "Satna" }]} /></div>
         </>}
@@ -479,9 +533,12 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         </>}
         {messageRequired && <label className={styles.field}>{currentAction === "reopen" ? (fa ? "دلیل بازگشایی (یادداشت داخلی)" : "Reason for reopening (internal note)") : currentAction === "record_uncertain_payout" ? "Internal reconciliation note" : admin ? "Message to customer" : (fa ? "دلیل" : "Reason")} *<textarea id="request-action-message" value={message} onChange={event => setMessage(event.target.value)} required minLength={3} maxLength={2000} rows={2} dir="auto" {...fieldValidation("action-message")} /></label>}
         {admin && <label className={`${styles.checkbox} ${workspace.emailChoice}`}><input type="checkbox" checked={sendEmail} onChange={event => setSendEmail(event.target.checked)} /><Mail size={16} aria-hidden="true" /><span>{fa ? "ارسال ایمیل به مشتری" : "Send email to customer"}</span></label>}
-        <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required {...fieldValidation("confirmation")} /><span>{currentAction === "reopen" ? (fa ? "بازگشایی این درخواست با همان مبالغ و نرخ را برای ادامهٔ بررسی تأیید می‌کنم." : "I confirm reopening this request at its existing amounts and rate for further review.") : currentAction === "finalize_funds" ? (fa ? "پرداخت مشتری و مبالغ نهایی را بررسی و تأیید می‌کنم." : "I verified the customer payment and approve these final amounts.") : currentAction === "cancel" ? (fa ? "لغو را تأیید می‌کنم؛ بازپرداخت جداگانه پیگیری می‌شود." : "Confirm cancellation; any refund is tracked separately.") : currentAction === "confirm_funds" ? `I verified cleared funds in the bank account: the entered amount and ${currencyLabel(fundingCurrency)} currency.` : ["complete", "reconcile_complete"].includes(currentAction) ? "I verified the destination account, amount and successful settlement." : currentAction === "confirm_refund" ? "I verified the returned funds in the original currency." : (fa ? "اطلاعات را بررسی و تأیید می‌کنم." : "I checked and approve the request details.")} *</span></label>
+        {matchedFunding ? <>
+          <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required {...fieldValidation("confirmation")} /><span>{matchPaymentChecks(matched).payer} *</span></label>
+          <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-arrival" type="checkbox" checked={arrivalConfirmed} onChange={event => setArrivalConfirmed(event.target.checked)} required {...fieldValidation("arrival")} /><span>{matchPaymentChecks(matched).arrival} *</span></label>
+        </> : <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required {...fieldValidation("confirmation")} /><span>{currentAction === "reopen" ? (fa ? "بازگشایی این درخواست با همان مبالغ و نرخ را برای ادامهٔ بررسی تأیید می‌کنم." : "I confirm reopening this request at its existing amounts and rate for further review.") : currentAction === "finalize_funds" ? (fa ? "پرداخت مشتری و مبالغ نهایی را بررسی و تأیید می‌کنم." : "I verified the customer payment and approve these final amounts.") : currentAction === "cancel" ? (fa ? "لغو را تأیید می‌کنم؛ بازپرداخت جداگانه پیگیری می‌شود." : "Confirm cancellation; any refund is tracked separately.") : currentAction === "confirm_funds" ? `I verified cleared funds in the bank account: the entered amount and ${currencyLabel(fundingCurrency)} currency.` : ["complete", "reconcile_complete"].includes(currentAction) ? "I verified the destination account, amount and successful settlement." : currentAction === "confirm_refund" ? "I verified the returned funds in the original currency." : (fa ? "اطلاعات را بررسی و تأیید می‌کنم." : "I checked and approve the request details.")} *</span></label>}
         {validation && <p id="request-form-feedback" className={workspace.formFeedback} role="alert" tabIndex={-1}>{validation.message}</p>}
-        <div className={styles.actions}><button className={["cancel", "reject"].includes(currentAction) ? styles.danger : styles.button} type="submit" disabled={busy}>{busy ? (fa ? "در حال ثبت…" : "Saving…") : referenceRequired && fundingCurrency !== expectedCurrency ? "Record deposit for review" : actionLabel(currentAction)}</button>{(currentAction !== recommended || separateDeposit) && <button type="button" className={workspace.textButton} onClick={() => { setAction(""); setSeparateDeposit(false); setConfirmed(false); setValidation(null); }}>{fa ? "انصراف" : "Back"}</button>}</div>
+        <div className={styles.actions}><button className={["cancel", "reject"].includes(currentAction) ? styles.danger : styles.button} type="submit" disabled={busy || approvalBlocked || payoutBlocked}>{busy ? (fa ? "در حال ثبت…" : "Saving…") : selectedMatch !== null && currentAction === "await_funds" ? "Approve with match" : referenceRequired && fundingCurrency !== expectedCurrency ? "Record deposit for review" : actionLabel(currentAction)}</button>{(currentAction !== recommended || separateDeposit) && <button type="button" className={workspace.textButton} onClick={() => { setAction(""); setSeparateDeposit(false); setConfirmed(false); setValidation(null); }}>{fa ? "انصراف" : "Back"}</button>}</div>
       </fieldset>
     </form>}
     {otherCommands.length > 0 && (admin ? <details className={workspace.exceptionActions}><summary>{fa ? "سایر اقدامات" : "Other actions"}<ChevronDown size={14} /></summary><div className={workspace.actionChoices}>{otherCommands.map(command => <button key={command} type="button" className={workspace.actionChoice} aria-pressed={currentAction === command} disabled={busy} onClick={() => chooseAction(command)}>{actionLabel(command)}</button>)}</div></details> : <div className={customer.actionChoices}>{otherCommands.filter(command => command !== currentAction).map(command => <DashboardButton key={command} tone="secondary" type="button" className={command === "cancel" ? customer.cancelChoice : undefined} disabled={busy} onClick={() => chooseAction(command)}>{actionLabel(command)}</DashboardButton>)}</div>)}
@@ -545,13 +602,17 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           </section>}
           {actionPanel && <section className={`${styles.card} ${workspace.approvalCard}`}>{!currentAction && <div className={workspace.waitingAdmin}><Clock3 size={24} /><h2>{isRequestTerminal(request.status) ? requestStageLabel(request, locale) : journey?.customerActionRequired ? "Waiting for customer response" : hasMismatchedDeposit ? "Review recorded deposit" : journey?.fundsReceived || request.action_required ? "Admin review required" : "Waiting for customer receipt"}</h2></div>}{actionPanel}</section>}
           {request.status === "completed" && <section className={`${styles.card} ${workspace.receiptReady}`}><div><Check size={20} /><h2>Transfer completed</h2></div><a className={styles.button} href={`/api/requests/${request.id}/receipt`} target="_blank" rel="noopener noreferrer"><Download size={17} />Final receipt</a></section>}
-          {!["confirm_funds", "finalize_funds"].includes(currentAction) && detail.receipts.length > 0 && <RequestReceiptUpload request={request} receipts={detail.receipts} admin locale={locale} onUploaded={refresh} />}
+          {!["confirm_funds", "finalize_funds"].includes(currentAction) && detail.receipts.length > 0 && <RequestReceiptUpload request={request} receipts={detail.receipts} accountOf={receiptAccounts(matchContext, request.id)} admin locale={locale} onUploaded={refresh} />}
           <RequestConversation requestId={id} version={request.version} messages={messages} admin locale={locale} disabled={busy} onUpdated={refresh} onSendingChange={sending => { pending.current = sending; setBusy(sending); }} />
         </div>
         <div className={`${workspace.column} ${workspace.sideColumn}`}>
+          <MatchCard context={matchContext} request={request} onChanged={() => { void reloadMatch(); void refresh(); }} />
           <section className={`${styles.card} ${workspace.payoutCard}`} aria-labelledby="request-payout-title">
             <div className={workspace.cardHeading}><h2 id="request-payout-title">Payout details</h2><span className={styles.badge}>{request.quote.institution_name ? "Institution payment" : request.quote.recipient_currency === "AUD" ? "AUD bank transfer" : "Toman bank transfer"}</span></div>
-            <div className={workspace.payoutAmount}><div><span>Amount to send</span><strong><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></strong></div><AdminCopyButton value={payoutAmount} label="amount to send" /></div>
+            <MatchPayoutBadge context={matchContext} request={request} />
+            {directPayout
+              ? <div className={workspace.payoutAmount}><div><span>{directPayout.toSend > 0 ? "We send only the rest" : "Nothing for us to send"}</span><strong><bdi>{requestMoney(directPayout.toSend, request.quote.recipient_currency, locale)}</bdi></strong></div>{directPayout.toSend > 0 && <AdminCopyButton value={request.quote.recipient_currency === "AUD" ? directPayout.toSend.toFixed(2) : String(Math.round(directPayout.toSend))} label="amount to send" />}</div>
+              : <div className={workspace.payoutAmount}><div><span>Amount to send</span><strong><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></strong></div><AdminCopyButton value={payoutAmount} label="amount to send" /></div>}
             <dl className={workspace.copyList}>
               <AdminCopyRow label={request.quote.institution_name ? "Institution" : "Recipient name"} value={recipientName} />
               {snapshotText("bank_name") && <AdminCopyRow label="Bank" value={snapshotText("bank_name")} copy={false} />}
@@ -594,14 +655,15 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         <RequestProgress request={request} events={detail.events} locale={locale} refreshing={refreshing || busy} onRefresh={() => void refresh()} />
         <div className={`${workspace.customerLayout} ${customer.layout}`}>
           <div className={`${workspace.column} ${customer.column}`}>
-            {journey?.canPay && !journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} />}
-            <RequestReceiptUpload request={request} receipts={detail.receipts || []} locale={locale} onUploaded={refresh} />
+            {journey?.canPay && !journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} legs={detail.paymentLegs} receipts={detail.receipts} onUploaded={refresh} />}
+            {/* With several accounts, each upload sits under its own account in the payment card. */}
+            {!(journey?.canPay && !journey.receiptSubmitted && (detail.paymentLegs?.length || 0) > 1) && <RequestReceiptUpload request={request} receipts={detail.receipts || []} locale={locale} onUploaded={refresh} />}
             <RequestConversation requestId={id} version={request.version} messages={messages} locale={locale} disabled={busy} onUpdated={refresh} onSendingChange={sending => { pending.current = sending; setBusy(sending); }} />
           </div>
           <div className={`${workspace.column} ${customer.column}`}>
             <RequestTransactionSummary request={request} locale={locale}/>
             <TelegramNotifications locale={locale} compact/>
-            {journey?.canPay && journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} />}
+            {journey?.canPay && journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} legs={detail.paymentLegs} receipts={detail.receipts} onUploaded={refresh} />}
             {actionPanel && <details className={`${customer.accordion} ${customer.exceptionPanel}`} open={Boolean(currentAction) || undefined}><summary><span>{fa ? "سایر اقدامات" : "Other actions"}</span><ChevronDown size={17} aria-hidden="true"/></summary><div className={customer.accordionBody}>{actionPanel}</div></details>}
           </div>
         </div>

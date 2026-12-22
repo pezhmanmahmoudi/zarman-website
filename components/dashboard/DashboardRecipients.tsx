@@ -32,7 +32,7 @@ function RecipientCard({ recipient, locale, shadeIndex, selected, onEdit, onDele
   const tail = accountTail(recipient);
   const nameId = `recipient-name-${recipient.id}`;
   const iconButton = "size-9 min-h-9 shrink-0 rounded-full p-0 text-[#8a8499]";
-  return <DashboardMagicCard tone={aud ? "amber" : "sky"} pointerEffect={false} motionEnabled={false} className={cn("h-full", selected && "ring-2 ring-[#635bff]/25")} contentClassName="flex h-full flex-col p-4 sm:p-5"
+  return <DashboardMagicCard tone={aud ? "amber" : "sky"} motionEnabled={false} className={cn("h-full", selected && "ring-2 ring-[#635bff]/25")} contentClassName="flex h-full flex-col p-4 sm:p-5"
     style={{ background: palette.soft, borderColor: palette.border, boxShadow: `0 1px 2px #1a1a2e08, 0 14px 30px -26px ${palette.accent}66` }}>
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full border bg-white/85 px-2.5 py-1 text-[11px] font-semibold leading-4" style={{ color: palette.ink, borderColor: palette.border }}><span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: palette.accent }} />{aud ? text("AUD", "دلار") : text("Toman", "تومان")}</span>

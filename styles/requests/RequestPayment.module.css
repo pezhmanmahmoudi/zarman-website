@@ -232,3 +232,23 @@
   .paymentNoticeIcon > :global([data-lottie-scene]) { width: 40px !important; height: 40px !important; }
   .paymentNoticeCopy > .paymentNoticeTitle { font-size: 15px; }
 }
+
+/* Direct settlement: several accounts, each with its own amount (Dec 2026). */
+.amountValue{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.legGroups{display:grid;gap:26px;margin-bottom:22px}
+.legGroup{display:grid;gap:10px}
+.legGroup+.legGroup{padding-top:26px;border-top:2px solid #cfcaf2}
+.legAmount{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f4f3ff;border:1px solid #d9d6ff;border-radius:16px;padding:12px 14px}
+.legAmount span{color:#626a76;font-size:12px}
+.legAmount strong{color:#423ba9;font-size:18px;font-weight:650;margin-inline-start:auto}
+
+@media (max-width:480px){.legAmount{display:grid;grid-template-columns:minmax(0,1fr) auto}.legAmount span{grid-column:1/-1}.legAmount strong{margin-inline-start:0}}
+.rialNote{flex-basis:100%;grid-column:1/-1;color:#626a76;font-size:12px;font-weight:400;line-height:1.7;letter-spacing:0}
+.legTitle{display:flex;align-items:center;gap:10px;margin:0;color:#182027;font-size:16px;font-weight:650}
+.legNumber{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:#423ba9;color:#fff;font-size:15px;font-weight:700;line-height:1}
+.legUpload{display:grid;gap:12px;margin-top:4px}
+.legUpload>button{justify-self:start}
+.legUpload .receiptStatus>p{color:#17633a;font-weight:600}
+.legUpload .additionalReceipt{margin-block-start:0}
+.legUpload .receiptFiles{margin:0}
+.legUpload .receiptFiles li{border-top:0;padding:4px 0}

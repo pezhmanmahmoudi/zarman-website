@@ -1,4 +1,6 @@
 import ExcelJS from "exceljs";
+import type { DirectSettlementReportInfo } from "./direct-settlement-parties";
+import type { IranAccountHolder } from "./iran-account-holder";
 
 export const IFTI_DRA_OUT_SHEET_NAME = "IFTI-DRA OUT";
 
@@ -215,6 +217,10 @@ export type IftiSourceRecord = {
    * when the reviewer has not recorded the document in the verified profile fields.
    */
   kyc_submission?: { document_type?: string | null; details?: Record<string, unknown> | null } | null;
+  /** Another customer received the money or paid the beneficiary (direct settlement). */
+  direct_settlement?: DirectSettlementReportInfo | null;
+  /** Who holds the Iranian account this transaction went through. */
+  iran_account_holder?: IranAccountHolder | null;
 };
 
 type IdDocument = { type: string; other: string; number: string; issuer: string };
@@ -402,14 +408,22 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[64] = "Yes"; // accepting money or property
   row[65] = "Yes"; // sending the transfer instruction
 
-  // Person/organisation receiving the transfer instruction — Zarman's Iranian agent
-  row[87] = "ZARMAN EXCHANGE PTY LTD (AGENT) - Nahid BabaeiLakeh";
-  row[88] = "Unit 4, Manzariye Street";
-  row[89] = "Rasht";
-  row[90] = "Gilan";
-  row[92] = "IRAN, ISLAMIC REPUBLICOF";
+  // Person/organisation receiving the transfer instruction — the holder of the Iranian account that paid
+  const holder = record.iran_account_holder;
+  if (holder) [row[87], row[88], row[89], row[90], row[91], row[92]] = [holder.name, holder.address, holder.city, holder.state, holder.postcode, holder.country];
   row[93] = "Yes"; // distributing money or property
   row[94] = "No";  // no separate retail outlet
+
+  // Direct settlement: the customer's money went to, or the beneficiary was paid by, another customer.
+  const direct = record.direct_settlement;
+  if (direct?.accepting) {
+    if (direct.acceptsAll) row[64] = "No";
+    [row[66], row[67], row[68], row[69], row[70]] = [direct.accepting.name, direct.accepting.address, direct.accepting.city, direct.accepting.state, direct.accepting.postcode];
+  }
+  if (direct?.distributing) {
+    if (direct.distributesAll) row[93] = "No";
+    [row[95], row[96], row[97], row[98], row[99], row[100]] = [direct.distributing.name, direct.distributing.address, direct.distributing.city, direct.distributing.state, direct.distributing.postcode, direct.distributing.country];
+  }
 
   row[107] = asString(record.reason_for_transfer) || asString(record.source_of_funds);
   // Person completing this report — always Zarman's compliance officer
@@ -419,6 +433,11 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[111] = "info@zarman.com.au";
 
   return row;
+}
+
+/** The same report as a list of form fields, for typing it into AUSTRAC Online. */
+export function iftiDraOutgoingForm(record: IftiSourceRecord) {
+  return { sections: HEADER_GROUP_ROW, fields: HEADER_ROW, values: createDataRow(record) };
 }
 
 export async function generateIftiDraOutgoingWorkbook(records: IftiSourceRecord[]) {
