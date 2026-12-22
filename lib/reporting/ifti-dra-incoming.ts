@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import type { DirectSettlementReportInfo } from "./direct-settlement-parties";
+import type { IranAccountHolder } from "./iran-account-holder";
 import { OET_PROFILE, findPaymentInstitution, paymentInstitutions } from "../payments/institutions";
 
 export const IFTI_DRA_IN_SHEET_NAME = "IFTI-DRA IN";
@@ -214,6 +215,8 @@ export type IftiSourceRecord = {
   } | null;
   /** Another customer received the money or paid the beneficiary (direct settlement). */
   direct_settlement?: DirectSettlementReportInfo | null;
+  /** Who holds the Iranian account this transaction went through. */
+  iran_account_holder?: IranAccountHolder | null;
 };
 
 function normalizeDate(value?: string | null): Date | null {
@@ -405,12 +408,9 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[47] = paymentReceiver?.accountInstitution ? paymentReceiver.city : asString(recipient?.bank_city) || beneficiaryCity;
   row[48] = paymentReceiver?.accountInstitution ? paymentReceiver.country : beneficiaryCountry;
 
-  // Person/organisation accepting the transfer instruction from the ordering customer — Zarman's Iranian agent
-  row[49] = "ZARMAN EXCHANGE PTY LTD (AGENT) - Nahid BabaeiLakeh";
-  row[52] = "Unit 4, Manzariye Street";
-  row[53] = "Rasht";
-  row[54] = "Gilan";
-  row[56] = "IRAN, ISLAMIC REPUBLICOF";
+  // Person/organisation accepting the transfer instruction from the ordering customer — the holder of the Iranian account that received the money
+  const holder = record.iran_account_holder;
+  if (holder) [row[49], row[52], row[53], row[54], row[55], row[56]] = [holder.name, holder.address, holder.city, holder.state, holder.postcode, holder.country];
   row[62] = "";
   row[63] = "";
   row[64] = "";

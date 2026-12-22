@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import type { DirectSettlementReportInfo } from "./direct-settlement-parties";
+import type { IranAccountHolder } from "./iran-account-holder";
 
 export const IFTI_DRA_OUT_SHEET_NAME = "IFTI-DRA OUT";
 
@@ -218,6 +219,8 @@ export type IftiSourceRecord = {
   kyc_submission?: { document_type?: string | null; details?: Record<string, unknown> | null } | null;
   /** Another customer received the money or paid the beneficiary (direct settlement). */
   direct_settlement?: DirectSettlementReportInfo | null;
+  /** Who holds the Iranian account this transaction went through. */
+  iran_account_holder?: IranAccountHolder | null;
 };
 
 type IdDocument = { type: string; other: string; number: string; issuer: string };
@@ -405,12 +408,9 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[64] = "Yes"; // accepting money or property
   row[65] = "Yes"; // sending the transfer instruction
 
-  // Person/organisation receiving the transfer instruction — Zarman's Iranian agent
-  row[87] = "ZARMAN EXCHANGE PTY LTD (AGENT) - Nahid BabaeiLakeh";
-  row[88] = "Unit 4, Manzariye Street";
-  row[89] = "Rasht";
-  row[90] = "Gilan";
-  row[92] = "IRAN, ISLAMIC REPUBLICOF";
+  // Person/organisation receiving the transfer instruction — the holder of the Iranian account that paid
+  const holder = record.iran_account_holder;
+  if (holder) [row[87], row[88], row[89], row[90], row[91], row[92]] = [holder.name, holder.address, holder.city, holder.state, holder.postcode, holder.country];
   row[93] = "Yes"; // distributing money or property
   row[94] = "No";  // no separate retail outlet
 

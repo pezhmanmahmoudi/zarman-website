@@ -29,7 +29,7 @@ export type DirectSettlementReportInfo = {
 type Leg = { match_id: string; payer_request_id: string; payee_request_id: string | null; currency?: string | null; amount: number | string };
 type RequestRow = { id: string; transaction_id: string | null; user_id: string; quote: { recipient_id?: string | null; recipient_amount?: number | string; recipient_currency?: string } };
 type Query = PromiseLike<{ data: unknown[] | null; error: { code?: string; message?: string } | null }>;
-type Db = { from: (table: string) => { select: (columns: string) => { in: (column: string, values: string[]) => Query } } };
+export type Db = { from: (table: string) => { select: (columns: string) => { in: (column: string, values: string[]) => Query } } };
 
 const UNNAMED: ReportParty = { name: "", address: "", city: "", state: "", postcode: "", country: "" };
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
@@ -38,7 +38,7 @@ const missing = (error: { code?: string } | null) => ["42P01", "PGRST205", "PGRS
 // The ids travel in the URL, so a long list is read in parts.
 const IDS_PER_READ = 100;
 
-async function rowsIn<T>(db: Db, table: string, columns: string, column: string, values: string[]): Promise<T[] | null> {
+export async function rowsIn<T>(db: Db, table: string, columns: string, column: string, values: string[]): Promise<T[] | null> {
   const parts = Array.from({ length: Math.ceil(values.length / IDS_PER_READ) }, (_, part) => values.slice(part * IDS_PER_READ, (part + 1) * IDS_PER_READ));
   const results = await Promise.all(parts.map(part => db.from(table).select(columns).in(column, part)));
   const rows: T[] = [];

@@ -20,7 +20,9 @@ function compile(path, imports = {}) {
   return compiled.exports;
 }
 const institutions = compile("lib/payments/institutions.ts");
-const { loadDirectSettlementParties } = compile("lib/reporting/direct-settlement-parties.ts");
+const settlementParties = compile("lib/reporting/direct-settlement-parties.ts");
+const { loadDirectSettlementParties } = settlementParties;
+const { loadIranAccountHolders, unknownHolderRefusal } = compile("lib/reporting/iran-account-holder.ts", { "./direct-settlement-parties": settlementParties });
 const dataEntry = compile("lib/reporting/ifti-data-entry.ts", { exceljs: ExcelJS });
 const outgoing = compile("lib/reporting/ifti-dra-outgoing.ts", { exceljs: ExcelJS, "../payments/institutions": institutions });
 const incoming = compile("lib/reporting/ifti-dra-incoming.ts", { exceljs: ExcelJS, "../payments/institutions": institutions });
@@ -136,4 +138,55 @@ test("two people with nothing on file still count as two", async () => {
   const legs = [{ match_id: "m1", payer_request_id: "ali", payee_request_id: "sara", amount: 1 }, { match_id: "m1", payer_request_id: "ali", payee_request_id: "omid", amount: 2 }];
   const parties = await loadDirectSettlementParties(database({ ...tables, exchange_request_match_legs: legs, exchange_requests: tables.exchange_requests.map(row => ({ ...row, quote: {} })) }), ids);
   assert.equal(parties.get("tx-ali").needsDataEntry, true); assert.equal(parties.get("tx-ali").accepting, null);
+});
+
+// Accounts and one trade per transaction, the way the live ledger records them.
+const ledgerTables = {
+  bank_accounts: [
+    { id: "blu", account_name: "Blu B_PM", currency: "IRT" }, { id: "melli", account_name: "Melli B_NB", currency: "IRT" }, { id: "refah", account_name: "Refah B_ZA", currency: "IRT" },
+    { id: "stg", account_name: "St. Business", currency: "AUD" }, { id: "transit", account_name: "Direct settlement (IRT)", currency: "IRT", direct_settlement: true },
+  ],
+  ledger: [
+    { id: "l1", transaction_id: "tx-blu", type: "buy_aud", entry_type: "trade", payer_account_id: "blu", receiver_account_id: "stg" },
+    { id: "l2", transaction_id: "tx-melli", type: "sell_aud", entry_type: "trade", payer_account_id: "stg", receiver_account_id: "melli" },
+    { id: "l3", transaction_id: "tx-refah", type: "buy_aud", entry_type: "trade", payer_account_id: "refah", receiver_account_id: "stg" },
+  ],
+};
+
+test("each report names the holder of the Iranian account that was used", async () => {
+  const { holders, unknown } = await loadIranAccountHolders(database(ledgerTables), ["tx-blu", "tx-melli"]);
+  assert.equal(unknown.size, 0);
+  const out = await reportRow(outgoing.generateIftiDraOutgoingWorkbook, "IFTI-DRA OUT", { id: "tx-blu", type: "buy_aud", iran_account_holder: holders.get("tx-blu") });
+  assert.deepEqual([87, 88, 89, 90, 91, 92].map(out), ["Pezhman Mahmoudi", "Unit W2608 108 Donnison St", "GOSFORD", "NSW", "2250", "AUSTRALIA"]);
+  assert.equal(out(93), "Yes");
+  const into = await reportRow(incoming.generateIftiDraIncomingWorkbook, "IFTI-DRA IN", { id: "tx-melli", type: "sell_aud", iran_account_holder: holders.get("tx-melli") });
+  assert.match(into(49), /Nahid BabaeiLakeh$/); assert.equal(into(53), "Rasht"); assert.equal(into(56), "IRAN, ISLAMIC REPUBLICOF"); assert.equal(into(66), "Yes");
+});
+
+test("an account without a known holder, or no account at all, stops the export", async () => {
+  const { holders, unknown } = await loadIranAccountHolders(database(ledgerTables), ["tx-blu", "tx-refah", "tx-none"]);
+  assert.deepEqual([...holders.keys()], ["tx-blu"]);
+  assert.equal(unknownHolderRefusal([{ id: "tx-blu", reference_code: "ZE1" }], unknown), null);
+  assert.match(unknownHolderRefusal([{ id: "tx-blu", reference_code: "ZE1" }, { id: "tx-refah", reference_code: "ZE2" }, { id: "tx-none", reference_code: "ZE3" }], unknown),
+    /^ZE2 \(Refah B_ZA\), ZE3 \(no Iranian account in the ledger\): /);
+  const blank = await reportRow(outgoing.generateIftiDraOutgoingWorkbook, "IFTI-DRA OUT", { id: "tx-refah", type: "buy_aud" });
+  assert.equal(blank(87), "");
+});
+
+test("matched requests name the holder of our account that took or paid the rest", async () => {
+  const matched = {
+    ...tables, bank_accounts: ledgerTables.bank_accounts,
+    ledger: [
+      { id: "t1", transaction_id: "tx-ali", type: "sell_aud", entry_type: "trade", payer_account_id: "stg", receiver_account_id: "transit" },
+      { id: "t2", transaction_id: "tx-sara", type: "buy_aud", entry_type: "trade", payer_account_id: "transit", receiver_account_id: "stg" },
+      { id: "s2", transaction_id: null, type: "buy_aud", entry_type: "transfer", payer_account_id: "melli", receiver_account_id: "transit" },
+    ],
+    exchange_request_match_legs: tables.exchange_request_match_legs.map(leg => leg.payee_request_id ? leg : { ...leg, currency: "IRT", received_account_id: "melli" }),
+  };
+  const pair = ["tx-ali", "tx-sara"];
+  const first = await loadIranAccountHolders(database(matched), pair);
+  assert.match(first.holders.get("tx-ali").name, /Nahid/); assert.equal(first.holders.get("tx-sara").name, "Pezhman Mahmoudi");
+  const withRest = { ...matched, exchange_request_match_members: tables.exchange_request_match_members.map(row => row.request_id === "sara" ? { ...row, shortfall_ledger_id: "s2" } : row) };
+  assert.match((await loadIranAccountHolders(database(withRest), pair)).holders.get("tx-sara").name, /Nahid/);
+  await assert.rejects(loadIranAccountHolders(database(matched, { ledger: { code: "57014", message: "timeout" } }), pair), /timeout/);
 });

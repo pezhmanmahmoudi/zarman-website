@@ -8,6 +8,7 @@ import {
 } from "@/lib/reporting/ifti-dra-outgoing";
 import { recordAustracReportBatch } from "@/lib/reporting/austrac-compliance";
 import { loadDirectSettlementParties } from "@/lib/reporting/direct-settlement-parties";
+import { loadIranAccountHolders, unknownHolderRefusal } from "@/lib/reporting/iran-account-holder";
 import { generateDataEntryWorkbook, spreadsheetRefusal } from "@/lib/reporting/ifti-data-entry";
 
 const PRIVILEGED_ROLES = new Set(["admin", "supabase_admin", "service_role"]);
@@ -175,6 +176,16 @@ export async function POST(req: NextRequest) {
     for (const row of orderedRows) row.direct_settlement = parties.get(String(row.id)) ?? null;
   } catch {
     return NextResponse.json({ message: "Could not load direct settlement records." }, { status: 500 });
+  }
+
+  // The Iranian side names whoever holds the account that was used.
+  try {
+    const { holders, unknown } = await loadIranAccountHolders(db as never, orderedRows.map((row) => String(row.id)));
+    const missingHolder = unknownHolderRefusal(orderedRows, unknown);
+    if (missingHolder) return NextResponse.json({ message: missingHolder }, { status: 400 });
+    for (const row of orderedRows) row.iran_account_holder = holders.get(String(row.id)) ?? null;
+  } catch {
+    return NextResponse.json({ message: "Could not load the Iranian account of these transactions." }, { status: 500 });
   }
 
   // One transaction as a list to type into AUSTRAC Online. Nothing is marked as reported here.
