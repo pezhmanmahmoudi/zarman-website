@@ -31,7 +31,7 @@ const activity = compile("lib/dashboard/activity.ts", { "@/lib/requests/journey"
 const paging = compile("lib/dashboard/paging.ts");
 const conflicts = compile("lib/requests/conflicts.ts");
 const matching = compile("lib/requests/matching.ts");
-const matchReceipts = compile("lib/requests/match-receipts.ts");
+const matchReceipts = compile("lib/requests/match-receipts.ts", { "./matching": matching });
 
 test("reopen: admin server action uses the atomic RPC, rejects customers and requires a reason", async () => {
   const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 2, action: "reopen", sendEmail: false,
@@ -136,7 +136,8 @@ function harness(overrides = {}) {
     from(table) {
       const query = { table, filters: {}, operation: "read", value: undefined };
       const builder = {};
-      for (const name of ["gte", "not", "in", "is"]) builder[name] = () => builder;
+      for (const name of ["gte", "in", "is"]) builder[name] = () => builder;
+      builder.not = field => { if (field === "payment_approved_at") query.approvedOnly = true; return builder; };
       builder.limit = limit => { query.limit = limit; return builder; };
       builder.select = columns => { query.columns = columns; return builder; };
       builder.order = (column, options) => { query.order = { column, ...options }; return builder; };
@@ -151,6 +152,7 @@ function harness(overrides = {}) {
           state.inserts.push(query);
           return { data: { id: COMMAND, ...query.value, created_at: new Date().toISOString() }, error: null };
         }
+        if (state.tables?.[table]) { const data = state.tables[table](query); return { data: query.single && Array.isArray(data) ? data[0] ?? null : data, error: null }; }
         switch (table) {
           case "exchange_request_settings": return { data: { version: 1, settings: state.settings }, error: null };
           case "profiles": return { data: { id: CUSTOMER, first_name: "Test", last_name: "Customer", kyc_status: state.kyc }, error: null };
@@ -1140,4 +1142,30 @@ test("a direct settlement payment needs both checks, and they are on record befo
   const failed = harness({ admin: true, matchMember: member, insertErrors: { audit_logs: { message: "offline" } } });
   assert.match((await failed.actions.mutateAdminRequest(command(checks))).error, /nothing was saved/);
   assert.equal(failed.state.calls.some(call => call.rpc), false);
+});
+
+test("the match page names AUD payers whose payment is not confirmed, and the customer sees one transfer per account", async () => {
+  const reza = { full_name: "Reza Test", bank_name: "Bank Mellat", shaba_number: "IR" + "1".repeat(24) };
+  const anchor = { id: REQUEST, user_id: CUSTOMER, reference_code: "ZX1001", status: "submitted", version: 1, funding_status: "unpaid", funding_received: 0, service_tier: "standard", payment_approved_at: null, created_at: "2026-12-22T20:24:19Z",
+    payment_details: settings.payment_details_irt, quote: { funding_total: 300000000, funding_currency: "IRT", recipient_amount: 1588.14, recipient_currency: "AUD", applied_rate: 188000, sender_snapshot: { name: "Ali Test" },
+      recipient_snapshot: { account_name: "Neda Test", bsb: "062000", account_number: "11223344" } } };
+  const payer = (n, amount, toman, extra = {}) => ({ ...anchor, id: `30000000-0000-4000-8000-00000000001${n}`, user_id: OTHER, reference_code: `ZX200${n}`, status: "awaiting_funds", payment_approved_at: "2026-12-22T23:07:17Z", evidence_submitted_at: null,
+    quote: { funding_total: amount, funding_currency: "AUD", recipient_amount: toman, recipient_currency: "IRT", applied_rate: 184000, sender_snapshot: { name: "Sara Test" }, recipient_snapshot: reza }, ...extra });
+  const waiting = [payer(1, 545, 100280000), payer(2, 550, 100650000, { status: "under_review", evidence_submitted_at: "2026-12-22T23:10:00Z" }), payer(3, 700, 128000000, { service_tier: "priority" }), payer(4, 800, 146000000)];
+  // The fake database returns the approved, unpaid AUD requests only for the query that asks for them.
+  const h = harness({ admin: true, tables: { exchange_requests: query => query.single ? [anchor] : query.filters.funding_status === "unpaid" && query.filters["quote->>funding_currency"] === "AUD" && query.approvedOnly ? waiting : [],
+    exchange_request_match_members: query => query.filters.request_id || query.limit ? [] : [{ request_id: waiting[3].id }], bank_accounts: () => [] } });
+  const context = (await h.actions.getRequestMatchContext(REQUEST)).data;
+  assert.equal(context.options.length, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.toConfirm)), [
+    { requestId: waiting[1].id, reference: "ZX2002", name: "Sara Test", amount: 550, receiptSent: true },
+    { requestId: waiting[0].id, reference: "ZX2001", name: "Sara Test", amount: 545, receiptSent: false }], "receipts first; express and already used requests are left out");
+
+  const account = { account_name: "Reza Test", iban: "IR" + "1".repeat(24) };
+  const customer = harness({ request: { reference_code: "ZX1001", payment_approved_at: "2026-12-23T00:00:00Z", quote: anchor.quote }, matchMember: { match_id: OTHER, role: "anchor" }, tables: {
+    exchange_request_match_legs: () => [{ id: "leg-1", currency: "IRT", amount: 100650000, account_snapshot: account, payee_request_id: waiting[1].id }, { id: "leg-2", currency: "IRT", amount: 100280000, account_snapshot: account, payee_request_id: waiting[0].id },
+      { id: "leg-3", currency: "IRT", amount: 99070000, account_snapshot: settings.payment_details_irt, payee_request_id: null }],
+    exchange_request_match_leg_receipts: () => [{ leg_id: "leg-2", receipt_id: "receipt-1" }] } });
+  const detail = (await customer.actions.getMyRequest(REQUEST)).data;
+  assert.deepEqual(JSON.parse(JSON.stringify(detail.paymentLegs)).map(leg => [leg.id, leg.amount, leg.direct, leg.receiptIds]), [["leg-1", 200930000, true, ["receipt-1"]], ["leg-3", 99070000, false, []]]);
 });

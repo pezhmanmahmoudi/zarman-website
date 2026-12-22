@@ -25,7 +25,7 @@ function compile(file, dependencies = {}) {
 const receipts = compile("lib/requests/receipt.ts", { "./receipt-scene": compile("lib/requests/receipt-scene.ts") });
 const configuration = compile("lib/requests/notification-config.ts");
 const googleReview = compile("lib/google-review.ts");
-const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": configuration, "../google-review": googleReview, "./deposit-guide": compile("lib/requests/deposit-guide.ts") });
+const templates = compile("lib/requests/notification-template.ts", { "./receipt": receipts, "./notification-config": configuration, "../google-review": googleReview, "./matching": compile("lib/requests/matching.ts"), "./deposit-guide": compile("lib/requests/deposit-guide.ts") });
 const notifications = compile("lib/requests/notifications.ts", {
   "./receipt": receipts, "./notification-template": templates, "./notification-config": configuration,
   "@supabase/supabase-js": { createClient() { throw new Error("Live database connections forbidden in tests"); } },

@@ -1,4 +1,5 @@
-import type { CustomerPaymentLeg, ExchangeRequest } from "./types";
+import type { CustomerPaymentLeg, ExchangeRequest, FundingBankDetails } from "./types";
+import { sameAccountGroups } from "./matching";
 
 /**
  * A matched customer may pay several accounts, each with its own receipt. The database
@@ -25,13 +26,17 @@ export async function withMissingReceipts(source: unknown, requests: ExchangeReq
     if (error) { if (["42P01", "PGRST205"].includes(error.code || "")) return []; throw error; }
     return (data || []) as Row[];
   };
-  const legs = await read("exchange_request_match_legs", "id,match_id,payer_request_id", "payer_request_id", ids);
+  const legs = await read("exchange_request_match_legs", "id,match_id,payer_request_id,payee_request_id,account_snapshot", "payer_request_id", ids);
   const [matches, receipts] = await Promise.all([
     read("exchange_request_matches", "id,status", "id", [...new Set(legs.map(leg => String(leg.match_id)))]),
     read("exchange_request_match_leg_receipts", "leg_id", "leg_id", legs.map(leg => String(leg.id))),
   ]);
   const live = new Set(matches.filter(match => match.status !== "released").map(match => match.id));
   const received = new Set(receipts.map(receipt => receipt.leg_id));
-  return requests.map(request => receiptsMissing(legs.filter(leg => leg.payer_request_id === request.id && live.has(leg.match_id))
-    .map(leg => ({ receiptIds: received.has(leg.id) ? [String(leg.id)] : [] }))) ? stillPaying(request) : request);
+  return requests.map(request => {
+    const mine = legs.filter(leg => leg.payer_request_id === request.id && live.has(leg.match_id))
+      .map(leg => ({ id: leg.id, direct: !!leg.payee_request_id, account: (leg.account_snapshot ?? {}) as FundingBankDetails }));
+    return receiptsMissing(sameAccountGroups(mine, leg => leg.direct).map(group => ({ receiptIds: group.filter(leg => received.has(leg.id)).map(leg => String(leg.id)) })))
+      ? stillPaying(request) : request;
+  });
 }

@@ -1,5 +1,6 @@
 import { withoutTransactionCode } from "./deposit-guide";
 import { receiptAmount, validateRequestReceipt, type RequestCompletionReceiptSnapshot } from "./receipt";
+import { mergedLeg, sameAccountGroups } from "./matching";
 import { validNotificationEmail, validatedRequestSiteUrl } from "./notification-config";
 import { ZARMAN_GOOGLE_REVIEW_URL } from "../google-review";
 import type { FundingBankDetails } from "./types";
@@ -219,7 +220,8 @@ export function renderRequestNotification(
       ["bsb", "BSB"], ["account_number", "Account number"],
       ["iban", "IBAN"], ["card_number", "Card number"],
     ];
-    const legs = details?.payment_legs?.length ? details.payment_legs : null;
+    const legs = details?.payment_legs?.length
+      ? sameAccountGroups(details.payment_legs.map(leg => ({ ...leg, amount: Number(leg.amount) })), leg => leg.direct).map(mergedLeg) : null;
     const linesFor = (account?: FundingBankDetails | null) => bankLabels.flatMap(([key, label]) => account?.[key]?.trim() ? [`${label}: ${account[key]}`] : []);
     // Several accounts: each with its own amount. One account reads like the ordinary email.
     const bankLines = legs && legs.length > 1

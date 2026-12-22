@@ -6,6 +6,7 @@ import { Check, Clock3, Download, FileText } from "lucide-react";
 import { getRequestMatchContext, getRequestReceiptUrl, releaseRequestMatch } from "@/app/actions/request.actions";
 import type { ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestReceipt } from "@/lib/requests/types";
 import { requestDate, requestMoney } from "./request-labels";
+import { mergedLeg, sameAccountGroups } from "@/lib/requests/matching";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import styles from "@/styles/requests/RequestMatch.module.css";
 
@@ -18,6 +19,17 @@ type Account = { id: string; account_name: string; currency: string };
 const money = (amount: number, currency: "AUD" | "IRT") => requestMoney(amount, currency, "en");
 const firstName = (party?: RequestMatchParty) => party?.name.split(/\s+/)[0] || party?.reference || "";
 const plural = (count: number) => `${count} transfer${count === 1 ? "" : "s"}`;
+
+const unique = (values: string[]) => [...new Set(values)];
+
+/** The transfers one customer makes. Requests that share a recipient account are one transfer. */
+function transfersOf(legs: RequestMatchLeg[], payerId: string): RequestMatchLeg[] {
+  return sameAccountGroups(legs.filter(leg => leg.payerRequestId === payerId), leg => !!leg.payeeRequestId)
+    .map(group => ({ ...mergedLeg(group), payeeRequestIds: group.flatMap(leg => leg.payeeRequestId ?? []) }));
+}
+const payeesOf = (leg: RequestMatchLeg, byId: Map<string, RequestMatchParty>) => (leg.payeeRequestIds ?? []).map(id => byId.get(id)).filter(Boolean) as RequestMatchParty[];
+const recipientOf = (payees: RequestMatchParty[]) => `${unique(payees.map(firstName)).join(" and ")}'s recipient`;
+const references = (parties: RequestMatchParty[]) => parties.map(party => party.reference).join(" + ");
 
 export function useRequestMatch(requestId: string | undefined, version: number | undefined, enabled: boolean) {
   const [context, setContext] = useState<RequestMatchContext | null>(null);
@@ -46,7 +58,7 @@ export function activeMatchFor(context: RequestMatchContext | null, requestId: s
   const me = match.parties.find(party => party.requestId === requestId);
   if (!me) return null;
   const anchor = match.parties.find(party => party.role === "anchor");
-  const outgoing = match.legs.filter(leg => leg.payerRequestId === requestId);
+  const outgoing = transfersOf(match.legs, requestId);
   const incoming = match.legs.filter(leg => leg.payeeRequestId === requestId);
   const direct = incoming.reduce((sum, leg) => sum + leg.amount, 0);
   const shortfall = Math.max(0, Math.round((me.recipientAmount - direct) * 100) / 100);
@@ -64,14 +76,14 @@ function OwnAccount() { return <em className={styles.own}>Our account</em>; }
 
 function LegList({ legs, parties, payerId }: { legs: RequestMatchLeg[]; parties: RequestMatchParty[]; payerId: string }) {
   const byId = new Map(parties.map(party => [party.requestId, party]));
-  return <ol className={styles.legs}>{legs.filter(leg => leg.payerRequestId === payerId).map((leg, index) => {
-    const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
-    return <li key={`${leg.payeeRequestId ?? "own"}-${index}`} data-own={!payee || undefined}>
+  return <ol className={styles.legs}>{transfersOf(legs, payerId).map((leg, index) => {
+    const payees = payeesOf(leg, byId);
+    return <li key={`${leg.payeeRequestId ?? "own"}-${index}`} data-own={!payees.length || undefined}>
       <span className={styles.legNumber}>{index + 1}</span>
       <div className={styles.legBody}>
         <strong dir="auto">{leg.account.account_name || "—"}</strong>
-        <span><bdi dir="ltr">{accountLine(leg.account)}</bdi>{payee && ` · ${firstName(payee)}'s recipient`}</span>
-        {!payee && <OwnAccount />}
+        <span><bdi dir="ltr">{accountLine(leg.account)}</bdi>{payees.length > 0 && ` · ${recipientOf(payees)}`}{payees.length > 1 && ` · ${references(payees)} together`}</span>
+        {!payees.length && <OwnAccount />}
       </div>
       <bdi className={styles.legAmount}>{money(leg.amount, leg.currency)}</bdi>
     </li>;
@@ -106,23 +118,25 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
   const fewest = extra.indexOf(Math.min(...extra));
   return <fieldset className={styles.chooser} disabled={disabled}>
     <legend>How will {name} pay?</legend>
-    {context.options.length === 0 && <div className={styles.empty}>
+    {context.options.length === 0 && context.toConfirm.length > 0 && <ToConfirm context={context} />}
+    {context.options.length === 0 && !context.toConfirm.length && <div className={styles.empty}>
       <Clock3 size={16} aria-hidden="true" />
       <span>No match available.{context.waitMinutesLeft > 0 ? ` A match can still appear: you can wait up to ${context.waitMinutesLeft} more minute${context.waitMinutesLeft === 1 ? "" : "s"} before approving without one.` : ""}</span>
     </div>}
     {context.options.map((option, index) => {
       const counterparts = option.parties.filter(party => party.role === "counterpart");
       const selected = value === index;
-      const others = counterparts.map(party => party.prefunded ? `${firstName(party)} already paid us.` : `${firstName(party)} makes ${plural(option.transfersByRequest[party.requestId] ?? 0)}.`).join(" ");
+      const others = unique(counterparts.map(party => party.prefunded ? `${firstName(party)} already paid us.` : `${firstName(party)} makes ${plural(option.transfersByRequest[party.requestId] ?? 0)}.`)).join(" ");
+      const recipients = transfersOf(option.legs, request.id).filter(leg => leg.payeeRequestId).length;
       const split = tomanSplit(option, request.id);
       return <label key={option.counterpartIds.join(",")} className={styles.option} data-selected={selected || undefined}>
         <input type="radio" name="request-match" checked={selected} onChange={() => onChange(index)} />
         <div className={styles.optionBody}>
           <div className={styles.optionHead}>
-            <strong>Match with {counterparts.map(party => party.reference).join(" and ")} · {counterparts.map(party => party.name).join(", ")}</strong>
+            <strong>Match with {counterparts.map(party => party.reference).join(" and ")} · {unique(counterparts.map(party => party.name)).join(", ")}</strong>
             {index === 0 ? <span className={styles.best}>Least Toman to our account</span> : index === fewest && <span className={styles.best}>Fewest transfers</span>}
           </div>
-          <p className={styles.optionLine}><bdi>{money(split.direct, "IRT")}</bdi> goes straight to {counterparts.length === 1 ? "their recipient" : "their recipients"}. {split.ours > 0 ? <><bdi>{money(split.ours, "IRT")}</bdi> comes to our account.</> : "Nothing comes to our account."}</p>
+          <p className={styles.optionLine}><bdi>{money(split.direct, "IRT")}</bdi> goes straight to {recipients === 1 ? "their recipient" : "their recipients"}. {split.ours > 0 ? <><bdi>{money(split.ours, "IRT")}</bdi> comes to our account.</> : "Nothing comes to our account."}</p>
           <p className={styles.optionLine}>{short} makes {plural(option.transfersByRequest[request.id] ?? 0)}. {others}</p>
           {selected && <div className={styles.optionDetail}>
             <h4>Accounts {short} will see</h4>
@@ -140,10 +154,23 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
     {context.options.length > 0 && <span className={styles.or}>or</span>}
     <label className={styles.option} data-selected={value === null || undefined}>
       <input type="radio" name="request-match" checked={value === null} onChange={() => onChange(null)} />
-      <div className={styles.optionBody}><div className={styles.optionHead}><strong>No match</strong></div><p className={styles.optionLine}>{short} pays our Toman account.</p></div>
+      <div className={styles.optionBody}><div className={styles.optionHead}><strong>No match</strong></div><p className={styles.optionLine}>{short} pays our Toman account.{context.options.length + context.toConfirm.length > 0 && " It cannot be matched later."}</p></div>
     </label>
-    <p className={styles.muted}>{context.lockedCount > 0 ? `Not shown: ${context.lockedCount} request${context.lockedCount === 1 ? "" : "s"} already used in another match. ` : ""}Never matched: international payments, express requests, and AUD payers who were already given our account number but have not paid yet.</p>
+    {context.options.length > 0 && context.toConfirm.length > 0 && <ToConfirm context={context} />}
+    <p className={styles.muted}>{context.lockedCount > 0 ? `Not shown: ${context.lockedCount} request${context.lockedCount === 1 ? "" : "s"} already used in another match. ` : ""}Never matched: international payments and express requests.</p>
   </fieldset>;
+}
+
+/** Why a customer the admin expects is not offered yet, and what to do about it. */
+function ToConfirm({ context }: { context: RequestMatchContext }) {
+  return <div className={styles.notice} data-tone="wait">
+    <strong>{context.options.length ? "More can be matched" : "A match is possible"} after you confirm the AUD payment</strong>
+    <ul className={styles.toConfirm}>{context.toConfirm.map(item => <li key={item.requestId}>
+      <span>{item.reference} · {item.name} · <bdi>{money(item.amount, "AUD")}</bdi> · {item.receiptSent ? "receipt sent" : "no receipt yet"}</span>
+      <Link href={`/admin/transactions/requests/${item.requestId}`}>Open {item.reference}</Link>
+    </li>)}</ul>
+    <p>Confirm only when the money is in our account. Then come back here and choose the match.</p>
+  </div>;
 }
 
 /** Request approval of a matched AUD payer, or of one that could be matched. */
@@ -240,12 +267,12 @@ export function MatchFundingRows({ context, request, receipts, accounts, ownAcco
   return <div className={styles.rows}>
     <div className={styles.rowsHead}><h3>Payment evidence</h3>{several && <span>{active.outgoing.filter(leg => receiptsFor(leg).length).length} of {active.outgoing.length} accounts have a receipt</span>}</div>
     {active.outgoing.map((leg, index) => {
-      const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
-      return <div key={index} className={styles.row} data-own={!payee || undefined}>
+      const payees = payeesOf(leg, byId);
+      return <div key={index} className={styles.row} data-own={!payees.length || undefined}>
         <div className={styles.rowWho}>{several && <span>Account {index + 1} of {active.outgoing.length}</span>}<strong dir="auto">{leg.account.account_name}{leg.account.bank_name ? ` · ${leg.account.bank_name}` : ""}</strong>
-          {payee ? <span>{`${firstName(payee)}'s recipient (${payee.reference})`}</span> : <OwnAccount />}</div>
+          {payees.length ? <span>{`${recipientOf(payees)} (${references(payees)})`}</span> : <OwnAccount />}</div>
         <div className={styles.rowAmount}><span>Received amount</span><bdi>{money(leg.amount, leg.currency)}</bdi></div>
-        {payee ? <div className={styles.rowAccount}><span>Account credited</span><strong>Direct to {payee.reference} recipient</strong></div>
+        {payees.length ? <div className={styles.rowAccount}><span>Account credited</span><strong>Direct to {references(payees)} recipient</strong></div>
           : <AccountSelect id="request-own-account" label="Account credited" value={ownAccount} onChange={onOwnAccount} accounts={own} currency={leg.currency} disabled={disabled} invalid={invalid} />}
         <div className={styles.rowReceipts}><LegReceipts receipts={receiptsFor(leg)} /></div>
       </div>;

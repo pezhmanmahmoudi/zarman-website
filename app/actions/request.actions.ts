@@ -25,7 +25,7 @@ import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conf
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
-import { computeMatchLegs, isPrefunded, matchIneligibility, matchWaitMinutesLeft, recipientAccountForMatch, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
+import { computeMatchLegs, isPrefunded, matchIneligibility, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, sameAccountGroups, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
 import { receiptsMissing, stillPaying, withMissingReceipts } from "@/lib/requests/match-receipts";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
@@ -652,7 +652,7 @@ async function customerPaymentLegs(db: Db, request: ExchangeRequest): Promise<{ 
   // They paid us before the match: nothing changes on their page.
   if (!legs.data?.length) return { cancelLocked };
   const receiptIds = await legReceiptIds(db, legs.data.map(leg => leg.id));
-  return { cancelLocked, paymentLegs: (legs.data || []).map(leg => ({ id: leg.id, receiptIds: receiptIds(leg.id), currency: leg.currency, amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, direct: !!leg.payee_request_id })) };
+  return { cancelLocked, paymentLegs: sameAccountGroups((legs.data || []).map(leg => ({ id: leg.id, receiptIds: receiptIds(leg.id), currency: leg.currency, amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, direct: !!leg.payee_request_id })), leg => leg.direct).map(mergedLeg) };
 }
 function matchParty(request: ExchangeRequest, role: "anchor" | "counterpart", fundedAt: string | null = null, prefunded = role === "counterpart" && isPrefunded(request)): RequestMatchParty {
   const recipient = recipientAccountForMatch(request);
@@ -702,12 +702,31 @@ async function openOppositeRequests(db: Db, fundingCurrency: "AUD" | "IRT", incl
   return { free: requests.filter(request => !usedIds.has(request.id)), lockedCount: usedIds.size };
 }
 
+/** AUD payers who were given our account number. Their recipient is offered only once their money is confirmed. */
+async function matchableOncePaid(db: Db, anchor: ExchangeRequest): Promise<RequestMatchContext["toConfirm"]> {
+  const waiting = await db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("status", ["awaiting_funds", "under_review", "action_required"])
+    .not("payment_approved_at", "is", null).eq("funding_status", "unpaid").eq("quote->>funding_currency", "AUD")
+    .order("created_at", { ascending: true }).limit(200);
+  if (waiting.error) throw waiting.error;
+  const requests = (waiting.data || []) as unknown as ExchangeRequest[];
+  if (!requests.length) return [];
+  const used = await db.from("exchange_request_match_members").select("request_id").in("request_id", requests.map(request => request.id));
+  if (used.error) throw used.error;
+  const usedIds = new Set((used.data || []).map(row => row.request_id));
+  return requests.filter(request => !usedIds.has(request.id)).filter(request => {
+    const paid: ExchangeRequest = { ...request, status: "ready", funding_status: "confirmed" };
+    return !matchIneligibility(paid, "counterpart") && computeMatchLegs(anchor, [paid]).valid;
+  }).sort((left, right) => Number(!!right.evidence_submitted_at) - Number(!!left.evidence_submitted_at)).slice(0, 5)
+    .map(request => ({ requestId: request.id, reference: request.reference_code, name: request.quote.sender_snapshot?.name || request.reference_code,
+      amount: Number(request.quote.funding_total), receiptSent: !!request.evidence_submitted_at }));
+}
+
 export async function getRequestMatchContext(requestId: string): Promise<ActionResult<RequestMatchContext>> {
   return result(async () => {
     await requireAdmin();
     if (!isUuid(requestId)) throw new Error("Request not found.");
     const db = database();
-    const base: RequestMatchContext = { available: true, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], directSettlementAccounts: { AUD: null, IRT: null } };
+    const base: RequestMatchContext = { available: true, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null } };
     const [requestRead, member, transit, prefundedColumn] = await Promise.all([
       db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("id", requestId).single(),
       db.from("exchange_request_match_members").select("match_id").eq("request_id", requestId).maybeSingle(),
@@ -729,7 +748,7 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
     const ineligible = !prefundedInstalled && isPrefunded(request) ? "Only requests waiting for approval can be matched." : matchIneligibility(request, role);
     if (ineligible) return { ...base, ineligible };
     if (role === "anchor") {
-      const { free, lockedCount } = await openOppositeRequests(db, "AUD", prefundedInstalled);
+      const [{ free, lockedCount }, toConfirm] = await Promise.all([openOppositeRequests(db, "AUD", prefundedInstalled), prefundedInstalled ? matchableOncePaid(db, request) : []]);
       const options: RequestMatchOption[] = suggestMatches(request, free).map(option => {
         const byId = new Map([request, ...option.counterparts].map(item => [item.id, item as ExchangeRequest]));
         return { counterpartIds: option.counterparts.map(item => item.id),
@@ -737,7 +756,7 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
           legs: option.legs.map(leg => legView(leg, byId)), transfersByRequest: option.transfersByRequest,
           shortfallByRequest: option.shortfallByRequest, transfers: option.transfers };
       });
-      return { ...base, options, lockedCount, waitMinutesLeft: matchWaitMinutesLeft(request.created_at) };
+      return { ...base, options, lockedCount, toConfirm, waitMinutesLeft: matchWaitMinutesLeft(request.created_at) };
     }
     const { free } = await openOppositeRequests(db, "IRT");
     const possibleAnchors = free.filter(anchor => !matchIneligibility(anchor, "anchor") && computeMatchLegs(anchor, [request]).valid)
