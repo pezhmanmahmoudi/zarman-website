@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import type { DirectSettlementReportInfo } from "./direct-settlement-parties";
 import { OET_PROFILE, findPaymentInstitution, paymentInstitutions } from "../payments/institutions";
 
 export const IFTI_DRA_IN_SHEET_NAME = "IFTI-DRA IN";
@@ -211,6 +212,8 @@ export type IftiSourceRecord = {
     bank_name?: string | null;
     bank_city?: string | null;
   } | null;
+  /** Another customer received the money or paid the beneficiary (direct settlement). */
+  direct_settlement?: DirectSettlementReportInfo | null;
 };
 
 function normalizeDate(value?: string | null): Date | null {
@@ -423,6 +426,17 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[96] = "2250";
   row[97] = "Yes";
   row[98] = "No";
+
+  // Direct settlement: the customer's money went to, or the beneficiary was paid by, another customer.
+  const direct = record.direct_settlement;
+  if (direct?.accepting) {
+    if (direct.acceptsAll) row[66] = "No";
+    [row[68], row[69], row[70], row[71], row[72], row[73]] = [direct.accepting.name, direct.accepting.address, direct.accepting.city, direct.accepting.state, direct.accepting.postcode, direct.accepting.country];
+  }
+  if (direct?.distributing) {
+    if (direct.distributesAll) row[97] = "No";
+    [row[99], row[100], row[101], row[102], row[103]] = [direct.distributing.name, direct.distributing.address, direct.distributing.city, direct.distributing.state, direct.distributing.postcode];
+  }
 
   row[110] = asString(record.reason_for_transfer) || (paymentReceiver === OET_PROFILE ? "OET test booking fee" : asString(record.source_of_funds));
   // Person completing this report — always Zarman's compliance officer

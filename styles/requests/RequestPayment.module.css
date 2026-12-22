@@ -232,3 +232,13 @@
   .paymentNoticeIcon > :global([data-lottie-scene]) { width: 40px !important; height: 40px !important; }
   .paymentNoticeCopy > .paymentNoticeTitle { font-size: 15px; }
 }
+
+/* Direct settlement: several accounts, each with its own amount (Dec 2026). */
+.amountValue{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.legGroups{display:grid;gap:14px}
+.legGroup{display:grid;gap:10px}
+.legGroup+.legGroup{padding-top:14px;border-top:1px solid #edf0f4}
+.legAmount{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#f4f3ff;border:1px solid #d9d6ff;border-radius:16px;padding:12px 14px}
+.legAmount span{color:#626a76;font-size:12px}
+.legAmount strong{color:#423ba9;font-size:18px;font-weight:650;margin-inline-start:auto}
+.legReference{margin-top:10px}

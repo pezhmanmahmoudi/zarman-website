@@ -27,6 +27,8 @@ export type RequestEmailSnapshot = {
     customer_action_required?: string | null;
     payment_instructions?: string | null;
     payment_details?: FundingBankDetails | null;
+    /** Direct settlement: the transfers to make instead of one payment to our account. */
+    payment_legs?: Array<{ currency: "AUD" | "IRT"; amount: number | string; account: FundingBankDetails; direct: boolean }> | null;
     funding_total?: number | string;
     funding_currency?: "AUD" | "IRT";
     australian_clearance_minutes?: number;
@@ -205,7 +207,8 @@ export function renderRequestNotification(
     ...(snapshot.event_type === "await_funds" && fundingAmount ? [{ label: "Amount to transfer", value: fundingAmount, ltr: true }] : []),
     ...(!receipt && !isMessage ? [{ label: "Service", value: `${service}${isPriority ? ` · AUD ${fee.toFixed(2)} additional fee` : ""}` }] : []),
     { label: receipt ? "On (Sydney time)" : "Updated (Sydney time)", value: receipt ? new Date(receipt.completed_at).toLocaleString("en-AU-u-ca-gregory-nu-latn", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }) : time, ltr: true },
-    { label: "Transaction code", value: reference, ltr: true, prominent: true },
+    // Payments from Iran are asked for without a transaction code (Pezhman, 22 Dec 2026).
+    ...(snapshot.event_type === "await_funds" && details?.funding_currency === "IRT" ? [] : [{ label: "Transaction code", value: reference, ltr: true, prominent: true }]),
   ];
   const instructions: string[] = [];
   if (snapshot.event_type === "await_funds") {
@@ -215,13 +218,19 @@ export function renderRequestNotification(
       ["bsb", "BSB"], ["account_number", "Account number"],
       ["iban", "IBAN"], ["card_number", "Card number"],
     ];
-    const bankLines = bankLabels.flatMap(([key, label]) => bank?.[key]?.trim() ? [`${label}: ${bank[key]}`] : []);
+    const legs = details?.payment_legs?.length ? details.payment_legs : null;
+    const linesFor = (account?: FundingBankDetails | null) => bankLabels.flatMap(([key, label]) => account?.[key]?.trim() ? [`${label}: ${account[key]}`] : []);
+    // Several accounts: each with its own amount. One account reads like the ordinary email.
+    const bankLines = legs && legs.length > 1
+      ? legs.flatMap((leg, index) => [`Transfer ${index + 1}: ${formattedAmount(leg.amount, leg.currency)}`, ...linesFor(leg.account)])
+      : linesFor(legs ? legs[0].account : bank);
+    const paysOurAccount = !legs || legs.some(leg => !leg.direct);
     const note = details?.payment_instructions;
     if ((!bankLines.length && !note?.trim()) || !["AUD", "IRT"].includes(details?.funding_currency ?? "") || !Number.isFinite(Number(details?.funding_total)) || Number(details?.funding_total) <= 0) {
       throw new Error("funding_instructions_unavailable");
     }
     instructions.push(
-      ...(details!.funding_currency === "AUD" ? ["Do not transfer money to our account from Commonwealth Bank (CommBank). Transfers from this bank to our account are currently restricted. Please pay from a bank account in your own name at another bank."] : []),
+      ...(details!.funding_currency === "AUD" && paysOurAccount ? ["Do not transfer money to our account from Commonwealth Bank (CommBank). Transfers from this bank to our account are currently restricted. Please pay from a bank account in your own name at another bank."] : []),
       ...bankLines,
       ...(note?.trim() ? [note] : []),
       ...(details!.funding_currency === "AUD" ? [`You must put your transaction code ${reference} in your bank transfer description.`] : []),

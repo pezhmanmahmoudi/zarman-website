@@ -6,6 +6,7 @@ import {
   type IftiSourceRecord,
 } from "@/lib/reporting/ifti-dra-incoming";
 import { recordAustracReportBatch } from "@/lib/reporting/austrac-compliance";
+import { loadDirectSettlementParties } from "@/lib/reporting/direct-settlement-parties";
 
 const PRIVILEGED_ROLES = new Set(["admin", "supabase_admin", "service_role"]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -138,6 +139,14 @@ export async function POST(req: NextRequest) {
       },
       { status: 400 },
     );
+  }
+
+  // Direct settlement fills the "(if different)" columns.
+  try {
+    const parties = await loadDirectSettlementParties(db as never, orderedRows.map((row) => String(row.id)));
+    for (const row of orderedRows) row.direct_settlement = parties.get(String(row.id)) ?? null;
+  } catch {
+    return NextResponse.json({ message: "Could not load direct settlement records." }, { status: 500 });
   }
 
   let workbookBuffer: Buffer;

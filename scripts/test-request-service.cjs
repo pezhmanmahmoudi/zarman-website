@@ -30,6 +30,7 @@ const journey = compile("lib/requests/journey.ts");
 const activity = compile("lib/dashboard/activity.ts", { "@/lib/requests/journey": journey });
 const paging = compile("lib/dashboard/paging.ts");
 const conflicts = compile("lib/requests/conflicts.ts");
+const matching = compile("lib/requests/matching.ts");
 
 test("reopen: admin server action uses the atomic RPC, rejects customers and requires a reason", async () => {
   const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 2, action: "reopen", sendEmail: false,
@@ -205,6 +206,7 @@ function harness(overrides = {}) {
     "@/lib/requests/validation": validation, "@/lib/requests/receipt-upload": upload, "@/lib/pricing": pricing,
     "@/lib/requests/notification-config": notificationConfig,
     "@/lib/requests/conflicts": conflicts,
+    "@/lib/requests/matching": matching,
     "@/lib/compliance/request-compliance": { COMPLIANCE_GATED_COMMANDS: ["await_funds", "resume_funded_request", "finalize_funds", "start_processing", "reconcile_complete", "complete"],
       complianceGateError: async (_db, requestId) => { state.gateChecks = (state.gateChecks || []).concat([requestId]); if (state.gateThrows) throw state.gateThrows; return state.gateBlock ?? null; } },
     "@/lib/compliance/screening": { complianceDb: () => db, isComplianceUnavailable: error => error?.code === "42P01" },

@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { test } from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+
+// Direct settlement in the AUSTRAC IFTI-DRA workbooks. Synthetic people only.
+const require = createRequire(import.meta.url);
+const ExcelJS = require("exceljs");
+function compile(path, imports = {}) {
+  const js = ts.transpileModule(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  }).outputText;
+  const compiled = { exports: {} };
+  vm.runInThisContext(`(function(require,module,exports){${js}\n})`)(id => {
+    if (id in imports) return imports[id];
+    throw new Error(`Unexpected dependency: ${id}`);
+  }, compiled, compiled.exports);
+  return compiled.exports;
+}
+const institutions = compile("lib/payments/institutions.ts");
+const { loadDirectSettlementParties } = compile("lib/reporting/direct-settlement-parties.ts");
+const outgoing = compile("lib/reporting/ifti-dra-outgoing.ts", { exceljs: ExcelJS, "../payments/institutions": institutions });
+const incoming = compile("lib/reporting/ifti-dra-incoming.ts", { exceljs: ExcelJS, "../payments/institutions": institutions });
+
+// Ali pays Toman (AUD for Neda); Sara pays AUD (Toman for Reza). They settle each other; 4M Toman goes to our account.
+const tables = {
+  exchange_requests: [
+    { id: "ali", transaction_id: "tx-ali", user_id: "u-ali", quote: { recipient_id: "neda", recipient_amount: 2000, recipient_currency: "AUD" } },
+    { id: "sara", transaction_id: "tx-sara", user_id: "u-sara", quote: { recipient_id: "reza", recipient_amount: 348000000, recipient_currency: "IRT" } },
+    { id: "omid", transaction_id: "tx-omid", user_id: "u-omid", quote: { recipient_id: "neda", recipient_amount: 100, recipient_currency: "AUD" } },
+  ],
+  exchange_request_match_members: [{ match_id: "m1", request_id: "ali" }, { match_id: "m1", request_id: "sara" }],
+  exchange_request_matches: [{ id: "m1", status: "settled" }],
+  exchange_request_match_legs: [
+    { match_id: "m1", payer_request_id: "ali", payee_request_id: "sara", amount: "348000000" },
+    { match_id: "m1", payer_request_id: "ali", payee_request_id: null, amount: "4000000" },
+    { match_id: "m1", payer_request_id: "sara", payee_request_id: "ali", amount: "2000" },
+  ],
+  profiles: [
+    { id: "u-ali", first_name: "Ali", last_name: "Test", address: "1 Azadi St", city: "Tehran", state: "Tehran", postcode: "11111", country: "Iran" },
+    { id: "u-sara", first_name: "Sara", last_name: "Test", address: "2 George St", city: "Sydney", state: "NSW", postcode: "2000", country: "Australia" },
+  ],
+  recipients: [
+    { id: "neda", direction: "aud", full_name: "Neda Test", residential_address: "3 Pitt St", residential_city: "Sydney", residential_state: "NSW", residential_postcode: "2000", residential_country: "Australia" },
+    { id: "reza", direction: "irt", full_name: "Reza Test", irt_address: "4 Valiasr St", irt_city: "Tehran", irt_state: "Tehran", irt_postcode: "22222", irt_country: "Iran" },
+  ],
+};
+const database = (data, error) => ({ from: table => ({ select: () => ({ in: async (column, values) => error?.[table]
+  ? { data: null, error: error[table] } : { data: (data[table] || []).filter(row => values.includes(row[column])), error: null } }) }) });
+const ids = ["tx-ali", "tx-sara", "tx-omid"];
+const base = { amount_aud: 2000, amount_toman: 348000000, exchange_rate: 174000, status: "approved", created_at: "2026-12-22T00:00:00.000Z", approved_at: "2026-12-22T01:00:00.000Z",
+  reference_code: "ZX", reason_for_transfer: "Family support", profiles: { first_name: "Test", last_name: "Customer", country: "Australia" }, recipients: null };
+async function reportRow(generate, sheet, record) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await generate([{ ...base, ...record }]));
+  const row = workbook.getWorksheet(sheet).getRow(3);
+  return index => row.getCell(index + 1).value ?? "";
+}
+
+test("the other customer is named only for matched requests, and our own share keeps us as a receiver", async () => {
+  const parties = await loadDirectSettlementParties(database(tables), ids);
+  assert.deepEqual([...parties.keys()].sort(), ["tx-ali", "tx-sara"]);
+  assert.equal(parties.get("tx-ali").accepting.name, "Reza Test"); assert.equal(parties.get("tx-ali").acceptsAll, false);
+  assert.equal(parties.get("tx-ali").distributing.name, "Sara Test"); assert.equal(parties.get("tx-ali").distributesAll, true);
+  assert.equal(parties.get("tx-sara").accepting.name, "Neda Test"); assert.equal(parties.get("tx-sara").acceptsAll, true);
+  assert.equal(parties.get("tx-sara").distributing.name, "Ali Test"); assert.equal(parties.get("tx-sara").distributesAll, true);
+});
+
+test("released matches and databases without the migration add nothing; other errors stop the report", async () => {
+  assert.equal((await loadDirectSettlementParties(database({ ...tables, exchange_request_matches: [{ id: "m1", status: "released" }] }), ids)).size, 0);
+  assert.equal((await loadDirectSettlementParties(database(tables, { exchange_request_match_members: { code: "PGRST205" } }), ids)).size, 0);
+  await assert.rejects(loadDirectSettlementParties(database(tables, { exchange_request_match_legs: { code: "57014", message: "timeout" } }), ids), /timeout/);
+});
+
+test("outgoing report: Sara's money was accepted by Neda and distributed by Ali", async () => {
+  const parties = await loadDirectSettlementParties(database(tables), ids);
+  const cell = await reportRow(outgoing.generateIftiDraOutgoingWorkbook, "IFTI-DRA OUT", { id: "tx-sara", type: "buy_aud", direct_settlement: parties.get("tx-sara") });
+  assert.equal(cell(64), "No"); assert.equal(cell(66), "Neda Test"); assert.equal(cell(68), "Sydney"); assert.equal(cell(70), "2000");
+  assert.equal(cell(93), "No"); assert.equal(cell(95), "Ali Test"); assert.equal(cell(97), "Tehran"); assert.equal(cell(100), "Iran");
+  const plain = await reportRow(outgoing.generateIftiDraOutgoingWorkbook, "IFTI-DRA OUT", { id: "tx-omid", type: "buy_aud" });
+  assert.equal(plain(64), "Yes"); assert.equal(plain(66), ""); assert.equal(plain(93), "Yes"); assert.equal(plain(95), "");
+});
+
+test("incoming report: Ali's money was partly accepted by Reza and distributed by Sara", async () => {
+  const parties = await loadDirectSettlementParties(database(tables), ids);
+  const cell = await reportRow(incoming.generateIftiDraIncomingWorkbook, "IFTI-DRA IN", { id: "tx-ali", type: "sell_aud", direct_settlement: parties.get("tx-ali") });
+  assert.equal(cell(66), "Yes"); assert.equal(cell(68), "Reza Test"); assert.equal(cell(70), "Tehran"); assert.equal(cell(73), "Iran");
+  assert.equal(cell(97), "No"); assert.equal(cell(99), "Sara Test"); assert.equal(cell(101), "Sydney"); assert.equal(cell(103), "2000");
+  const plain = await reportRow(incoming.generateIftiDraIncomingWorkbook, "IFTI-DRA IN", { id: "tx-omid", type: "sell_aud" });
+  assert.equal(plain(66), "Yes"); assert.equal(plain(68), ""); assert.equal(plain(97), "Yes"); assert.equal(plain(99), "");
+});

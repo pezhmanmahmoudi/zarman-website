@@ -11,7 +11,8 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const projectRoot = path.resolve(__dirname, "..");
 
 // Render actual UI with controlled state; no account, database, provider or network access.
-function load(file, { states = {}, actions = {}, captureEffects = false, supabase } = {}) {
+const noMatchContext = { available: false, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], directSettlementAccounts: { AUD: null, IRT: null } };
+function load(file, { states = {}, actions = {}, captureEffects = false, supabase, matchContext } = {}) {
   let stateIndex = 0;
   let refIndex = 0;
   const values = { ...states };
@@ -40,7 +41,10 @@ function load(file, { states = {}, actions = {}, captureEffects = false, supabas
     const compiled = { exports: {} };
     const localRequire = id => {
       if (id === "react") return hookReact;
-      if (id === "@/app/actions/request.actions") return new Proxy(actions, { get: (target, key) => target[key] || (() => { throw Error(`Unexpected server action: ${String(key)}`); }) });
+      if (id === "@/app/actions/request.actions") return new Proxy(actions, { get: (target, key) => target[key]
+        // Direct settlement context is loaded alongside every admin request page.
+        || (key === "getRequestMatchContext" ? async () => ({ data: noMatchContext }) : null)
+        || (() => { throw Error(`Unexpected server action: ${String(key)}`); }) });
       if (id === "@/lib/supabase") return { supabase: supabase || {
         channel() { return { on() { return this; }, subscribe() { return this; } }; },
         removeChannel: async () => undefined,
@@ -74,6 +78,15 @@ function load(file, { states = {}, actions = {}, captureEffects = false, supabas
     };
     const syncImport = id => ({ then: pick => pick(localRequire(id)) });
     vm.runInThisContext(`(function(require,module,exports,__syncImport){${js}\n})`, { filename })(localRequire, compiled, compiled.exports, syncImport);
+    // Effects do not run in this harness unless captured, so the match check would stay
+    // "loading" and hold every approval. Present it as finished, with matching not installed.
+    if (!captureEffects && filename.endsWith("RequestMatchPanels.tsx")) {
+      const { useRequestMatch } = compiled.exports;
+      compiled.exports.useRequestMatch = (...args) => {
+        const state = useRequestMatch(...args);
+        return { ...state, context: state.context || matchContext || noMatchContext };
+      };
+    }
     cache.set(filename, compiled.exports);
     return compiled.exports;
   }
@@ -1892,4 +1905,145 @@ test("final amounts: invalid precision and missing confirmation never send a mut
   tree = h.rerender("RequestDetailView", props);
   await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
   assert.equal(calls.length, 0);
+});
+
+// ---- Direct settlement: the match is chosen in Request approval, the customer only sees accounts and amounts.
+const aliRequest = { ...request, id: "ali", reference_code: "ZX1001", status: "submitted", service_tier: "standard", payment_approved_at: null,
+  payment_details: policy.payment_details_irt,
+  quote: { ...request.quote, funding_total: 352000000, funding_currency: "IRT", recipient_amount: 2000, recipient_currency: "AUD", service_tier: "standard",
+    sender_snapshot: { name: "Ali Test", email: "ali@example.test" } } };
+const rezaAccount = { account_name: "Reza Test", bank_name: "Bank Mellat", iban: "IR110000000000000000000001", card_number: "6104000000000001" };
+const matchParties = [
+  { requestId: "ali", reference: "ZX1001", name: "Ali Test", recipientName: "Neda Test", role: "anchor", status: "submitted", approved: false, fundedAt: null, fundingTotal: 352000000, fundingCurrency: "IRT", recipientAmount: 2000, recipientCurrency: "AUD" },
+  { requestId: "sara", reference: "ZX2002", name: "Sara Test", recipientName: "Reza Test", role: "counterpart", status: "submitted", approved: false, fundedAt: null, fundingTotal: 2000, fundingCurrency: "AUD", recipientAmount: 348000000, recipientCurrency: "IRT" },
+];
+const matchLegs = [
+  { payerRequestId: "ali", payeeRequestId: "sara", currency: "IRT", amount: 348000000, account: rezaAccount },
+  { payerRequestId: "ali", payeeRequestId: null, currency: "IRT", amount: 4000000, account: policy.payment_details_irt },
+  { payerRequestId: "sara", payeeRequestId: "ali", currency: "AUD", amount: 2000, account: { account_name: "Neda Test", bank_name: "Test Bank AU", bsb: "012-345", account_number: "11223344" } },
+];
+const matchContextFixture = { ...noMatchContext, available: true, lockedCount: 1, waitMinutesLeft: 20,
+  options: [{ counterpartIds: ["sara"], parties: matchParties, legs: matchLegs, transfersByRequest: { ali: 2, sara: 1 }, shortfallByRequest: {}, transfers: 3 }] };
+const submitButton = tree => elements(tree, node => node.type === "button" && node.props.type === "submit")[0];
+const confirmApproval = tree => elements(elements(tree, node => node.type === "label" && textOf(node).includes("I checked and approve the request details."))[0], node => node.type === "input")[0].props.onChange({ target: { checked: true } });
+
+test("direct settlement: approval waits for the match check and says so when the check fails", async () => {
+  const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
+  const props = { id: "ali", admin: true, locale: "en" };
+  const descriptors = { window: Object.getOwnPropertyDescriptor(globalThis, "window"), document: Object.getOwnPropertyDescriptor(globalThis, "document") };
+  const target = { addEventListener() {}, removeEventListener() {}, setInterval: () => 1, clearInterval() {}, setTimeout: () => 1, clearTimeout() {} };
+  try {
+    const h = load("components/requests/RequestDetailView.tsx", { captureEffects: true, states: { 0: detail, 1: false }, actions: {
+      getAdminRequest: async () => ({ data: detail }), getRequestBankAccounts: async () => ({ data: [] }),
+      getRequestMatchContext: async () => { throw Error("network"); },
+    } });
+    let tree = h.rerender("RequestDetailView", props);
+    assert.match(markup(tree), /Looking for a match/);
+    assert.equal(submitButton(tree).props.disabled, true);
+    Object.defineProperty(globalThis, "window", { configurable: true, value: target });
+    Object.defineProperty(globalThis, "document", { configurable: true, value: { ...target, visibilityState: "visible" } });
+    const cleanups = h.runEffects();
+    await new Promise(resolve => setImmediate(resolve));
+    tree = h.rerender("RequestDetailView", props);
+    assert.match(markup(tree), /Direct settlement could not be checked/);
+    assert.match(markup(tree), /the customer pays our account/);
+    assert.notEqual(submitButton(tree).props.disabled, true);
+    cleanups.forEach(cleanup => cleanup());
+  } finally {
+    for (const [key, descriptor] of Object.entries(descriptors)) if (descriptor) Object.defineProperty(globalThis, key, descriptor); else delete globalThis[key];
+  }
+});
+
+test("direct settlement: the best match is preselected and approving it sends the exact accounts the admin saw", async () => {
+  const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
+  const matched = []; const plain = [];
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: matchContextFixture, actions: {
+    approveRequestWithMatch: async input => { matched.push(input); return { data: detail.request }; },
+    mutateAdminRequest: async input => { plain.push(input); return { data: detail.request }; },
+    getAdminRequest: async () => ({ data: detail }),
+  } });
+  const props = { id: "ali", admin: true, locale: "en" };
+  let tree = h.rerender("RequestDetailView", props);
+  const html = markup(tree);
+  assert.match(html, /How will Ali Test pay\?/); assert.match(html, /Fewest transfers/); assert.match(html, /Reza Test/);
+  assert.match(html, /1 request already used in another match/);
+  assert.doesNotMatch(html, /as today/i);
+  assert.equal(textOf(submitButton(tree)), "Approve with match");
+  confirmApproval(tree);
+  tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(plain.length, 0); assert.equal(matched.length, 1);
+  assert.deepEqual([...matched[0].counterpartIds], ["sara"]);
+  assert.equal(matched[0].expectedLegs.length, 3);
+  assert.equal(matched[0].expectedVersion, aliRequest.version);
+});
+
+test("direct settlement: choosing No match approves the ordinary way", async () => {
+  const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
+  const matched = []; const plain = [];
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: matchContextFixture, actions: {
+    approveRequestWithMatch: async input => { matched.push(input); return { data: detail.request }; },
+    mutateAdminRequest: async input => { plain.push(input); return { data: detail.request }; },
+    getAdminRequest: async () => ({ data: detail }),
+  } });
+  const props = { id: "ali", admin: true, locale: "en" };
+  let tree = h.rerender("RequestDetailView", props);
+  const chooser = elements(tree, node => node.type?.name === "MatchChooser")[0];
+  chooser.props.onChange(null);
+  tree = h.rerender("RequestDetailView", props);
+  confirmApproval(tree);
+  tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(matched.length, 0); assert.equal(plain.length, 1); assert.equal(plain[0].action, "await_funds");
+});
+
+test("direct settlement: a matched AUD payer cannot be approved before the Toman payment is verified", () => {
+  const saraRequest = { ...request, id: "sara", reference_code: "ZX2002", status: "submitted", payment_approved_at: null,
+    quote: { ...request.quote, funding_total: 2000, sender_snapshot: { name: "Sara Test", email: "sara@example.test" } } };
+  const detail = { request: saraRequest, events: [], receipts: [], messages: [] };
+  const view = fundedAt => {
+    const parties = matchParties.map(party => party.role === "anchor" ? { ...party, fundedAt } : party);
+    const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false },
+      matchContext: { ...noMatchContext, available: true, match: { id: "m", status: "active", anchorRequestId: "ali", releaseReason: null, parties, legs: matchLegs } } });
+    return h.rerender("RequestDetailView", { id: "sara", admin: true, locale: "en" });
+  };
+  let tree = view(null);
+  assert.equal(submitButton(tree).props.disabled, true);
+  assert.match(markup(tree), /Approve after Ali&#x27;s Toman payment is verified/);
+  tree = view("2026-12-22T03:00:00Z");
+  assert.notEqual(submitButton(tree).props.disabled, true);
+  assert.match(markup(tree), /Neda Test/);
+});
+
+test("direct settlement: the customer sees names, accounts and amounts only; Toman copies as rial", async () => {
+  const approved = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z" };
+  const legs = [{ currency: "IRT", amount: 348000000, account: rezaAccount, direct: true }, { currency: "IRT", amount: 4000000, account: policy.payment_details_irt, direct: false }];
+  const copied = [];
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: async value => { copied.push(value); } } } });
+  try {
+    for (const locale of ["fa", "en"]) {
+      const h = load("components/requests/RequestPaymentInstructions.tsx");
+      const tree = h.rerender("RequestPaymentInstructions", { request: approved, locale, legs });
+      const html = markup(tree);
+      assert.match(html, /Reza Test/); assert.match(html, /IR110000000000000000000001/);
+      assert.doesNotMatch(html, /ZX1001/, "payments from Iran never show the transaction code");
+      assert.doesNotMatch(html, /سهم زرمان|تسویه مستقیم|Direct settlement|match/i);
+    }
+    const copyAmounts = async props => {
+      const h = load("components/requests/RequestPaymentInstructions.tsx");
+      const tree = h.rerender("RequestPaymentInstructions", { locale: "en", ...props });
+      copied.length = 0;
+      for (const button of elements(tree, node => node.type === "button" && /amount/i.test(node.props["aria-label"] || ""))) button.props.onClick();
+      await new Promise(resolve => setImmediate(resolve));
+      return [...copied];
+    };
+    assert.deepEqual(await copyAmounts({ request: approved, legs }), ["3480000000", "40000000"]);
+    assert.deepEqual(await copyAmounts({ request: approved }), ["3520000000"], "an unmatched Toman payment also copies as rial");
+    assert.deepEqual(await copyAmounts({ request }), ["1025.00"], "AUD copies unchanged");
+    const aud = load("components/requests/RequestPaymentInstructions.tsx").rerender("RequestPaymentInstructions", { request, locale: "en" });
+    assert.match(markup(aud), /ZE01234/);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor); else delete globalThis.navigator;
+  }
 });

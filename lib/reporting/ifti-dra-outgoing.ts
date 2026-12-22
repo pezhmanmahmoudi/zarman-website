@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import type { DirectSettlementReportInfo } from "./direct-settlement-parties";
 
 export const IFTI_DRA_OUT_SHEET_NAME = "IFTI-DRA OUT";
 
@@ -215,6 +216,8 @@ export type IftiSourceRecord = {
    * when the reviewer has not recorded the document in the verified profile fields.
    */
   kyc_submission?: { document_type?: string | null; details?: Record<string, unknown> | null } | null;
+  /** Another customer received the money or paid the beneficiary (direct settlement). */
+  direct_settlement?: DirectSettlementReportInfo | null;
 };
 
 type IdDocument = { type: string; other: string; number: string; issuer: string };
@@ -410,6 +413,17 @@ function createDataRow(record: IftiSourceRecord): Array<string | number> {
   row[92] = "IRAN, ISLAMIC REPUBLICOF";
   row[93] = "Yes"; // distributing money or property
   row[94] = "No";  // no separate retail outlet
+
+  // Direct settlement: the customer's money went to, or the beneficiary was paid by, another customer.
+  const direct = record.direct_settlement;
+  if (direct?.accepting) {
+    if (direct.acceptsAll) row[64] = "No";
+    [row[66], row[67], row[68], row[69], row[70]] = [direct.accepting.name, direct.accepting.address, direct.accepting.city, direct.accepting.state, direct.accepting.postcode];
+  }
+  if (direct?.distributing) {
+    if (direct.distributesAll) row[93] = "No";
+    [row[95], row[96], row[97], row[98], row[99], row[100]] = [direct.distributing.name, direct.distributing.address, direct.distributing.city, direct.distributing.state, direct.distributing.postcode, direct.distributing.country];
+  }
 
   row[107] = asString(record.reason_for_transfer) || asString(record.source_of_funds);
   // Person completing this report — always Zarman's compliance officer
