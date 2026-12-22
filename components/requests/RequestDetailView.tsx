@@ -475,7 +475,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         {matchedFunding && <>
           <div className={workspace.paymentDirection}><div><span>Incoming from customer</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>
           {(detail?.receipts.length || 0) > 0 && <div className={workspace.evidenceReview}><RequestReceiptUpload request={request} receipts={detail?.receipts || []} admin locale={locale} onUploaded={refresh} /></div>}
-          <MatchFundingRows context={matchContext} request={request} accounts={accounts} ownAccount={ownAccount} onOwnAccount={value => { setOwnAccount(value); setConfirmed(false); }} disabled={busy} invalid={validation?.field === "own-account"} />
+          <MatchFundingRows context={matchContext} request={request} receipts={detail?.receipts || []} accounts={accounts} ownAccount={ownAccount} onOwnAccount={value => { setOwnAccount(value); setConfirmed(false); }} disabled={busy} invalid={validation?.field === "own-account"} />
           <div className={styles.fields}>
             <label className={styles.field}>{fa ? "کارمزد" : "Transfer fee"} (AUD)<input id="request-accounting-fee" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingFeeValue, locale)} onChange={event => { setAccountingFee(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-fee")} /></label>
             <label className={styles.field}>{fa ? "نرخ تبدیل (تومان)" : "Exchange rate (Toman)"}<input id="request-accounting-rate" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingRateValue, locale)} onChange={event => { setAccountingRate(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-rate")} /></label>
@@ -643,14 +643,15 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         <RequestProgress request={request} events={detail.events} locale={locale} refreshing={refreshing || busy} onRefresh={() => void refresh()} />
         <div className={`${workspace.customerLayout} ${customer.layout}`}>
           <div className={`${workspace.column} ${customer.column}`}>
-            {journey?.canPay && !journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} legs={detail.paymentLegs} />}
-            <RequestReceiptUpload request={request} receipts={detail.receipts || []} locale={locale} onUploaded={refresh} />
+            {journey?.canPay && !journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} legs={detail.paymentLegs} receipts={detail.receipts} onUploaded={refresh} />}
+            {/* With several accounts, each upload sits under its own account in the payment card. */}
+            {!(journey?.canPay && !journey.receiptSubmitted && (detail.paymentLegs?.length || 0) > 1) && <RequestReceiptUpload request={request} receipts={detail.receipts || []} locale={locale} onUploaded={refresh} />}
             <RequestConversation requestId={id} version={request.version} messages={messages} locale={locale} disabled={busy} onUpdated={refresh} onSendingChange={sending => { pending.current = sending; setBusy(sending); }} />
           </div>
           <div className={`${workspace.column} ${customer.column}`}>
             <RequestTransactionSummary request={request} locale={locale}/>
             <TelegramNotifications locale={locale} compact/>
-            {journey?.canPay && journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} legs={detail.paymentLegs} />}
+            {journey?.canPay && journey.receiptSubmitted && <RequestPaymentInstructions request={request} locale={locale} legs={detail.paymentLegs} receipts={detail.receipts} onUploaded={refresh} />}
             {actionPanel && <details className={`${customer.accordion} ${customer.exceptionPanel}`} open={Boolean(currentAction) || undefined}><summary><span>{fa ? "سایر اقدامات" : "Other actions"}</span><ChevronDown size={17} aria-hidden="true"/></summary><div className={customer.accordionBody}>{actionPanel}</div></details>}
           </div>
         </div>

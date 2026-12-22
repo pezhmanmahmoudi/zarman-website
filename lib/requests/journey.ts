@@ -63,7 +63,7 @@ export function requestMilestones(request: ExchangeRequest, events: RequestEvent
   const rows: Array<[string, [string, string], string | null, boolean]> = [
     ["submitted", ["Request Review", "بررسی درخواست"], request.created_at, true],
     ["approved", ["Approved (Ready to Pay)", "تأیید درخواست (آماده واریز)"], request.payment_approved_at || null, journey.approved],
-    ["receipt", ["Receipt Review", "بررسی رسید بانکی"], earliest(["receipt_uploaded", "payment_evidence"]) || request.evidence_submitted_at, journey.receiptSubmitted],
+    ["receipt", ["Receipt Review", "بررسی رسید بانکی"], journey.receiptSubmitted ? earliest(["receipt_uploaded", "payment_evidence"]) || request.evidence_submitted_at : null, journey.receiptSubmitted],
     ["received", ["Funds Confirmed", "تأیید دریافت وجه"], request.funds_confirmed_at || earliest(["ready", "resume_funded_request"]), journey.fundsReceived],
     ["completed", ["Transfer Completed", "تکمیل تراکنش"], completedAt, request.status === "completed"],
   ];

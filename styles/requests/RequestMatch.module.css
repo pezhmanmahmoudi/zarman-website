@@ -71,3 +71,7 @@
   .legs .legAmount { grid-column: 2; }
   .adds { flex-wrap: wrap; }
 }
+.rowWho .noReceipt { color: #755b23; font-weight: 600; }
+.receipt { justify-self: start; padding: 0; border: 0; background: none; color: #365bd6; font: inherit; font-size: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.receipt:disabled { opacity: .6; cursor: wait; }
+.receipt:focus-visible { outline: 2px solid #365bd6; outline-offset: 3px; border-radius: 4px; }

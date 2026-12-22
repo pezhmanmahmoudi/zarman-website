@@ -2032,7 +2032,7 @@ test("direct settlement: the payout card never offers an amount another customer
 
 test("direct settlement: the customer sees names, accounts and amounts only; Toman copies as rial", async () => {
   const approved = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z" };
-  const legs = [{ currency: "IRT", amount: 348000000, account: rezaAccount, direct: true }, { currency: "IRT", amount: 4000000, account: policy.payment_details_irt, direct: false }];
+  const legs = [{ id: "leg-1", receiptIds: [], currency: "IRT", amount: 348000000, account: rezaAccount, direct: true }, { id: "leg-2", receiptIds: [], currency: "IRT", amount: 4000000, account: policy.payment_details_irt, direct: false }];
   const copied = [];
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { clipboard: { writeText: async value => { copied.push(value); } } } });
@@ -2061,4 +2061,43 @@ test("direct settlement: the customer sees names, accounts and amounts only; Tom
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor); else delete globalThis.navigator;
   }
+});
+
+test("several accounts: the card numbers them, says to pay both, and takes each receipt under its own account", async () => {
+  const approved = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z" };
+  const receipt = { id: "receipt-1", request_id: "ali", original_name: "first.pdf", content_type: "application/pdf", size_bytes: 2048, sha256: "x", uploaded_by: "u", created_at: "2026-12-22T02:10:00Z" };
+  const legs = [{ id: "leg-1", receiptIds: ["receipt-1"], currency: "IRT", amount: 348000000, account: rezaAccount, direct: true }, { id: "leg-2", receiptIds: [], currency: "IRT", amount: 4000000, account: policy.payment_details_irt, direct: false }];
+  const detail = { request: approved, events: [], receipts: [receipt], messages: [], paymentLegs: legs };
+  const page = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false } }).rerender("RequestDetailView", { id: "ali", locale: "fa" });
+  const html = markup(page);
+  assert.match(html, /لطفاً واریز خود را به این دو حساب تکمیل کنید/);
+  assert.match(html, /حساب ۱ از ۲/); assert.match(html, /حساب ۲ از ۲/);
+  assert.match(html, /رسید حساب ۱ ارسال شد/); assert.match(html, /ارسال رسید حساب ۲/);
+  assert.doesNotMatch(html, /ارسال رسید حساب ۱</, "an account with a receipt does not ask for it again");
+  assert.doesNotMatch(html, /id="request-receipt-upload"/, "no second general upload box");
+  assert.doesNotMatch(html, /ZX1001<\/bdi><button/, "no transaction code to copy for payments from Iran");
+
+  const sent = [];
+  const upload = load("components/requests/RequestReceiptUpload.tsx", { actions: { uploadRequestReceipt: async body => { sent.push(body); return { data: receipt }; } } });
+  const props = { request: approved, receipts: [], locale: "fa", onUploaded: async () => {}, leg: { id: "leg-2", number: "۲" } };
+  let tree = upload.rerender("RequestReceiptUpload", props);
+  elements(tree, node => node.type === "input")[0].props.onChange({ target: { files: [new File(["%PDF-1.4"], "second.pdf", { type: "application/pdf" })] } });
+  tree = upload.rerender("RequestReceiptUpload", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(sent.length, 1); assert.equal(sent[0].get("legId"), "leg-2"); assert.equal(sent[0].get("requestId"), "ali");
+
+  // Every receipt is in: the account card folds away and the ordinary receipt status returns.
+  const done = { ...detail, request: { ...approved, evidence_submitted_at: "2026-12-22T02:20:00Z" }, paymentLegs: legs.map(leg => ({ ...leg, receiptIds: ["receipt-1"] })) };
+  const after = markup(load("components/requests/RequestDetailView.tsx", { states: { 0: done, 1: false } }).rerender("RequestDetailView", { id: "ali", locale: "fa" }));
+  assert.match(after, /در حال بررسی واریز شما هستیم/); assert.doesNotMatch(after, /ارسال رسید حساب/);
+});
+
+test("several accounts: Step 2 shows which transfer still has no receipt", () => {
+  const funding = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z", evidence_submitted_at: "2026-12-22T02:10:00Z" };
+  const receipt = { id: "receipt-1", request_id: "ali", original_name: "first.pdf", content_type: "application/pdf", size_bytes: 2048, sha256: "x", uploaded_by: "u", created_at: "2026-12-22T02:10:00Z" };
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: funding, events: [], receipts: [receipt], messages: [] }, 1: false, 6: "finalize_funds" },
+    matchContext: { ...noMatchContext, available: true, match: { id: "m", status: "active", anchorRequestId: "ali", releaseReason: null, parties: matchParties,
+      legs: matchLegs.map((leg, index) => ({ ...leg, receiptIds: index === 0 ? ["receipt-1"] : [] })) } } });
+  const html = markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" }));
+  assert.match(html, /Account 1 of 2/); assert.match(html, />View receipt</); assert.match(html, /No receipt yet/);
 });

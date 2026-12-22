@@ -31,6 +31,7 @@ const activity = compile("lib/dashboard/activity.ts", { "@/lib/requests/journey"
 const paging = compile("lib/dashboard/paging.ts");
 const conflicts = compile("lib/requests/conflicts.ts");
 const matching = compile("lib/requests/matching.ts");
+const matchReceipts = compile("lib/requests/match-receipts.ts");
 
 test("reopen: admin server action uses the atomic RPC, rejects customers and requires a reason", async () => {
   const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 2, action: "reopen", sendEmail: false,
@@ -207,6 +208,7 @@ function harness(overrides = {}) {
     "@/lib/requests/notification-config": notificationConfig,
     "@/lib/requests/conflicts": conflicts,
     "@/lib/requests/matching": matching,
+    "@/lib/requests/match-receipts": matchReceipts,
     "@/lib/compliance/request-compliance": { COMPLIANCE_GATED_COMMANDS: ["await_funds", "resume_funded_request", "finalize_funds", "start_processing", "reconcile_complete", "complete"],
       complianceGateError: async (_db, requestId) => { state.gateChecks = (state.gateChecks || []).concat([requestId]); if (state.gateThrows) throw state.gateThrows; return state.gateBlock ?? null; } },
     "@/lib/compliance/screening": { complianceDb: () => db, isComplianceUnavailable: error => error?.code === "42P01" },
@@ -225,7 +227,7 @@ function harness(overrides = {}) {
     "@/lib/payments/institutions": institutions,
     "@/lib/payments/account-access": accountAccess,
     "@/lib/dashboard/activity": activity,
-    "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db } }),
+    "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db }, "@/lib/requests/match-receipts": matchReceipts }),
     "@/lib/dashboard/paging": paging,
     "next/server": { after: callback => { state.after = (state.after || []).concat(callback); } },
     "next/cache": { revalidateTag: tag => { state.revalidated = (state.revalidated || []).concat(tag); } },

@@ -166,7 +166,9 @@ export type RequestDetail = { request: ExchangeRequest; events: RequestEvent[]; 
   /** A matched request cannot be cancelled online while another customer may be paying. */
   cancelLocked?: boolean };
 /** One transfer the customer makes: to another customer's recipient (direct) or to our account. */
-export type CustomerPaymentLeg = { currency: "AUD" | "IRT"; amount: number; account: FundingBankDetails; direct: boolean };
+export type CustomerPaymentLeg = { id: string; currency: "AUD" | "IRT"; amount: number; account: FundingBankDetails; direct: boolean;
+  /** Receipts the customer sent for this transfer. */
+  receiptIds: string[] };
 export type RequestMatchParty = {
   requestId: string; reference: string; name: string; recipientName: string; role: "anchor" | "counterpart";
   status: RequestStatus; approved: boolean; fundedAt: string | null;
@@ -174,7 +176,7 @@ export type RequestMatchParty = {
 };
 export type RequestMatchLeg = {
   id?: string; payerRequestId: string; payeeRequestId: string | null; currency: "AUD" | "IRT"; amount: number;
-  account: FundingBankDetails; verifiedAt?: string | null; receivedAccountId?: string | null;
+  account: FundingBankDetails; verifiedAt?: string | null; receivedAccountId?: string | null; receiptIds?: string[];
 };
 export type RequestMatchView = {
   id: string; status: "active" | "settled" | "released"; anchorRequestId: string; releaseReason: string | null;

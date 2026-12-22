@@ -68,14 +68,23 @@ CREATE TABLE IF NOT EXISTS public.exchange_request_match_legs (
   received_account_id uuid REFERENCES public.bank_accounts(id), ledger_id uuid,
   CHECK(payee_request_id IS NULL OR payee_request_id<>payer_request_id)
 );
+-- Which transfer a bank receipt proves. One file may show several transfers.
+CREATE TABLE IF NOT EXISTS public.exchange_request_match_leg_receipts (
+  leg_id uuid NOT NULL REFERENCES public.exchange_request_match_legs(id) ON DELETE CASCADE,
+  receipt_id uuid NOT NULL REFERENCES public.exchange_request_receipts(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(leg_id,receipt_id)
+);
+CREATE INDEX IF NOT EXISTS exchange_request_match_leg_receipts_receipt ON public.exchange_request_match_leg_receipts(receipt_id);
 CREATE INDEX IF NOT EXISTS exchange_request_match_legs_payer ON public.exchange_request_match_legs(payer_request_id);
 CREATE INDEX IF NOT EXISTS exchange_request_match_legs_payee ON public.exchange_request_match_legs(payee_request_id);
 CREATE INDEX IF NOT EXISTS exchange_request_matches_anchor ON public.exchange_request_matches(anchor_request_id);
 ALTER TABLE public.exchange_request_matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exchange_request_match_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.exchange_request_match_legs ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.exchange_request_matches,public.exchange_request_match_members,public.exchange_request_match_legs FROM PUBLIC,anon,authenticated;
-GRANT SELECT ON public.exchange_request_matches,public.exchange_request_match_members,public.exchange_request_match_legs TO service_role;
+ALTER TABLE public.exchange_request_match_leg_receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.exchange_request_matches,public.exchange_request_match_members,public.exchange_request_match_legs,public.exchange_request_match_leg_receipts FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.exchange_request_matches,public.exchange_request_match_members,public.exchange_request_match_legs,public.exchange_request_match_leg_receipts TO service_role;
 
 -- Account details another customer sees: only holder name, bank and numbers.
 CREATE OR REPLACE FUNCTION public.exchange_request_match_recipient_account(p_request public.exchange_requests) RETURNS jsonb
@@ -378,6 +387,22 @@ DROP TRIGGER IF EXISTS release_exchange_request_match_on_close ON public.exchang
 CREATE TRIGGER release_exchange_request_match_on_close AFTER UPDATE OF status ON public.exchange_requests
 FOR EACH ROW EXECUTE FUNCTION public.release_exchange_request_match_on_close();
 
+-- A receipt sent under one account of the payment card. The ordinary command
+-- checks the owner, approval and limits; this only records which transfer it is for.
+CREATE OR REPLACE FUNCTION public.attach_matched_request_receipt(p_actor_id uuid,p_request_id uuid,p_receipt_id uuid,p_path text,p_original_name text,
+  p_content_type text,p_size_bytes integer,p_sha256 text,p_command_key uuid,p_leg_id uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE v_result jsonb;
+BEGIN
+  v_result:=public.attach_exchange_request_receipt(p_actor_id,p_request_id,p_receipt_id,p_path,p_original_name,p_content_type,p_size_bytes,p_sha256,p_command_key);
+  IF NOT EXISTS(SELECT 1 FROM public.exchange_request_match_legs l JOIN public.exchange_request_matches m ON m.id=l.match_id
+    WHERE l.id=p_leg_id AND l.payer_request_id=p_request_id AND m.status='active') THEN
+    RAISE EXCEPTION 'This account is no longer part of the payment. Refresh the page.' USING ERRCODE='22023'; END IF;
+  INSERT INTO public.exchange_request_match_leg_receipts(leg_id,receipt_id) VALUES(p_leg_id,(v_result->>'id')::uuid) ON CONFLICT DO NOTHING;
+  RETURN v_result;
+END;
+$$;
+
 -- Emails show the same transfers as the dashboard.
 CREATE OR REPLACE FUNCTION public.snapshot_request_delivery_bank_details() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
@@ -411,6 +436,8 @@ REVOKE ALL ON FUNCTION public.finalize_matched_request_funds(uuid,uuid,integer,u
 REVOKE ALL ON FUNCTION public.complete_matched_request(uuid,uuid,integer,uuid,text,jsonb) FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.guard_exchange_request_match() FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.release_exchange_request_match_on_close() FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION public.attach_matched_request_receipt(uuid,uuid,uuid,text,text,text,integer,text,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.attach_matched_request_receipt(uuid,uuid,uuid,text,text,text,integer,text,uuid,uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.approve_exchange_request_with_match(uuid,uuid,integer,uuid,jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.release_exchange_request_match(uuid,uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.finalize_matched_request_funds(uuid,uuid,integer,uuid,jsonb) TO service_role;

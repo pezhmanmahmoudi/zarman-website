@@ -2,17 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { Check, ChevronDown, Copy } from "lucide-react";
-import type { CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestLocale } from "@/lib/requests/types";
+import type { CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestLocale, RequestReceipt } from "@/lib/requests/types";
 import { copyableAmount } from "@/lib/requests/matching";
 import { getRequestJourney } from "@/lib/requests/journey";
 import { DashboardCard, StatusBadge } from "@/components/dashboard/dashboard-ui";
 import { DashboardLottieScene } from "@/components/dashboard/DashboardLottieScene";
 import { requestMoney } from "./request-labels";
 import { RequestBankTiming } from "./RequestBankTiming";
+import { RequestReceiptUpload } from "./RequestReceiptUpload";
 import styles from "@/styles/requests/Requests.module.css";
 import compact from "@/styles/requests/RequestPayment.module.css";
 
-export function RequestPaymentInstructions({ request, locale, legs: paymentLegs }: { request: ExchangeRequest; locale: RequestLocale; legs?: CustomerPaymentLeg[] }) {
+const COUNT_WORDS = { fa: ["", "یک", "دو", "سه", "چهار"], en: ["", "one", "two", "three", "four"] };
+
+export function RequestPaymentInstructions({ request, locale, legs: paymentLegs, receipts = [], onUploaded }: {
+  request: ExchangeRequest; locale: RequestLocale; legs?: CustomerPaymentLeg[]; receipts?: RequestReceipt[]; onUploaded?: () => Promise<void>;
+}) {
   const fa = locale === "fa";
   const [copied, setCopied] = useState("");
   const [copyError, setCopyError] = useState(false);
@@ -23,6 +28,9 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs 
   const instructions = fa ? request.payment_instructions_fa || request.payment_instructions : request.payment_instructions;
   const isAustralianFunding = request.quote.funding_currency === "AUD";
   const journey = getRequestJourney(request);
+  const several = legs && legs.length > 1 ? legs : null;
+  const digits = (value: number) => value.toLocaleString(fa ? "fa-IR" : "en-AU");
+  const accountCount = several ? COUNT_WORDS[locale][several.length] ?? digits(several.length) : "";
   // The CommBank restriction is about our account only.
   const paysOurAccount = !legs || legs.some(leg => !leg.direct);
   const fieldsFor = (bank: FundingBankDetails | null | undefined) => [
@@ -86,16 +94,21 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs 
           : "Use a bank account in your own name at another bank to make your payment."}</p>
       </div>
     </div>}
-    {legs && legs.length > 1 ? <div className={compact.legGroups}>{legs.map((leg, index) => <section className={compact.legGroup} key={index} aria-label={fa ? `حساب ${index + 1}` : `Account ${index + 1}`}>
+    {several && journey.canPay && !journey.receiptSubmitted && <p className={compact.receiptPrompt}>{fa
+      ? `لطفاً واریز خود را به این ${accountCount} حساب تکمیل کنید. مبلغ هر حساب بالای آن نوشته شده است؛ رسید هر واریز را زیر همان حساب بفرستید.`
+      : `Please complete your payment to these ${accountCount} accounts. The amount for each one is shown above its details; send each receipt under its own account.`}</p>}
+    {several ? <div className={compact.legGroups}>{several.map((leg, index) => <section className={compact.legGroup} key={leg.id} aria-labelledby={`payment-account-${index + 1}`}>
+      <h3 className={compact.legTitle} id={`payment-account-${index + 1}`}><span className={compact.legNumber} aria-hidden="true">{digits(index + 1)}</span>{fa ? `حساب ${digits(index + 1)} از ${digits(several.length)}` : `Account ${index + 1} of ${several.length}`}</h3>
       <div className={compact.legAmount}><span>{fa ? "مبلغ واریز به این حساب" : "Amount for this account"}</span><strong>{requestMoney(leg.amount, leg.currency, locale)}</strong>{copyButton(`leg-${index}-amount`, fa ? "مبلغ" : "amount", copyableAmount(leg.amount, leg.currency))}</div>
       <dl className={`${compact.bankGrid} ${isAustralianFunding ? compact.australianBankGrid : ""}`}>
         {renderFields(fieldsFor(leg.account), `leg-${index}-`)}
+        {referenceField}
       </dl>
+      {!archived && onUploaded && <RequestReceiptUpload request={request} receipts={receipts.filter(receipt => leg.receiptIds.includes(receipt.id))} locale={locale} onUploaded={onUploaded} leg={{ id: leg.id, number: digits(index + 1) }} />}
     </section>)}</div> : <dl className={`${compact.bankGrid} ${isAustralianFunding ? compact.australianBankGrid : ""}`}>
       {renderFields(fields)}
       {referenceField}
     </dl>}
-    {legs && legs.length > 1 && referenceField && <dl className={`${compact.bankGrid} ${compact.legReference}`}>{referenceField}</dl>}
     {journey.canPay && isAustralianFunding && <div className={`${compact.paymentNotice} ${compact.referenceNotice}`} role="note">
       <span className={compact.paymentNoticeIcon} aria-hidden="true"><DashboardLottieScene name="alert" size={52} /></span>
       <div className={compact.paymentNoticeCopy}>
@@ -109,7 +122,7 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs 
           : "We need this code to identify and process your deposit."}</p>
       </div>
     </div>}
-    {journey.canPay && !journey.receiptSubmitted && <p className={compact.receiptPrompt}>{fa ? "پس از واریز، لطفاً رسید بانکی را در بخش زیر ارسال بفرمایید." : "After transferring the funds, please upload your bank receipt below."}</p>}
+    {!several && journey.canPay && !journey.receiptSubmitted && <p className={compact.receiptPrompt}>{fa ? "پس از واریز، لطفاً رسید بانکی را در بخش زیر ارسال بفرمایید." : "After transferring the funds, please upload your bank receipt below."}</p>}
     <div className={compact.reviewFlow}>
       {instructions && <details className={compact.reviewDisclosure}>
         <summary className={compact.reviewTitle}><span className={compact.reviewTitleContent}><DashboardLottieScene name="announcement" size={40}/>{fa ? "راهنمای واریز" : "Deposit guidelines"}</span><ChevronDown className={compact.reviewChevron} size={18} aria-hidden="true"/></summary>

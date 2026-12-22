@@ -234,7 +234,8 @@ export function renderRequestNotification(
       ...bankLines,
       ...(note?.trim() ? [note] : []),
       ...(details!.funding_currency === "AUD" ? [`You must put your transaction code ${reference} in your bank transfer description.`] : []),
-      "Upload your bank receipt on the request page; funds are confirmed separately.",
+      legs && legs.length > 1 ? "Upload the receipt of each transfer under its account on the request page; funds are confirmed separately."
+        : "Upload your bank receipt on the request page; funds are confirmed separately.",
     );
   }
   if (["receipt_uploaded", "payment_evidence"].includes(snapshot.event_type ?? "")) {

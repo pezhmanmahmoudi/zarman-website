@@ -244,3 +244,28 @@ test("suggestion engine ranks the fewest customer transfers first and matches th
   const approved = await approveWithMatch(a, options[0].counterparts);
   assert.ok(approved.payment_approved_at);
 });
+
+test("each receipt belongs to one account; the customer still has to pay while an account has none", async () => {
+  let a = await ali(); const s = await sara();
+  a = await approveWithMatch(a, [s]);
+  const legs = await rows("SELECT * FROM exchange_request_match_legs WHERE payer_request_id=$1 ORDER BY position", [a.id]);
+  const saraLeg = await one("SELECT id FROM exchange_request_match_legs WHERE payer_request_id=$1", [s.id]);
+  const attach = async (leg, sha, actor = ALI) => {
+    const id = randomUUID(), path = `${actor}/${a.id}/${id}.pdf`;
+    await db.query("INSERT INTO storage.objects(bucket_id,name) VALUES('exchange-request-receipts',$1)", [path]);
+    return rpc("SELECT attach_matched_request_receipt($1,$2,$3,$4,'receipt.pdf','application/pdf',2048,$5,$3,$6) AS result", [actor, a.id, id, path, sha.repeat(64), leg]);
+  };
+  const link = compile("lib/requests/match-receipts.ts");
+  const source = { from: table => ({ select: columns => ({ in: async (column, values) => ({ data: await rows(`SELECT ${columns} FROM ${table} WHERE ${column}::text = ANY($1)`, [values]), error: null }) }) }) };
+  const shown = async () => (await link.withMissingReceipts(source, [await get(a.id)]))[0].evidence_submitted_at;
+  await rejected(() => attach(saraLeg.id, "9"), /no longer part of the payment/);
+  await rejected(() => attach(legs[0].id, "9", SARA), /Request unavailable/);
+  assert.equal((await rows("SELECT * FROM exchange_request_receipts")).length, 0, "a refused receipt leaves nothing behind");
+  const first = await attach(legs[0].id, "a");
+  assert.ok((await get(a.id)).evidence_submitted_at, "the first receipt already protects the request from expiring");
+  assert.equal(await shown(), null, "the customer still sees that one account is waiting");
+  const second = await attach(legs[1].id, "a");
+  assert.equal(second.id, first.id, "one file showing both transfers is stored once");
+  assert.ok(await shown());
+  assert.equal((await rows("SELECT * FROM exchange_request_match_leg_receipts")).length, 2);
+});

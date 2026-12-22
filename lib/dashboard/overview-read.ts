@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { withMissingReceipts } from "@/lib/requests/match-receipts";
 import type { ExchangeRequest } from "@/lib/requests/types";
 import type { Recipient } from "@/app/[locale]/dashboard/dashboard.types";
 
@@ -42,7 +43,7 @@ export async function readOverviewRequests(db: SupabaseClient, userId: string): 
     if (response.error) throw response.error;
     for (const row of response.data as ExchangeRequest[]) unique.set(row.id, row);
   }
-  return [...unique.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map(customerRequest);
+  return withMissingReceipts(db, [...unique.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)).map(customerRequest));
 }
 
 /** The two most recently added recipients. */
