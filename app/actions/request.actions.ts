@@ -817,9 +817,11 @@ export async function saveRequestSettings(input: { expectedVersion: number; sett
 export async function getRequestBankAccounts(): Promise<ActionResult<Array<{ id: string; account_name: string; currency: string }>>> {
   return result(async () => {
     await requireAdmin();
-    const { data, error } = await database().from("bank_accounts").select("id,account_name,currency").eq("is_active", true).order("account_name");
+    const { data, error } = await database().from("bank_accounts").select("*").eq("is_active", true).order("account_name");
     if (error) throw error;
-    return data || [];
+    // The direct settlement accounts are internal: money never really reaches them, so they are never offered as a choice.
+    return (data || []).filter(account => account.direct_settlement !== true)
+      .map(account => ({ id: String(account.id), account_name: String(account.account_name), currency: String(account.currency) }));
   });
 }
 
