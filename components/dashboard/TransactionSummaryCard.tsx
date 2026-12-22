@@ -39,7 +39,7 @@ export function TransactionSummaryCard({ request, locale, stageMotion }: { reque
   const href = `/${locale}/dashboard/requests/${request.id}`;
   const recipientName = <bdi data-private-value>{typeof name === "string" ? name : text("your recipient", "گیرنده شما")}</bdi>;
 
-  return <DashboardMagicCard tone={tone} pointerEffect={false} motionEnabled={false} className="h-full" contentClassName="@container flex h-full flex-col p-4 sm:p-5" data-request-id={request.id} data-transaction-summary={tone}
+  return <DashboardMagicCard tone={tone} motionEnabled={false} className="h-full" contentClassName="@container flex h-full flex-col p-4 sm:p-5" data-request-id={request.id} data-transaction-summary={tone}
     style={{ background: palette.soft, borderColor: palette.border, boxShadow: `0 1px 2px #1a1a2e08, 0 14px 30px -26px ${palette.accent}66` }}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="inline-flex items-center gap-1.5 rounded-full border bg-white/85 px-2.5 py-1 text-[11px] font-semibold leading-4" style={{ color: palette.ink, borderColor: palette.border }}><span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: palette.accent }} />{quote.funding_currency === "AUD" ? text("Sell AUD", "فروش دلار") : text("Buy AUD", "خرید دلار")}</span>

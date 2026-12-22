@@ -51,7 +51,7 @@ export function DashboardFeedback({ profileId, motionEnabled = true }: { profile
   return <div className="min-w-0 space-y-6 sm:space-y-7" dir={isEn ? "ltr" : "rtl"}>
     <svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute"><defs><linearGradient id={starGradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ffd76a"/><stop offset="100%" stopColor="#ff9f1a"/></linearGradient></defs></svg>
     <DashboardPageHeader title={text("How was your experience with Zarman?", "تجربه شما با زرمان چگونه بود؟")} description={text("Your feedback helps us improve our service for your future transfers.", "نظرات شما به ما کمک می‌کند کیفیت خدماتمان را برای انتقال‌های بعدی شما ارتقا دهیم.")}/>
-    {result === "success" ? <DashboardMagicCard tone="emerald" pointerEffect={false} motionEnabled={motionEnabled} contentClassName="p-6 sm:p-10">
+    {result === "success" ? <DashboardMagicCard tone="emerald" motionEnabled={motionEnabled} contentClassName="p-6 sm:p-10">
       <DashboardReveal motionEnabled={motionEnabled} className="mx-auto flex max-w-md flex-col items-center gap-5 text-center">
         {submittedRating === 5
           ? <DashboardLottieScene name="feedback-heart" size={104} motionEnabled={motionEnabled}/>

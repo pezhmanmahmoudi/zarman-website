@@ -235,15 +235,17 @@ test("a match is released when the Toman payer closes before paying, and the AUD
   assert.ok((await approve(await get(t.id))).payment_approved_at);
 });
 
-test("suggestion engine ranks the fewest customer transfers first and matches the database legs", async () => {
+test("suggestion engine ranks the least money to our own account first, then the fewest transfers, and matches the database legs", async () => {
   const a = await ali(2000), s = await sara(2000), h = await sara(1500, HAMED, MINA), k = await sara(500, HAMED, MINA);
   const options = matching.suggestMatches(a, [s, h, k], 10);
-  assert.equal(options[0].counterparts.length, 1);
-  assert.equal(options[0].counterparts[0].id, s.id);
-  assert.ok(options.some(option => option.counterparts.length === 2));
-  for (let i = 1; i < options.length; i++) assert.ok(options[i - 1].extraTransfers <= options[i].extraTransfers);
-  const pair = options.find(option => option.counterparts.length === 2);
-  assert.ok(pair.transfers > options[0].transfers);
+  assert.equal(options[0].ownIn.IRT, 0, "the whole Toman amount goes to customers' recipients");
+  const single = options.find(option => option.counterparts.length === 1);
+  assert.equal(single.counterparts[0].id, s.id); assert.equal(single.ownIn.IRT, a.quote.funding_total - s.quote.recipient_amount);
+  for (let i = 1; i < options.length; i++) {
+    const [left, right] = [options[i - 1], options[i]];
+    assert.ok(left.ownIn.IRT < right.ownIn.IRT || left.ownIn.IRT === right.ownIn.IRT && (left.ownIn.AUD < right.ownIn.AUD || left.ownIn.AUD === right.ownIn.AUD && left.extraTransfers <= right.extraTransfers));
+  }
+  assert.ok(options[0].transfers > single.transfers, "more transfers are accepted to send us less");
   const approved = await approveWithMatch(a, options[0].counterparts);
   assert.ok(approved.payment_approved_at);
 });
@@ -346,8 +348,9 @@ test("a customer is shown at most three accounts, and the options trade transfer
   assert.match(matching.matchIneligibility(waiting, "counterpart"), /waiting for approval/, "already given our account number, not paid yet");
   await rejected(() => approveWithMatch(a, [waiting]), /only requests waiting for approval/);
   const options = matching.suggestMatches(a, [s, h, k, waiting]);
-  assert.deepEqual(options.slice(0, 1).map(option => option.counterparts.map(r => r.id)), [[s.id]], "fewest transfers first, then the largest amount");
-  const pair = options.find(option => option.counterparts.length === 2);
+  const pair = options[0];
+  assert.equal(pair.counterparts.length, 2, "the option that sends us least comes first, even with one more transfer");
+  assert.deepEqual(options.find(option => option.counterparts.length === 1).counterparts.map(r => r.id), [s.id], "the option with the fewest transfers is still offered");
   assert.deepEqual(new Set(pair.counterparts.map(r => r.id)), new Set([s.id, k.id]));
   assert.ok(options.every(option => option.transfersByRequest[a.id] <= matching.MAX_ACCOUNTS_PER_PAYER));
   for (const option of options) assert.equal(option.legs.at(-1).payeeRequestId, null, "our account comes last");

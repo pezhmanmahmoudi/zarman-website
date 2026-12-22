@@ -101,8 +101,9 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
   const name = request.quote.sender_snapshot?.name || "The customer";
   const short = name.split(/\s+/)[0];
   if (context.ineligible) return null;
-  const ours = context.options.map(option => tomanSplit(option, request.id).ours);
-  const leastOurs = ours.indexOf(Math.min(...ours));
+  // Options arrive with the least money to our account first; one that needs fewer transfers is marked too.
+  const extra = context.options.map(option => Object.values(option.transfersByRequest).reduce((sum, count) => sum + Math.max(0, count - 1), 0));
+  const fewest = extra.indexOf(Math.min(...extra));
   return <fieldset className={styles.chooser} disabled={disabled}>
     <legend>How will {name} pay?</legend>
     {context.options.length === 0 && <div className={styles.empty}>
@@ -119,7 +120,7 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
         <div className={styles.optionBody}>
           <div className={styles.optionHead}>
             <strong>Match with {counterparts.map(party => party.reference).join(" and ")} · {counterparts.map(party => party.name).join(", ")}</strong>
-            {index === 0 ? <span className={styles.best}>Fewest transfers</span> : index === leastOurs && <span className={styles.best}>Least Toman to our account</span>}
+            {index === 0 ? <span className={styles.best}>Least Toman to our account</span> : index === fewest && <span className={styles.best}>Fewest transfers</span>}
           </div>
           <p className={styles.optionLine}><bdi>{money(split.direct, "IRT")}</bdi> goes straight to {counterparts.length === 1 ? "their recipient" : "their recipients"}. {split.ours > 0 ? <><bdi>{money(split.ours, "IRT")}</bdi> comes to our account.</> : "Nothing comes to our account."}</p>
           <p className={styles.optionLine}>{short} makes {plural(option.transfersByRequest[request.id] ?? 0)}. {others}</p>

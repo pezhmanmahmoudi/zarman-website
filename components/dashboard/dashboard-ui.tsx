@@ -1,15 +1,14 @@
 "use client";
 
-import { useState, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type HTMLAttributes, type ReactNode } from "react";
 import { DashboardLottieReplay } from "./DashboardLottieReplay";
 import { motion, useReducedMotion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDashboardMotion } from "./DashboardMotion";
-import { MagicCard } from "@/components/ui/magic-card";
 import { dashboardPalette, type DashboardTone } from "@/lib/dashboard/palette";
-import { isPageScrolling } from "@/lib/dashboard/scroll-activity";
+import { isPageScrolling, watchPageScroll } from "@/lib/dashboard/scroll-activity";
 
 /** Shared customer surfaces. Use the same hierarchy from onboarding to settlement. */
 export function DashboardCard({ className, children, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -22,20 +21,23 @@ export const dashboardCardHover = "transition-shadow duration-300 ease-[cubic-be
 /** Text-link action inside a card (Transaction details, Send money). */
 export const dashboardCardLink = "inline-flex min-h-10 items-center gap-1 rounded-lg text-sm font-semibold text-[#4f46c8] no-underline outline-none transition-colors duration-150 hover:text-[#3730a3] focus-visible:ring-2 focus-visible:ring-[#635bff]/40 motion-reduce:transition-none";
 
-export function DashboardMagicCard({ tone = "violet", motionEnabled, pointerEffect = true, contentClassName, className, style, children, replayLottieOnHover = false, onPointerEnter, ...props }: HTMLAttributes<HTMLDivElement> & { tone?: DashboardTone; motionEnabled?: boolean; pointerEffect?: boolean; contentClassName?: string; replayLottieOnHover?: boolean }) {
+/** Coloured card surface. It stays still under the mouse: the light that followed the pointer slowed the page (removed 22 Dec 2026). */
+export function DashboardMagicCard({ tone = "violet", motionEnabled, contentClassName, className, style, children, replayLottieOnHover = false, onPointerEnter, ...props }: HTMLAttributes<HTMLDivElement> & { tone?: DashboardTone; motionEnabled?: boolean; contentClassName?: string; replayLottieOnHover?: boolean }) {
   const enabled = useDashboardMotion();
   const reduced = useReducedMotion();
   const [replay, setReplay] = useState(0);
   const colors = dashboardPalette[tone];
-  return <MagicCard {...props} data-dashboard-card data-card-tone={tone} motionEnabled={pointerEffect && enabled && motionEnabled !== false && reduced === false}
-    mode="gradient" gradientSize={260} gradientOpacity={.20} edgeOpacity={.10}
-    gradientColor={colors.glow} gradientFrom={colors.accent} gradientTo={colors.glow}
+  // Scrolling also moves cards under a still mouse; that must not start their animations.
+  useEffect(() => replayLottieOnHover ? watchPageScroll() : undefined, [replayLottieOnHover]);
+  return <div {...props} data-dashboard-card data-card-tone={tone}
     onPointerEnter={event => {
       if (replayLottieOnHover && enabled && motionEnabled !== false && reduced === false && event.pointerType === "mouse" && !isPageScrolling()) setReplay(value => value + 1);
       onPointerEnter?.(event);
     }}
-    className={cn("min-w-0 rounded-3xl text-[#242137]", className)} contentClassName={cn("p-6 sm:p-7", contentClassName)}
-    style={{ background: `linear-gradient(160deg, #ffffff 22%, ${colors.soft} 100%)`, borderColor: colors.border, boxShadow: `0 1px 2px #1a1a2e08, 0 10px 28px -22px ${colors.accent}2e`, ...style }}><DashboardLottieReplay.Provider value={replay}>{children}</DashboardLottieReplay.Provider></MagicCard>;
+    className={cn("relative isolate min-w-0 overflow-hidden rounded-3xl border text-[#242137]", className)}
+    style={{ background: `linear-gradient(160deg, #ffffff 22%, ${colors.soft} 100%)`, borderColor: colors.border, boxShadow: `0 1px 2px #1a1a2e08, 0 10px 28px -22px ${colors.accent}2e`, ...style }}>
+    <div className={cn("relative min-w-0 p-6 sm:p-7", contentClassName)}><DashboardLottieReplay.Provider value={replay}>{children}</DashboardLottieReplay.Provider></div>
+  </div>;
 }
 
 export function DashboardButton({ tone = "primary", className, ...props }: ComponentProps<typeof Button> & { tone?: "primary" | "secondary" | "quiet" }) {

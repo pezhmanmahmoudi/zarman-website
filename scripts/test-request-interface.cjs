@@ -1965,7 +1965,7 @@ test("direct settlement: the best match is preselected and approving it sends th
   const props = { id: "ali", admin: true, locale: "en" };
   let tree = h.rerender("RequestDetailView", props);
   const html = markup(tree);
-  assert.match(html, /How will Ali Test pay\?/); assert.match(html, /Fewest transfers/); assert.match(html, /Reza Test/);
+  assert.match(html, /How will Ali Test pay\?/); assert.match(html, /Least Toman to our account/); assert.match(html, /Reza Test/);
   assert.match(html, /1 request already used in another match/);
   assert.doesNotMatch(html, /as today/i);
   assert.equal(textOf(submitButton(tree)), "Approve with match");
@@ -2137,12 +2137,12 @@ test("received AUD: the option says how much Toman skips our account and never a
   const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
   const option = { counterpartIds: ["sara"], parties: prefundedParties, legs: prefundedLegs, transfersByRequest: { ali: 2, sara: 0 }, shortfallByRequest: { ali: 2000, sara: 0 }, transfers: 2 };
   const least = { ...option, counterpartIds: ["sara", "x"], legs: prefundedLegs.map((leg, index) => ({ ...leg, amount: index ? 100000000 : 252000000 })) };
-  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: { ...matchContextFixture, options: [option, least] } });
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: { ...matchContextFixture, options: [least, option] } });
   const html = markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" })).replace(/<[^>]+>/g, "");
   assert.match(html, /109,200,000 Toman goes straight to their recipient\. 242,800,000 Toman comes to our account\./);
   assert.match(html, /Ali makes 2 transfers\. Sara already paid us\./);
   assert.match(html, /We pay Neda Test from our account: /); assert.doesNotMatch(html, /Neda Test the rest/);
-  assert.match(html, /Least Toman to our account/);
+  assert.ok(html.indexOf("Least Toman to our account") < html.indexOf("252,000,000 Toman goes straight"), "the first option is the one that sends us least");
   assert.doesNotMatch(html, /Sara makes|Account Sara will see|Sara will see/);
 });
 

@@ -135,10 +135,10 @@ function* orderedSubsets<T>(items: T[], size: number): Generator<T[]> {
 }
 
 /**
- * Ranked match options for an anchor. Rule (Pezhman, 22 Dec 2026): customers make the
- * fewest transfers; among equals, the least money passes through our accounts. After the
- * best option, the best one for each other number of customers comes before near-equal
- * alternatives, so the admin can trade one more transfer for less money through us.
+ * Ranked match options for an anchor. Rule (Pezhman, 22 Dec 2026): the least money paid
+ * to our own account comes first; among equals, customers make the fewest transfers. The
+ * best option for each other number of customers comes before near-equal alternatives, so
+ * the admin can still choose fewer transfers.
  */
 export function suggestMatches(anchor: MatchSource, candidates: MatchSource[], limit = MAX_OPTIONS): MatchOption[] {
   if (matchIneligibility(anchor, "anchor")) return [];
@@ -157,8 +157,6 @@ export function suggestMatches(anchor: MatchSource, candidates: MatchSource[], l
       const current = best.get(key);
       if (!current || compareOptions(plan, current) < 0) best.set(key, { ...plan, counterparts });
     }
-    // Larger groups only when they could still reduce our money; keeps work bounded.
-    if (size >= 2 && best.size > 200) break;
   }
   const ranked = [...best.values()].sort(compareOptions);
   const leaders = ranked.filter((option, index) => ranked.findIndex(other => other.counterparts.length === option.counterparts.length) === index);
@@ -166,7 +164,8 @@ export function suggestMatches(anchor: MatchSource, candidates: MatchSource[], l
 }
 
 function compareOptions(left: MatchPlan, right: MatchPlan) {
-  return left.extraTransfers - right.extraTransfers || left.ourMoneyToman - right.ourMoneyToman;
+  return left.ownIn.IRT - right.ownIn.IRT || left.ownIn.AUD - right.ownIn.AUD
+    || left.extraTransfers - right.extraTransfers || left.ourMoneyToman - right.ourMoneyToman;
 }
 
 /** Minutes left of the wait for a match, or 0 once it has passed. */

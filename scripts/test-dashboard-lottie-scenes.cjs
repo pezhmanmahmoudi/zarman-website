@@ -104,7 +104,7 @@ test("card hover replay is mouse-only, opt-in and respects both motion preferenc
     const { DashboardMagicCard } = h.load("components/dashboard/dashboard-ui.tsx");
     const props = { replayLottieOnHover: true, ...options, onPointerEnter() { forwarded++; } };
     const render = () => h.render(DashboardMagicCard, props);
-    const counter = () => render().props.children.props.value;
+    const counter = () => render().props.children.props.children.props.value;
     assert.equal(counter(), 0);
     for (const pointerType of ["touch", "pen"]) render().props.onPointerEnter({ pointerType });
     assert.equal(counter(), 0);
@@ -116,6 +116,27 @@ test("card hover replay is mouse-only, opt-in and respects both motion preferenc
     assert.equal(forwarded, 4);
     h.cleanup();
   }
+});
+
+test("cards passing under a still mouse while scrolling do not replay their animation", async () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window"), listeners = new Map();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {
+    addEventListener: (name, callback) => listeners.set(name, callback), removeEventListener: name => listeners.delete(name) } });
+  const h = dashboardHarness({ mocks: { "framer-motion": { useReducedMotion: () => false }, "./DashboardMotion": { useDashboardMotion: () => true } } });
+  try {
+    const { DashboardMagicCard } = h.load("components/dashboard/dashboard-ui.tsx");
+    const render = () => h.render(DashboardMagicCard, { replayLottieOnHover: true });
+    const counter = () => render().props.children.props.children.props.value;
+    render(); h.effects();
+    listeners.get("scroll")();
+    render().props.onPointerEnter({ pointerType: "mouse" });
+    assert.equal(counter(), 0);
+    await new Promise(resolve => setTimeout(resolve, 200));
+    render().props.onPointerEnter({ pointerType: "mouse" });
+    assert.equal(counter(), 1);
+    h.cleanup();
+    assert.equal(listeners.size, 0);
+  } finally { if (original) Object.defineProperty(globalThis, "window", original); else delete globalThis.window; }
 });
 
 test("scene player rewinds the existing instance on replay and defers replay while paused", () => {
