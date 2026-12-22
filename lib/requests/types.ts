@@ -160,7 +160,44 @@ export type RequestFundingPayment = {
   currency: "AUD" | "IRT"; account_id: string; created_at: string;
   original_amount?: number | string; corrected_at?: string | null; excluded?: boolean;
 };
-export type RequestDetail = { request: ExchangeRequest; events: RequestEvent[]; receipts: RequestReceipt[]; messages: RequestMessage[]; deliveries?: RequestDelivery[]; payments?: RequestFundingPayment[]; telegramDeliveries?: CustomerTelegramDelivery[]; telegramUnavailable?: boolean };
+export type RequestDetail = { request: ExchangeRequest; events: RequestEvent[]; receipts: RequestReceipt[]; messages: RequestMessage[]; deliveries?: RequestDelivery[]; payments?: RequestFundingPayment[]; telegramDeliveries?: CustomerTelegramDelivery[]; telegramUnavailable?: boolean;
+  /** Direct settlement: the transfers this customer makes instead of one payment to our account. */
+  paymentLegs?: CustomerPaymentLeg[];
+  /** A matched request cannot be cancelled online while another customer may be paying. */
+  cancelLocked?: boolean };
+/** One transfer the customer makes: to another customer's recipient (direct) or to our account. */
+export type CustomerPaymentLeg = { currency: "AUD" | "IRT"; amount: number; account: FundingBankDetails; direct: boolean };
+export type RequestMatchParty = {
+  requestId: string; reference: string; name: string; recipientName: string; role: "anchor" | "counterpart";
+  status: RequestStatus; approved: boolean; fundedAt: string | null;
+  fundingTotal: number; fundingCurrency: "AUD" | "IRT"; recipientAmount: number; recipientCurrency: "AUD" | "IRT";
+};
+export type RequestMatchLeg = {
+  id?: string; payerRequestId: string; payeeRequestId: string | null; currency: "AUD" | "IRT"; amount: number;
+  account: FundingBankDetails; verifiedAt?: string | null; receivedAccountId?: string | null;
+};
+export type RequestMatchView = {
+  id: string; status: "active" | "settled" | "released"; anchorRequestId: string; releaseReason: string | null;
+  parties: RequestMatchParty[]; legs: RequestMatchLeg[];
+};
+export type RequestMatchOption = {
+  counterpartIds: string[]; parties: RequestMatchParty[]; legs: RequestMatchLeg[];
+  transfersByRequest: Record<string, number>; shortfallByRequest: Record<string, number>; transfers: number;
+};
+export type RequestMatchContext = {
+  /** False until the direct settlement migration is installed. */
+  available: boolean;
+  match: RequestMatchView | null;
+  options: RequestMatchOption[];
+  /** Why this request cannot start a match, if it cannot. */
+  ineligible: string | null;
+  waitMinutesLeft: number;
+  /** Opposite requests left out because they were already used in a match. */
+  lockedCount: number;
+  /** Toman payers this AUD payer could be matched with (approve from their page). */
+  possibleAnchors: Array<{ requestId: string; reference: string; name: string }>;
+  directSettlementAccounts: { AUD: string | null; IRT: string | null };
+};
 export type RequestMutationInput = {
   requestId: string;
   expectedVersion: number;
@@ -187,5 +224,11 @@ export type RequestMutationInput = {
     /** Admin-only accounting terms recorded with confirm_funds; customer amounts stay unchanged. */
     accounting_rate?: number;
     accounting_fee_aud?: number;
+    /** Direct settlement forms: accounts come from the match, not from the admin's picks. */
+    direct_settlement?: boolean;
+    /** Our account that received the customer's transfer to us, in a direct settlement. */
+    own_account_id?: string;
+    /** Our account that paid the part of the payout the other customers did not cover. */
+    shortfall_account_id?: string;
   };
 };

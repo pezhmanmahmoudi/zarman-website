@@ -188,7 +188,10 @@ export function mutationInputError(input: RequestMutationInput, admin: boolean):
   if (input.action === "confirm_funds" && (!isMoney(payload.received_amount) || !["AUD", "IRT"].includes(payload.received_currency || "")
       || (payload.received_currency === "IRT" && !Number.isInteger(payload.received_amount)))) return "Enter the reconciled amount and currency (whole Toman).";
   if (input.action === "confirm_funds" && !isUuid(payload.receiver_account_id)) return "Choose the account where the cleared funds were received.";
-  if (input.action === "finalize_funds" && (!isMoney(payload.final_funding_total) || !isMoney(payload.final_recipient_amount)
+  if (payload.direct_settlement !== undefined && (!admin || payload.direct_settlement !== true || !["finalize_funds", "complete", "reconcile_complete"].includes(input.action))) return "This action is not available.";
+  if (payload.own_account_id !== undefined && (payload.direct_settlement !== true || input.action !== "finalize_funds" || !isUuid(payload.own_account_id))) return "Choose the account that received the transfer.";
+  if (payload.shortfall_account_id !== undefined && (payload.direct_settlement !== true || !["complete", "reconcile_complete"].includes(input.action) || !isUuid(payload.shortfall_account_id))) return "Choose the account we paid the rest from.";
+  if (input.action === "finalize_funds" && !payload.direct_settlement && (!isMoney(payload.final_funding_total) || !isMoney(payload.final_recipient_amount)
     || !isUuid(payload.receiver_account_id))) return "Enter the final amounts and select the receiving account.";
   if (input.action === "correct_funds") {
     const corrections = payload.payment_corrections;
@@ -196,7 +199,7 @@ export function mutationInputError(input: RequestMutationInput, admin: boolean):
       || corrections.some(item => !item || !isUuid(item.payment_id) || !(item.amount === 0 || isMoney(item.amount)))
       || new Set(corrections.map(item => item.payment_id)).size !== corrections.length) return "Select each recorded deposit once and enter a valid corrected amount.";
   }
-  if (["complete", "reconcile_complete"].includes(input.action) && (!isUuid(payload.payer_account_id)
+  if (["complete", "reconcile_complete"].includes(input.action) && !payload.direct_settlement && (!isUuid(payload.payer_account_id)
       || !isUuid(payload.receiver_account_id) || payload.payer_account_id === payload.receiver_account_id)) return "Choose distinct payout and collection accounts.";
   if (payload.transfer_method && !["free", "pol", "paya", "satna"].includes(payload.transfer_method)) return "Choose a valid bank transfer method.";
   if (input.action === "confirm_refund" && (!boundedText(payload.refund_reference, 200) || !["priority", "principal"].includes(payload.refund_kind || ""))) return "Enter the refund reference and refund kind.";

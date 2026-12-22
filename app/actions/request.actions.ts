@@ -13,7 +13,7 @@ import { requireAdmin } from "@/app/actions/admin.actions";
 import { applyPromoCode, checkPromoEligibility, toPromoCodeData, calcLoyaltyDiscount, FINANCE_CONFIG_DEFAULTS, toCompanyTradeType, type PromoCodeData } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { DEFAULT_REQUEST_SETTINGS, isMoney, isUuid, messageInputError, mutationInputError, normalizeRequestRoutes, publicRequestSettings, quoteInputError, routeAmountIssue, routeIssueMessage, settingsInputError, withRouteMaximum } from "@/lib/requests/validation";
-import type { ActionResult, CompletionEmailState, ExchangeRequest, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
+import type { ActionResult, CompletionEmailState, CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestMatchView, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
 import { inspectReceiptUpload, MAX_REQUEST_RECEIPT_BYTES, REQUEST_RECEIPTS_BUCKET } from "@/lib/requests/receipt-upload";
 import { validatedNotificationSettings } from "@/lib/requests/notification-config";
 import { createNotificationDatabase, createRequestEmailSender, notificationRuntimeSettings, notificationWorkerFailureDiagnostic, sendRequestNotifications } from "@/lib/requests/notifications";
@@ -25,6 +25,7 @@ import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conf
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
+import { computeMatchLegs, matchIneligibility, matchWaitMinutesLeft, recipientAccountForMatch, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
 
@@ -328,6 +329,7 @@ async function readDetail(id: string, userId?: string): Promise<RequestDetail> {
   if (receipts.error) throw receipts.error;
   if (messages.error) throw messages.error;
   const detail: RequestDetail = { request: userId ? customerRequest(request.data as ExchangeRequest) : request.data as ExchangeRequest, events: events.data || [], receipts: receipts.data as RequestReceipt[], messages: messages.data || [] };
+  if (userId) Object.assign(detail, await customerPaymentLegs(db, request.data as ExchangeRequest));
   if (deliveries && payments) {
     if (deliveries.error) throw deliveries.error;
     if (payments.error) throw payments.error;
@@ -378,6 +380,15 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
   }
   // Whitelist fields rather than forwarding arbitrary client JSON to privileged SQL.
   const supplied = input.payload || {};
+  // A matched request records its money through the direct settlement functions only,
+  // so the transit accounts and the transfers to our own accounts always balance.
+  const direct = admin && supplied.direct_settlement === true;
+  if (admin && ["confirm_funds", "correct_funds", "finalize_funds", "complete", "reconcile_complete"].includes(input.action)) {
+    const membership = await activeMatchMembership(db, input.requestId);
+    if (membership && !direct) throw new Error("This request is in a direct settlement. Use the direct settlement form on this page.");
+    if (!membership && direct) throw new Error("This request is not in an active direct settlement. Refresh the page.");
+    if (direct && input.action === "finalize_funds" && membership?.role === "counterpart" && !membership.anchorFunded) throw new Error("Verify the Toman payment of the matched request first.");
+  }
   // Admins no longer type bank references. Derive one from the command key so a
   // retry of the same command sends an identical, idempotent payload.
   const generatedReference = `AUTO-${input.commandKey.slice(0, 13).toUpperCase()}`;
@@ -393,6 +404,8 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     receiver_account_id: supplied.receiver_account_id, transfer_method: supplied.transfer_method || "free",
     refund_reference: supplied.refund_reference?.trim(), refund_kind: supplied.refund_kind,
     honour_quote: supplied.honour_quote,
+    ...(direct && input.action === "finalize_funds" ? { own_account_id: supplied.own_account_id } : {}),
+    ...(direct && ["complete", "reconcile_complete"].includes(input.action) ? { shortfall_account_id: supplied.shortfall_account_id } : {}),
     ...(admin ? { send_email: input.sendEmail } : {}),
     ...(accountingDate ? { date_jalali: accountingDate } : {}),
   }).filter(([, value]) => value !== undefined));
@@ -402,7 +415,9 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
   };
   // A dedicated RPC commits the payment and accounting terms together. If its
   // migration is missing, fail before recording funds rather than ignoring fees.
-  const { data, error } = admin && input.action === "confirm_funds"
+  const { data, error } = direct && input.action === "finalize_funds" ? await db.rpc("finalize_matched_request_funds", args)
+    : direct ? await db.rpc("complete_matched_request", { ...args, p_action: input.action })
+    : admin && input.action === "confirm_funds"
     ? await db.rpc("confirm_exchange_request_funds", args)
     : admin && input.action === "finalize_funds" ? await db.rpc("finalize_exchange_request_funds", args)
     : admin && input.action === "correct_funds" ? await db.rpc("correct_exchange_request_funds", args)
@@ -582,6 +597,164 @@ export async function sendMyRequestMessage(input: RequestMessageInput): Promise<
 export async function sendAdminRequestMessage(input: RequestMessageInput): Promise<ActionResult<RequestMessageResult>> {
   return result(() => sendMessage(input, true));
 }
+
+// ---------------------------------------------------------------------------
+// Direct settlement between customers (migration 20261222_75).
+// ---------------------------------------------------------------------------
+const MATCH_OPEN_STATUSES = ["submitted", "under_review", "action_required"];
+const MATCH_REQUEST_COLUMNS = "id,user_id,reference_code,status,version,quote,payment_details,payment_approved_at,funding_status,funding_received,service_tier,pricing_pending_acceptance,created_at,evidence_submitted_at";
+type Db = ReturnType<typeof database>;
+function missingMatchSchema(error: { code?: string } | null) {
+  return ["42P01", "PGRST205", "PGRST200", "42703", "PGRST202"].includes(error?.code || "");
+}
+async function activeMatchMembership(db: Db, requestId: string): Promise<{ matchId: string; role: "anchor" | "counterpart"; anchorFunded: boolean } | null> {
+  const member = await db.from("exchange_request_match_members").select("match_id,role").eq("request_id", requestId).maybeSingle();
+  if (member.error) { if (missingMatchSchema(member.error)) return null; throw member.error; }
+  if (!member.data) return null;
+  const [match, anchor] = await Promise.all([
+    db.from("exchange_request_matches").select("status").eq("id", member.data.match_id).single(),
+    db.from("exchange_request_match_members").select("funded_at").eq("match_id", member.data.match_id).eq("role", "anchor").single(),
+  ]);
+  if (match.error) throw match.error;
+  if (anchor.error) throw anchor.error;
+  if (match.data.status !== "active") return null;
+  return { matchId: member.data.match_id, role: member.data.role, anchorFunded: !!anchor.data.funded_at };
+}
+async function customerPaymentLegs(db: Db, request: ExchangeRequest): Promise<{ paymentLegs?: CustomerPaymentLeg[]; cancelLocked?: boolean }> {
+  const member = await db.from("exchange_request_match_members").select("match_id,role").eq("request_id", request.id).maybeSingle();
+  if (member.error) { if (missingMatchSchema(member.error)) return {}; throw member.error; }
+  if (!member.data) return {};
+  const match = await db.from("exchange_request_matches").select("status").eq("id", member.data.match_id).single();
+  if (match.error) throw match.error;
+  // A released match leaves the request as an ordinary one: our account, as before.
+  if (match.data.status === "released") return {};
+  const cancelLocked = match.data.status === "active" && (member.data.role === "counterpart" || !!request.evidence_submitted_at);
+  if (!request.payment_approved_at) return { cancelLocked };
+  const legs = await db.from("exchange_request_match_legs").select("currency,amount,account_snapshot,payee_request_id,position")
+    .eq("match_id", member.data.match_id).eq("payer_request_id", request.id).order("position", { ascending: true });
+  if (legs.error) throw legs.error;
+  return { cancelLocked, paymentLegs: (legs.data || []).map(leg => ({ currency: leg.currency, amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, direct: !!leg.payee_request_id })) };
+}
+function matchParty(request: ExchangeRequest, role: "anchor" | "counterpart", fundedAt: string | null = null): RequestMatchParty {
+  const recipient = recipientAccountForMatch(request);
+  return { requestId: request.id, reference: request.reference_code, name: request.quote.sender_snapshot?.name || request.reference_code,
+    recipientName: recipient.account_name || "", role, status: request.status, approved: !!request.payment_approved_at, fundedAt,
+    fundingTotal: Number(request.quote.funding_total), fundingCurrency: request.quote.funding_currency,
+    recipientAmount: Number(request.quote.recipient_amount), recipientCurrency: request.quote.recipient_currency };
+}
+function legView(leg: MatchLeg, byId: Map<string, ExchangeRequest>): RequestMatchLeg {
+  const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
+  const payer = byId.get(leg.payerRequestId);
+  return { ...leg, account: payee ? recipientAccountForMatch(payee) : (payer?.payment_details || {}) };
+}
+async function loadMatchView(db: Db, matchId: string): Promise<RequestMatchView> {
+  const [match, members, legs] = await Promise.all([
+    db.from("exchange_request_matches").select("id,status,anchor_request_id,release_reason").eq("id", matchId).single(),
+    db.from("exchange_request_match_members").select("request_id,role,position,funded_at").eq("match_id", matchId).order("position", { ascending: true }),
+    db.from("exchange_request_match_legs").select("id,payer_request_id,payee_request_id,currency,amount,position,account_snapshot,verified_at,received_account_id").eq("match_id", matchId).order("position", { ascending: true }),
+  ]);
+  for (const response of [match, members, legs]) if (response.error) throw response.error;
+  const requests = await db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("id", (members.data || []).map(member => member.request_id));
+  if (requests.error) throw requests.error;
+  const byId = new Map((requests.data || []).map(request => [request.id, request as unknown as ExchangeRequest]));
+  return {
+    id: match.data!.id, status: match.data!.status, anchorRequestId: match.data!.anchor_request_id, releaseReason: match.data!.release_reason,
+    parties: (members.data || []).flatMap(member => { const request = byId.get(member.request_id); return request ? [matchParty(request, member.role, member.funded_at)] : []; }),
+    legs: (legs.data || []).map(leg => ({ id: leg.id, payerRequestId: leg.payer_request_id, payeeRequestId: leg.payee_request_id, currency: leg.currency,
+      amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, verifiedAt: leg.verified_at, receivedAccountId: leg.received_account_id })),
+  };
+}
+async function openOppositeRequests(db: Db, fundingCurrency: "AUD" | "IRT") {
+  const open = await db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("status", MATCH_OPEN_STATUSES)
+    .is("payment_approved_at", null).eq("funding_status", "unpaid").eq("quote->>funding_currency", fundingCurrency)
+    .order("created_at", { ascending: true }).limit(200);
+  if (open.error) throw open.error;
+  const requests = (open.data || []) as unknown as ExchangeRequest[];
+  if (!requests.length) return { free: requests, lockedCount: 0 };
+  const used = await db.from("exchange_request_match_members").select("request_id").in("request_id", requests.map(request => request.id));
+  if (used.error) throw used.error;
+  const usedIds = new Set((used.data || []).map(row => row.request_id));
+  return { free: requests.filter(request => !usedIds.has(request.id)), lockedCount: usedIds.size };
+}
+
+export async function getRequestMatchContext(requestId: string): Promise<ActionResult<RequestMatchContext>> {
+  return result(async () => {
+    await requireAdmin();
+    if (!isUuid(requestId)) throw new Error("Request not found.");
+    const db = database();
+    const base: RequestMatchContext = { available: true, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], directSettlementAccounts: { AUD: null, IRT: null } };
+    const [requestRead, member, transit] = await Promise.all([
+      db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("id", requestId).single(),
+      db.from("exchange_request_match_members").select("match_id").eq("request_id", requestId).maybeSingle(),
+      db.from("bank_accounts").select("id,currency").eq("direct_settlement", true),
+    ]);
+    if (requestRead.error || !requestRead.data) throw new Error("Request not found.");
+    if (member.error || transit.error) {
+      if (missingMatchSchema(member.error) || missingMatchSchema(transit.error)) return { ...base, available: false };
+      throw member.error || transit.error;
+    }
+    for (const account of transit.data || []) if (account.currency === "AUD" || account.currency === "IRT") base.directSettlementAccounts[account.currency as "AUD" | "IRT"] = String(account.id);
+    const request = requestRead.data as unknown as ExchangeRequest;
+    if (member.data) return { ...base, match: await loadMatchView(db, member.data.match_id) };
+    const role = request.quote.funding_currency === "IRT" ? "anchor" : "counterpart";
+    const ineligible = matchIneligibility(request, role);
+    if (ineligible) return { ...base, ineligible };
+    if (role === "anchor") {
+      const { free, lockedCount } = await openOppositeRequests(db, "AUD");
+      const options: RequestMatchOption[] = suggestMatches(request, free).map(option => {
+        const byId = new Map([request, ...option.counterparts].map(item => [item.id, item as ExchangeRequest]));
+        return { counterpartIds: option.counterparts.map(item => item.id),
+          parties: [matchParty(request, "anchor"), ...option.counterparts.map(item => matchParty(item as ExchangeRequest, "counterpart"))],
+          legs: option.legs.map(leg => legView(leg, byId)), transfersByRequest: option.transfersByRequest,
+          shortfallByRequest: option.shortfallByRequest, transfers: option.transfers };
+      });
+      return { ...base, options, lockedCount, waitMinutesLeft: matchWaitMinutesLeft(request.created_at) };
+    }
+    const { free } = await openOppositeRequests(db, "IRT");
+    const possibleAnchors = free.filter(anchor => !matchIneligibility(anchor, "anchor") && computeMatchLegs(anchor, [request]).valid)
+      .slice(0, 3).map(anchor => ({ requestId: anchor.id, reference: anchor.reference_code, name: anchor.quote.sender_snapshot?.name || anchor.reference_code }));
+    return { ...base, possibleAnchors };
+  });
+}
+
+export async function approveRequestWithMatch(input: { requestId: string; expectedVersion: number; commandKey: string; sendEmail: boolean; counterpartIds: string[]; expectedLegs: MatchLeg[] }): Promise<ActionResult<ExchangeRequest>> {
+  return result(async () => {
+    const actor = await requireAdmin();
+    if (!input || !isUuid(input.requestId) || !isUuid(input.commandKey) || !Number.isInteger(input.expectedVersion) || typeof input.sendEmail !== "boolean"
+      || !Array.isArray(input.counterpartIds) || input.counterpartIds.length < 1 || input.counterpartIds.length > 3 || !input.counterpartIds.every(isUuid)
+      || !Array.isArray(input.expectedLegs) || input.expectedLegs.length > 10) throw new Error("Choose the requests to match.");
+    // Every request in the match is approved for payment, so each must pass screening.
+    for (const id of [input.requestId, ...input.counterpartIds]) {
+      let blocked: string | null = null;
+      try { blocked = await complianceGateError(complianceDb(), id, actor.id); }
+      catch (error) { if (!isComplianceUnavailable(error)) throw new Error("Compliance status could not be verified. Please try again."); }
+      if (blocked) throw new Error(id === input.requestId ? blocked : `Matched request: ${blocked}`);
+    }
+    const db = database();
+    const { data, error } = await db.rpc("approve_exchange_request_with_match", {
+      p_actor_id: actor.id, p_request_id: input.requestId, p_expected_version: input.expectedVersion, p_command_key: input.commandKey,
+      p_payload: { send_email: input.sendEmail, counterpart_ids: input.counterpartIds,
+        expected_legs: input.expectedLegs.map(leg => ({ payer: leg.payerRequestId, payee: leg.payeeRequestId, currency: leg.currency, amount: Number(leg.amount) })) },
+    });
+    if (error?.code === "PGRST202") throw new Error("Direct settlement is not installed yet. Apply migration 20261222_75_direct_settlement_matching first.");
+    if (error) throw error;
+    after(() => dispatchCustomerTelegramSafely(input.requestId));
+    after(() => dispatchCustomerPushSafely(input.requestId));
+    if (input.sendEmail) after(() => sendApprovedEmails(input.requestId));
+    return data as ExchangeRequest;
+  });
+}
+
+export async function releaseRequestMatch(input: { matchId: string; reason: string }): Promise<ActionResult<{ status: string }>> {
+  return result(async () => {
+    const actor = await requireAdmin();
+    if (!input || !isUuid(input.matchId) || typeof input.reason !== "string" || input.reason.trim().length < 3 || input.reason.length > 500) throw new Error("Enter a reason of at least 3 characters.");
+    const { data, error } = await database().rpc("release_exchange_request_match", { p_actor_id: actor.id, p_match_id: input.matchId, p_reason: input.reason.trim() });
+    if (error) throw error;
+    return { status: String((data as { status?: string })?.status || "released") };
+  });
+}
+
 export async function getRequestSettings(): Promise<ActionResult<SettingsRecord>> {
   // Administrators must be able to repair settings saved before new fields existed.
   return result(async () => { await requireAdmin(); return settingsRecord(false); });

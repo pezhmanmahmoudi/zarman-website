@@ -1,0 +1,246 @@
+// Direct settlement between customers: real migrations in an isolated PostgreSQL
+// runtime, synthetic people and accounts only. No network or notifications.
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import { before, after, beforeEach, afterEach, test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import ts from "typescript";
+const require = createRequire(import.meta.url);
+const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+function compile(file, imports = {}) {
+  const output = { exports: {} };
+  const code = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(id => imports[id] ?? require(id), output, output.exports);
+  return output.exports;
+}
+const pricing = compile("lib/pricing.ts");
+const { calculateQuoteMoney } = compile("lib/requests/quote-money.ts", { "@/lib/pricing": pricing });
+const matching = compile("lib/requests/matching.ts");
+
+const ADMIN = "00000000-0000-4000-8000-000000000003";
+const ALI = "00000000-0000-4000-8000-000000000011", SARA = "00000000-0000-4000-8000-000000000012", HAMED = "00000000-0000-4000-8000-000000000013";
+const SARA_AUD = "20000000-0000-4000-8000-000000000014", NEDA = "20000000-0000-4000-8000-000000000011", REZA = "20000000-0000-4000-8000-000000000012", MINA = "20000000-0000-4000-8000-000000000013";
+const AUD = "10000000-0000-4000-8000-000000000001", IRT = "10000000-0000-4000-8000-000000000002";
+const config = { discount_step_volume: 1000, discount_percent_per_step: 0, max_discount_percent: 0, fee_threshold: 1000, applied_fee: 10 };
+let db;
+const one = async (sql, args = []) => (await db.query(sql, args)).rows[0];
+const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
+const rpc = async (sql, args) => (await one(sql, args)).result;
+const get = id => one("SELECT * FROM exchange_requests WHERE id=$1", [id]);
+async function rejected(work, pattern) {
+  await db.exec("SAVEPOINT rejected_command"); await assert.rejects(work, pattern); await db.exec("ROLLBACK TO SAVEPOINT rejected_command");
+}
+async function submit(customer, recipientId, { txType, amount, currency = "AUD", rate, priority = 0, institution = false }) {
+  const money = calculateQuoteMoney({ currency, amount, rate, txType, config, priorityFeeAud: priority });
+  const policy = await one("SELECT version,settings FROM exchange_request_settings WHERE id");
+  const recipient = await one("SELECT * FROM recipients WHERE id=$1", [recipientId]);
+  const q = { raw_amount_aud: money.rawAmountAud, equivalent_toman: money.equivalentToman, applied_rate: rate, base_fee_aud: money.baseFeeAud,
+    priority_fee_aud: priority, priority_fee_amount: money.priorityFeeAmount,
+    funding_currency: txType === "buy_aud" ? "IRT" : "AUD", funding_total: money.fundingTotal,
+    recipient_amount: money.recipientAmount, recipient_currency: txType === "buy_aud" ? "AUD" : "IRT",
+    service_tier: priority ? "priority" : "standard", locale: "fa", customer_request_type: txType,
+    company_trade_type: txType === "buy_aud" ? "sell_aud" : "buy_aud", source_of_funds: "Savings", reason_for_transfer: "Family support",
+    recipient_id: recipientId, recipient_snapshot: recipient, sender_snapshot: { name: `Synthetic ${customer.slice(-2)}` },
+    policy_version: policy.version, policy_snapshot: policy.settings, loyalty_discount: 0, discount_amount: 0, promo_code: null,
+    locked_amount_currency: currency, locked_amount_value: amount, rounding_adjustment_toman: money.roundingAdjustmentToman };
+  if (institution) Object.assign(q, { recipient_id: null, recipient_snapshot: { institution_name: "Synthetic School" }, institution_name: "Synthetic School", payment_link: "https://example.invalid/invoice" });
+  const quote = await one("INSERT INTO exchange_request_quotes(user_id,snapshot,expires_at) VALUES($1,$2,now()+interval '1 hour') RETURNING id", [customer, q]);
+  return rpc("SELECT submit_exchange_request($1,$2,$3) AS result", [customer, quote.id, randomUUID()]);
+}
+const ali = (amount = 2000) => submit(ALI, NEDA, { txType: "buy_aud", amount, rate: 176000 });
+const sara = (amount = 2000, customer = SARA, recipient = REZA) => submit(customer, recipient, { txType: "sell_aud", amount, rate: 174000 });
+const legsFor = (anchor, counterparts) => matching.computeMatchLegs(anchor, counterparts).legs
+  .map(leg => ({ payer: leg.payerRequestId, payee: leg.payeeRequestId, currency: leg.currency, amount: leg.amount }));
+const approveWithMatch = (anchor, counterparts, { key = randomUUID(), expected = legsFor(anchor, counterparts), version = anchor.version } = {}) => rpc(
+  "SELECT approve_exchange_request_with_match($1,$2,$3,$4,$5) AS result",
+  [ADMIN, anchor.id, version, key, { send_email: false, counterpart_ids: counterparts.map(r => r.id), expected_legs: expected }]);
+const approve = r => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'await_funds',$5) AS result", [ADMIN, r.id, r.version, randomUUID(), { send_email: false }]);
+const finalizeMatched = (r, extra = {}, key = randomUUID()) => rpc("SELECT finalize_matched_request_funds($1,$2,$3,$4,$5) AS result",
+  [ADMIN, r.id, r.version, key, { send_email: false, date_jalali: "1405/10/01", ...extra }]);
+const completeMatched = (r, extra = {}, key = randomUUID()) => rpc("SELECT complete_matched_request($1,$2,$3,$4,'reconcile_complete',$5) AS result",
+  [ADMIN, r.id, r.version, key, { send_email: false, date_jalali: "1405/10/01", settlement_reference: randomUUID(), ...extra }]);
+const cancel = (r, actor) => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'cancel',$5) AS result", [actor, r.id, r.version, randomUUID(), { message: "Changed my mind" }]);
+const accounts = async () => Object.fromEntries((await rows("SELECT id,currency,direct_settlement FROM bank_accounts")).map(a => [a.id, a]));
+async function balances() {
+  const byId = await accounts(), totals = {};
+  for (const row of await rows("SELECT * FROM ledger")) {
+    for (const [id, sign] of [[row.receiver_account_id, 1], [row.payer_account_id, -1]]) {
+      if (!id) continue;
+      const amount = Number(byId[id].currency === "AUD" ? row.amount_aud : row.amount_toman);
+      totals[id] = Math.round(((totals[id] ?? 0) + sign * amount) * 100) / 100;
+    }
+  }
+  return totals;
+}
+const clearing = async currency => (await one("SELECT id FROM bank_accounts WHERE direct_settlement AND currency=$1", [currency])).id;
+
+before(async () => {
+  db = new PGlite();
+  for (const file of ["scripts/fixtures/customer-requests.sql", "supabase/migrations/20260802_09_enterprise_reporting.sql",
+    "supabase/migrations/20260802_10_ledger_accounting_controls.sql", "supabase/migrations/20260802_13_standardize_trade_fee_accounting.sql",
+    "supabase/migrations/20260911_18_customer_requests.sql", "supabase/migrations/20260911_19_request_notifications.sql",
+    "supabase/migrations/20260913_23_request_funding_and_receipts.sql", "supabase/migrations/20260913_24_request_receipt_notifications.sql",
+    "supabase/migrations/20260913_25_request_fee_accounting.sql", "supabase/migrations/20260913_26_request_fee_ledger_type.sql",
+    "supabase/migrations/20260913_27_request_messages_and_notifications.sql", "supabase/migrations/20260913_28_request_bank_details.sql",
+    "supabase/migrations/20260915_29_request_payment_approval.sql", "supabase/migrations/20260915_30_request_customer_actions_and_received_funds.sql",
+    "supabase/migrations/20260921_33_customer_request_realtime_signals.sql", "supabase/migrations/20260924_35_admin_hard_delete.sql",
+    "supabase/migrations/20260930_39_optional_institution_reference.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261008_51_request_pricing_integrity.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261009_52_atomic_request_accounting_terms.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261009_53_non_retryable_request_conflicts.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261009_54_correct_recorded_request_funds.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261009_55_admin_final_transfer_amounts.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261009_56_repair_final_amount_confirmation.APPLY_MANUALLY.sql",
+    "supabase/migrations/20261012_57_reopen_rejected_requests.APPLY_MANUALLY.sql"]) await db.exec(read(file));
+  await db.query("INSERT INTO auth.users(id,email,raw_app_meta_data) VALUES($1,'ali@example.invalid','{}'),($2,'sara@example.invalid','{}'),($3,'hamed@example.invalid','{}'),($4,'admin@example.invalid','{\"role\":\"admin\"}')", [ALI, SARA, HAMED, ADMIN]);
+  await db.exec("INSERT INTO profiles(id,email,kyc_status) SELECT id,email,'approved' FROM auth.users");
+  await db.query("INSERT INTO recipients(id,user_id,direction,account_name,bank_name,bsb,account_number) VALUES($1,$2,'aud','Neda Karimi','Westpac','032118','482210')", [NEDA, ALI]);
+  await db.query("INSERT INTO recipients(id,user_id,direction,account_name,bank_name,bsb,account_number) VALUES($1,$2,'aud','Sara Self','ANZ','012003','555555')", [SARA_AUD, SARA]);
+  await db.query("INSERT INTO recipients(id,user_id,direction,full_name,bank_name,iban) VALUES($1,$2,'irt','Reza Ahmadi','Bank Mellat','IR230120000000007310019873')", [REZA, SARA]);
+  await db.query("INSERT INTO recipients(id,user_id,direction,full_name,bank_name,iban) VALUES($1,$2,'irt','Mina Nouri','Bank Saman','IR150560000000000123456789')", [MINA, HAMED]);
+  await db.exec("INSERT INTO rates_history(date,buy_aud,sell_aud) VALUES(current_date,174000,176000)");
+  await db.query("INSERT INTO bank_accounts(id,account_name,currency) VALUES($1,'Synthetic AUD','AUD'),($2,'Synthetic IRT','IRT')", [AUD, IRT]);
+  await db.query("UPDATE exchange_request_settings SET settings=settings||$1::jsonb", [{ enabled: true, priority_enabled: true, priority_fee_aud: 25,
+    priority_capacity: 10, max_amount_aud: 50000, payment_details_aud: { account_name: "Synthetic Company", bsb: "000001", account_number: "00123456" },
+    payment_details_irt: { account_name: "Synthetic Holder", bank_name: "Blu Bank", iban: "IR620620000000118405527090" }, business_days: [0,1,2,3,4,5,6], opening_hour: 0, closing_hour: 24 }]);
+  await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql"));
+});
+after(async () => { await db?.close(); });
+beforeEach(async () => { await db.exec("BEGIN"); });
+afterEach(async () => { await db.exec("ROLLBACK"); });
+
+test("migration adds one transit account per currency and can be applied twice", async () => {
+  await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql").replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+  const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
+  assert.deepEqual(transit, [{ currency: "AUD", account_name: "Direct settlement (AUD)", account_type: "transit" }, { currency: "IRT", account_name: "Direct settlement (IRT)", account_type: "transit" }]);
+});
+
+test("one-to-one match: both customers pay each other's recipients and every account ends where the money really is", async () => {
+  let a = await ali(), s = await sara();
+  assert.equal(a.quote.recipient_amount, 2000); assert.equal(s.quote.funding_total, 2000);
+  a = await approveWithMatch(a, [s]);
+  assert.ok(a.payment_approved_at); assert.equal(a.status, "awaiting_funds");
+  const legs = await rows("SELECT * FROM exchange_request_match_legs ORDER BY payer_request_id,position");
+  const aliLegs = legs.filter(l => l.payer_request_id === a.id), saraLegs = legs.filter(l => l.payer_request_id === s.id);
+  assert.equal(aliLegs.length, 2);
+  assert.equal(Number(aliLegs[0].amount), s.quote.recipient_amount);
+  assert.deepEqual(aliLegs[0].account_snapshot, { account_name: "Reza Ahmadi", bank_name: "Bank Mellat", iban: "IR230120000000007310019873" });
+  assert.equal(Number(aliLegs[1].amount), a.quote.funding_total - s.quote.recipient_amount);
+  assert.equal(aliLegs[1].payee_request_id, null); assert.equal(aliLegs[1].account_snapshot.bank_name, "Blu Bank");
+  assert.equal(saraLegs.length, 1); assert.equal(Number(saraLegs[0].amount), 2000);
+  assert.deepEqual(saraLegs[0].account_snapshot, { account_name: "Neda Karimi", bank_name: "Westpac", bsb: "032118", account_number: "482210" });
+  // The approval email lists the same transfers as the dashboard.
+  const delivery = await one("SELECT d.payload_snapshot FROM exchange_request_notification_deliveries d JOIN exchange_request_events e ON e.id=d.event_id WHERE d.request_id=$1 AND e.event_type='await_funds' AND d.audience='customer'", [a.id]);
+  assert.equal(delivery.payload_snapshot.payment_legs.length, 2);
+  assert.equal(delivery.payload_snapshot.payment_legs[0].account.account_name, "Reza Ahmadi");
+
+  // Sara cannot be approved, or cancel, before Ali's payment is verified.
+  await rejected(() => approve(s), /after the matched Toman payment is verified/);
+  await rejected(() => cancel(s, SARA), /can no longer be cancelled/);
+  await rejected(() => finalizeMatched(s), /Verify the Toman payment/);
+  await rejected(() => finalizeMatched(a), /Choose the account that received/);
+  const irtClearing = await clearing("IRT");
+  await rejected(() => finalizeMatched(a, { own_account_id: irtClearing }), /Choose the account that received/);
+
+  const key = randomUUID();
+  const funded = await finalizeMatched(a, { own_account_id: IRT }, key);
+  assert.equal(funded.funding_status, "confirmed");
+  assert.deepEqual(await finalizeMatched(a, { own_account_id: IRT }, key), funded);
+  assert.equal(Number((await one("SELECT count(*) AS n FROM ledger WHERE entry_type='transfer'")).n), 1);
+
+  s = await approve(await get(s.id));
+  assert.ok(s.payment_approved_at);
+  s = await finalizeMatched(s);
+  const matchId = (await one("SELECT id FROM exchange_request_matches")).id;
+  await rejected(() => rpc("SELECT release_exchange_request_match($1,$2,$3) AS result", [ADMIN, matchId, "Too late"]), /already moved/);
+  const doneAli = await completeMatched(await get(a.id));
+  assert.equal(doneAli.status, "completed");
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "active");
+  const doneSara = await completeMatched(await get(s.id));
+  assert.equal(doneSara.status, "completed");
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "settled");
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0);
+  assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+  assert.equal(totals[AUD] ?? 0, 0);
+  assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount);
+  // Both trades keep their real amounts and rates for profit and WAC.
+  const trades = await rows("SELECT type,amount_aud,amount_toman,exchange_rate FROM ledger WHERE entry_type='trade' ORDER BY type");
+  assert.deepEqual(trades.map(t => [t.type, Number(t.amount_aud), Number(t.amount_toman)]),
+    [["buy_aud", 2000, s.quote.equivalent_toman], ["sell_aud", 2000, a.quote.equivalent_toman]]);
+});
+
+test("one Toman payer with two AUD payers: rest paid by us is recorded from our own account", async () => {
+  let a = await ali(2000), s = await sara(1500), h = await sara(300, HAMED, MINA);
+  a = await approveWithMatch(a, [s, h]);
+  const legs = await rows("SELECT payer_request_id,payee_request_id,currency,amount FROM exchange_request_match_legs ORDER BY payer_request_id,position");
+  assert.equal(legs.filter(l => l.payer_request_id === a.id).length, 3);
+  a = await finalizeMatched(a, { own_account_id: IRT });
+  for (const r of [s, h]) await finalizeMatched(await approve(await get(r.id)));
+  // Neda receives 1,500 + 300 directly; the remaining 200 AUD comes from our account.
+  const aliFunded = await get(a.id);
+  await rejected(() => completeMatched(aliFunded), /Choose the account we paid the rest from/);
+  await completeMatched(await get(a.id), { shortfall_account_id: AUD });
+  for (const r of [s, h]) await completeMatched(await get(r.id));
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0);
+  assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+  assert.equal(totals[AUD], -200);
+  const s1 = await get(s.id), h1 = await get(h.id);
+  assert.equal(totals[IRT], a.quote.funding_total - s1.quote.recipient_amount - h1.quote.recipient_amount);
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "settled");
+});
+
+test("a request is never offered twice, and stale or unsafe matches are refused", async () => {
+  const a = await ali(), s = await sara();
+  await rejected(() => approveWithMatch(a, [s], { expected: legsFor(a, [s]).map(l => ({ ...l, amount: l.amount + 1 })) }), /MATCH_CHANGED/);
+  await rejected(() => approveWithMatch(a, [s], { version: a.version + 1 }), /REQUEST_CONFLICT/);
+  const key = randomUUID();
+  const approved = await approveWithMatch(a, [s], { key });
+  assert.deepEqual(await approveWithMatch(a, [s], { key }), approved);
+  const second = await ali();
+  await rejected(() => approveWithMatch(second, [s]), /already used/);
+  const own = await submit(SARA, REZA, { txType: "sell_aud", amount: 2000, rate: 174000 });
+  const sameCustomer = await submit(SARA, SARA_AUD, { txType: "buy_aud", amount: 2000, rate: 176000 });
+  await rejected(() => approveWithMatch(sameCustomer, [own]), /same customer/);
+  const express = await submit(HAMED, MINA, { txType: "sell_aud", amount: 2000, rate: 174000, priority: 25 });
+  await rejected(() => approveWithMatch(second, [express]), /express/);
+  const school = await submit(ALI, NEDA, { txType: "buy_aud", amount: 2000, rate: 176000, institution: true });
+  await rejected(() => approveWithMatch(school, [own]), /international payments/);
+});
+
+test("a match is released when the Toman payer closes before paying, and the AUD payer continues normally", async () => {
+  let a = await ali(), s = await sara();
+  a = await approveWithMatch(a, [s]);
+  await cancel(a, ALI);
+  const match = await one("SELECT * FROM exchange_request_matches");
+  assert.equal(match.status, "released"); assert.equal(match.release_reason, "Customer cancelled");
+  s = await approve(await get(s.id));
+  assert.ok(s.payment_approved_at);
+  // Released requests are still never offered again.
+  const later = await ali(), saraNow = await get(s.id);
+  await rejected(() => approveWithMatch(later, [saraNow]), /already used|waiting for approval/);
+  // Admin release before any money moved.
+  let b = await ali(), t = await sara(2000, HAMED, MINA);
+  b = await approveWithMatch(b, [t]);
+  const id = (await one("SELECT id FROM exchange_request_matches WHERE anchor_request_id=$1", [b.id])).id;
+  await rejected(() => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'reject',$5) AS result", [ADMIN, b.id, b.version, randomUUID(), { send_email: false, message: "Rejected" }]), /Release the direct settlement/);
+  assert.equal((await rpc("SELECT release_exchange_request_match($1,$2,$3) AS result", [ADMIN, id, "Customer asked to pay us"])).status, "released");
+  assert.ok((await approve(await get(t.id))).payment_approved_at);
+});
+
+test("suggestion engine ranks the fewest customer transfers first and matches the database legs", async () => {
+  const a = await ali(2000), s = await sara(2000), h = await sara(1500, HAMED, MINA), k = await sara(500, HAMED, MINA);
+  const options = matching.suggestMatches(a, [s, h, k], 10);
+  assert.equal(options[0].counterparts.length, 1);
+  assert.equal(options[0].counterparts[0].id, s.id);
+  assert.ok(options.some(option => option.counterparts.length === 2));
+  for (let i = 1; i < options.length; i++) assert.ok(options[i - 1].transfers <= options[i].transfers);
+  const pair = options.find(option => option.counterparts.length === 2);
+  assert.ok(pair.transfers > options[0].transfers);
+  const approved = await approveWithMatch(a, options[0].counterparts);
+  assert.ok(approved.payment_approved_at);
+});
