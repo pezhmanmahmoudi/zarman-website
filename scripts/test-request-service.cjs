@@ -155,7 +155,7 @@ function harness(overrides = {}) {
         if (state.tables?.[table]) { const data = state.tables[table](query); return { data: query.single && Array.isArray(data) ? data[0] ?? null : data, error: null }; }
         switch (table) {
           case "exchange_request_settings": return { data: { version: 1, settings: state.settings }, error: null };
-          case "profiles": return { data: { id: CUSTOMER, first_name: "Test", last_name: "Customer", kyc_status: state.kyc }, error: null };
+          case "profiles": return { data: { id: CUSTOMER, first_name: "Test", last_name: "Customer", kyc_status: state.kyc, ...state.profile }, error: state.profileReadError || null };
           case "rates_history": return { data: { id: 1, buy_aud: 50000, sell_aud: 52000, market_active: state.market !== false, ...state.rate }, error: null };
           case "transactions": return { data: state.volume || [], error: null };
           case "promo_codes": return { data: state.promo || null, error: null };
@@ -366,6 +366,20 @@ test("admin detail reads actual bank deposits in their recorded currency with on
   assert.deepEqual(reads[0].filters, { request_id: REQUEST });
   assert.deepEqual(reads[0].order, { column: "created_at", ascending: false });
   assert.equal(state.calls.some(call => call.rpc || call.operation === "insert"), false);
+});
+
+test("the admin sees the customer's mobile number; a failed read leaves it out and a customer never gets it", async () => {
+  const profile = { mobile_number: "+610412345678" };
+  const { actions, state } = harness({ admin: true, profile });
+  assert.equal((await actions.getAdminRequest(REQUEST)).data.customerPhone, "+610412345678");
+  const reads = state.calls.filter(call => call.table === "profiles" && call.columns === "mobile_number");
+  assert.equal(reads.length, 1);
+  assert.deepEqual(reads[0].filters, { id: state.requestOwner });
+  const broken = await harness({ admin: true, profile, profileReadError: { message: "Temporary read failure" } }).actions.getAdminRequest(REQUEST);
+  assert.equal(broken.error, undefined); assert.equal(broken.data.customerPhone, null);
+  const own = harness({ profile });
+  assert.equal(Object.hasOwn((await own.actions.getMyRequest(REQUEST)).data, "customerPhone"), false);
+  assert.equal(own.state.calls.some(call => call.table === "profiles" && call.columns === "mobile_number"), false);
 });
 
 test("customers cannot query or receive private funding payments, including through the admin action", async () => {

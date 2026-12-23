@@ -163,6 +163,8 @@ export type RequestFundingPayment = {
 export type RequestDetail = { request: ExchangeRequest; events: RequestEvent[]; receipts: RequestReceipt[]; messages: RequestMessage[]; deliveries?: RequestDelivery[]; payments?: RequestFundingPayment[]; telegramDeliveries?: CustomerTelegramDelivery[]; telegramUnavailable?: boolean;
   /** Direct settlement: the transfers this customer makes instead of one payment to our account. */
   paymentLegs?: CustomerPaymentLeg[];
+  /** Admin only: the mobile number in the customer's profile, as saved. */
+  customerPhone?: string | null;
   /** A matched request cannot be cancelled online while another customer may be paying. */
   cancelLocked?: boolean };
 /** One transfer the customer makes: to another customer's recipient (direct) or to our account. */

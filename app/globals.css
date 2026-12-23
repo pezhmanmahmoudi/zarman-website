@@ -83,6 +83,33 @@
   font-display: swap;
 }
 
+/* ۸ب. حروف فارسی میان متن انگلیسی (پنل ادمین): only Persian and Arabic letters and digits, so it
+   can come first in an English font stack without changing Latin text or line height. */
+@font-face {
+  font-family: "IRANSansX Persian";
+  src: url("/fonts/IRANSansX-Regular.woff2") format("woff2");
+  font-weight: 100 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: "IRANSansX Persian";
+  src: url("/fonts/IRANSansX-Medium.woff2") format("woff2");
+  font-weight: 500 599;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: "IRANSansX Persian";
+  src: url("/fonts/IRANSansX-Bold.woff2") format("woff2");
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C, U+FB50-FDFF, U+FE70-FEFC;
+}
+
 /* ۹. Inter comes only from next/font in the layouts: one preloaded variable
    font (latin, 100–900) with a metric-matched fallback. Redeclaring "Inter"
    here made browsers download the static files too and re-wrap text when

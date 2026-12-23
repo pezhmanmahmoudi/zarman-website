@@ -284,14 +284,17 @@
 .adminHeader { display: grid; gap: 6px; margin-block-end: 20px; padding-block-end: 18px; border-block-end: 1px solid #e8ebf0; }
 .adminHeader .backLink { justify-self: start; min-height: 32px; }
 .adminHeaderMain { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 20px; }
-.adminHeaderTitle { display: grid; gap: 6px; min-width: 0; max-width: 100%; }
+.adminHeaderTitle { display: grid; flex: 1 1 0; gap: 6px; min-width: 0; max-width: 100%; }
 .adminHeaderTitle .titleRow { gap: 8px; }
 .adminHeaderTitle h1 { margin: 0; color: #1f2937; font-size: clamp(22px, 2.4vw, 28px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.headerMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 0; padding: 0; list-style: none; color: #5d6676; font-size: 14px; }
+/* Each item carries a divider before it; the clip hides the one that starts a line, also after a wrap. */
+.headerMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; margin: 0 0 0 -25px; clip-path: inset(-60px -60px -20px 20px); padding: 0; list-style: none; color: #5d6676; font-size: 14px; }
 .headerMeta > li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-.headerMeta > li + li::before { content: ""; width: 1px; height: 14px; margin-inline: 12px; background: #d6dbe3; }
+.headerMeta > li::before { content: ""; width: 1px; height: 14px; margin-inline: 12px 4px; background: #d6dbe3; }
 .headerMeta strong { color: #1f2937; font-weight: 650; }
 .headerEmail { color: #687181; overflow-wrap: anywhere; }
+.headerPhone { display: inline-flex; align-items: center; gap: 6px; color: #687181; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.headerPhone > .copyButton { width: 30px; height: 30px; }
 .stageBadge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #eef2fd; color: #2f4fb8; font-size: 12px; font-weight: 650; }
 .stageBadge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .adminHeaderActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -308,10 +311,11 @@
   .sideColumn > * { order: 3; }
   .sideColumn > .payoutCard { order: 1; }
   .adminLayout .conversation { order: 2; }
-  .headerMeta > li + li::before { display: none; }
-  .headerMeta { gap: 8px 12px; }
+  .headerMeta > li::before { display: none; }
+  .headerMeta { gap: 8px 12px; margin: 0; clip-path: none; }
+  .adminHeaderTitle { flex-basis: 100%; }
   .headerMeta > li:nth-child(2) { flex-basis: 100%; order: -1; }
-  .copyButton { width: 40px; height: 40px; }
+  .copyButton, .headerPhone > .copyButton { width: 40px; height: 40px; }
   .adminHeaderActions > * { min-height: 44px; }
   .adminHeaderActions { width: 100%; }
   .adminHeaderActions > * { flex: 1; justify-content: center; }

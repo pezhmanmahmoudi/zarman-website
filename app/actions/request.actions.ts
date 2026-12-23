@@ -315,14 +315,23 @@ async function readDetail(id: string, userId?: string): Promise<RequestDetail> {
     userId ? null : db.from("exchange_request_current_payments").select("id,request_id,payment_reference,amount,currency,account_id,created_at,original_amount,corrected_at,excluded").eq("request_id", id).order("created_at", { ascending: false }),
     userId || !customerTelegramConfig() ? null : db.from("customer_telegram_deliveries").select("id,event_id,event_type,status,attempts,last_error,created_at,sent_at,lease_expires_at").eq("request_id", id).order("created_at", { ascending: false }).limit(100),
   ]);
+  // The mobile number is a convenience for the admin: without it the page still opens.
+  const readWithPhone = async () => {
+    const row = await requestRead;
+    if (!row.data) return { row, phone: null };
+    const contact = await db.from("profiles").select("mobile_number").eq("id", row.data.user_id).maybeSingle();
+    return { row, phone: contact.error ? null : (contact.data?.mobile_number as string | null | undefined) ?? null };
+  };
   let request: Awaited<typeof requestRead>;
   let related: Awaited<ReturnType<typeof readRelated>>;
+  let phone: string | null = null;
   if (userId) {
     request = await requestRead;
     if (request.error || !request.data) throw new Error("Request not found.");
     related = await readRelated();
   } else {
-    [request, related] = await Promise.all([requestRead, readRelated()]);
+    const [read, others] = await Promise.all([readWithPhone(), readRelated()]);
+    request = read.row; phone = read.phone; related = others;
   }
   if (request.error || !request.data) throw new Error("Request not found.");
   const [events, receipts, messages, deliveries, payments, telegram] = related;
@@ -334,6 +343,7 @@ async function readDetail(id: string, userId?: string): Promise<RequestDetail> {
     Object.assign(detail, await customerPaymentLegs(db, request.data as ExchangeRequest));
     if (receiptsMissing(detail.paymentLegs)) detail.request = stillPaying(detail.request);
   }
+  if (!userId) detail.customerPhone = phone;
   if (deliveries && payments) {
     if (deliveries.error) throw deliveries.error;
     if (payments.error) throw payments.error;

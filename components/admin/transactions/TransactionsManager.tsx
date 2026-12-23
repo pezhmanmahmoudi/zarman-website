@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Archive, CalendarDays, Download, RefreshCw, Search, Settings, Trash2, X } from "lucide-react";
 import { bulkDeleteTransactions, getAdminTransactionWorkspace } from "@/app/actions/admin.actions";
 import { AdminPagination } from "@/components/admin/AdminPagination";
+import { AdminCalculator } from "@/components/admin/ui/AdminCalculator";
 import { AdminRefreshScope } from "@/components/admin/ui/AdminRefreshScope";
 import { AdminRefreshNotice } from "@/components/admin/ui/AdminRefreshNotice";
 import { useAdminSnapshot } from "@/components/admin/ui/useAdminSnapshot";
@@ -320,6 +321,7 @@ export function TransactionsManager({
     <AdminRefreshScope refresh={refresh}>
       <div className={shellStyles.topBar}>
         <span className={shellStyles.pageTitle}>Transactions</span>
+        <AdminCalculator />
       </div>
 
       <div className={shellStyles.pageContent}>
