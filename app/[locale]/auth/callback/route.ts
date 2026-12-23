@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
+import { SIGNUP_COOKIE, cleanLabel, isFreshSignup } from '@/lib/analytics/attribution'
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url)
@@ -35,8 +36,15 @@ export async function GET(request: NextRequest) {
   )
 
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
+      // A brand-new Google account: leave a one-time marker so the next page can count
+      // the sign-up in Web Analytics (components/analytics/SiteEvents.tsx).
+      const user = data?.user
+      if (user && isFreshSignup(user.created_at, Date.now())) {
+        const method = cleanLabel(String(user.app_metadata?.provider ?? 'email')) ?? 'email'
+        redirectResponse.cookies.set(SIGNUP_COOKIE, method, { path: '/', maxAge: 600, sameSite: 'lax', secure: origin.startsWith('https:') })
+      }
       return redirectResponse
     }
     return errorResponse
@@ -45,6 +53,9 @@ export async function GET(request: NextRequest) {
   if (token_hash && type) {
     const { error } = await supabase.auth.verifyOtp({ token_hash, type })
     if (!error) {
+      if (type === 'signup') {
+        redirectResponse.cookies.set(SIGNUP_COOKIE, 'email', { path: '/', maxAge: 600, sameSite: 'lax', secure: origin.startsWith('https:') })
+      }
       return redirectResponse
     }
     return errorResponse
