@@ -190,3 +190,40 @@ test("matched requests name the holder of our account that took or paid the rest
   assert.match((await loadIranAccountHolders(database(withRest), pair)).holders.get("tx-sara").name, /Nahid/);
   await assert.rejects(loadIranAccountHolders(database(matched, { ledger: { code: "57014", message: "timeout" } }), pair), /timeout/);
 });
+
+test("a request in two matches is reported once: who got the customer's money from one, who paid the recipient from the other", async () => {
+  // Ali's Toman paid Reza (match 1). Later Vahid's AUD paid part of Ali's recipient (match 2), and we paid Vahid's recipient.
+  const two = {
+    ...tables, bank_accounts: ledgerTables.bank_accounts,
+    exchange_requests: [...tables.exchange_requests, { id: "vahid", transaction_id: "tx-vahid", user_id: "u-vahid", quote: { recipient_id: "reza", recipient_amount: 239200000, recipient_currency: "IRT" } }],
+    profiles: [...tables.profiles, { id: "u-vahid", first_name: "Vahid", last_name: "Test", address: "5 King St", city: "Perth", state: "WA", postcode: "6000", country: "Australia" }],
+    exchange_request_match_members: [...tables.exchange_request_match_members, { match_id: "m2", request_id: "vahid", shortfall_ledger_id: "s3" }, { match_id: "m2", request_id: "ali", shortfall_ledger_id: "s4" }],
+    exchange_request_matches: [...tables.exchange_request_matches, { id: "m2", status: "settled" }],
+    exchange_request_match_legs: [
+      { match_id: "m1", payer_request_id: "ali", payee_request_id: "sara", currency: "IRT", amount: "348000000" },
+      { match_id: "m1", payer_request_id: "ali", payee_request_id: null, currency: "IRT", amount: "4000000", received_account_id: "melli" },
+      { match_id: "m2", payer_request_id: "vahid", payee_request_id: "ali", currency: "AUD", amount: "1300" },
+    ],
+    ledger: [
+      { id: "t1", transaction_id: "tx-ali", type: "sell_aud", entry_type: "trade", payer_account_id: "stg", receiver_account_id: "transit" },
+      { id: "t3", transaction_id: "tx-vahid", type: "buy_aud", entry_type: "trade", payer_account_id: "transit", receiver_account_id: "stg" },
+      { id: "s3", transaction_id: null, type: "buy_aud", entry_type: "transfer", payer_account_id: "melli", receiver_account_id: "transit" },
+      { id: "s4", transaction_id: null, type: "sell_aud", entry_type: "transfer", payer_account_id: "stg", receiver_account_id: "transit" },
+    ],
+  };
+  const transactions = ["tx-ali", "tx-sara", "tx-vahid"];
+  const parties = await loadDirectSettlementParties(database(two), transactions);
+  const [ali, vahid] = [parties.get("tx-ali"), parties.get("tx-vahid")];
+  assert.equal(ali.accepting.name, "Reza Test"); assert.equal(ali.acceptsAll, false);
+  assert.equal(ali.distributing.name, "Vahid Test"); assert.equal(ali.distributesAll, false, "we paid the last 700 AUD");
+  assert.equal(ali.needsDataEntry, false);
+  assert.equal(vahid.accepting.name, "Neda Test"); assert.equal(vahid.acceptsAll, true);
+  assert.equal(vahid.distributing, null); assert.equal(vahid.distributesAll, false);
+  const { holders, unknown } = await loadIranAccountHolders(database(two), ["tx-ali", "tx-vahid"]);
+  assert.equal(unknown.size, 0);
+  assert.match(holders.get("tx-ali").name, /Nahid/); assert.match(holders.get("tx-vahid").name, /Nahid/);
+
+  // When the second match is released, only the first one is reported.
+  const released = await loadDirectSettlementParties(database({ ...two, exchange_request_matches: [two.exchange_request_matches[0], { id: "m2", status: "released" }] }), transactions);
+  assert.equal(released.get("tx-ali").distributing, null); assert.equal(released.has("tx-vahid"), false);
+});

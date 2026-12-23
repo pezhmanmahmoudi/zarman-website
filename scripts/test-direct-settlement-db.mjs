@@ -22,7 +22,7 @@ const matching = compile("lib/requests/matching.ts");
 
 const ADMIN = "00000000-0000-4000-8000-000000000003";
 const ALI = "00000000-0000-4000-8000-000000000011", SARA = "00000000-0000-4000-8000-000000000012", HAMED = "00000000-0000-4000-8000-000000000013";
-const SARA_AUD = "20000000-0000-4000-8000-000000000014", NEDA = "20000000-0000-4000-8000-000000000011", REZA = "20000000-0000-4000-8000-000000000012", MINA = "20000000-0000-4000-8000-000000000013";
+const SARA_AUD = "20000000-0000-4000-8000-000000000014", NEDA = "20000000-0000-4000-8000-000000000011", REZA = "20000000-0000-4000-8000-000000000012", MINA = "20000000-0000-4000-8000-000000000013", NEDA_H = "20000000-0000-4000-8000-000000000015";
 const AUD = "10000000-0000-4000-8000-000000000001", IRT = "10000000-0000-4000-8000-000000000002";
 const config = { discount_step_volume: 1000, discount_percent_per_step: 0, max_discount_percent: 0, fee_threshold: 1000, applied_fee: 10 };
 let db;
@@ -99,6 +99,7 @@ before(async () => {
   await db.exec("INSERT INTO profiles(id,email,kyc_status) SELECT id,email,'approved' FROM auth.users");
   await db.query("INSERT INTO recipients(id,user_id,direction,account_name,bank_name,bsb,account_number) VALUES($1,$2,'aud','Neda Karimi','Westpac','032118','482210')", [NEDA, ALI]);
   await db.query("INSERT INTO recipients(id,user_id,direction,account_name,bank_name,bsb,account_number) VALUES($1,$2,'aud','Sara Self','ANZ','012003','555555')", [SARA_AUD, SARA]);
+  await db.query("INSERT INTO recipients(id,user_id,direction,account_name,bank_name,bsb,account_number) VALUES($1,$2,'aud','Hamed Sister','NAB','083001','777777')", [NEDA_H, HAMED]);
   await db.query("INSERT INTO recipients(id,user_id,direction,full_name,bank_name,iban) VALUES($1,$2,'irt','Reza Ahmadi','Bank Mellat','IR230120000000007310019873')", [REZA, SARA]);
   await db.query("INSERT INTO recipients(id,user_id,direction,full_name,bank_name,iban) VALUES($1,$2,'irt','Mina Nouri','Bank Saman','IR150560000000000123456789')", [MINA, HAMED]);
   await db.exec("INSERT INTO rates_history(date,buy_aud,sell_aud) VALUES(current_date,174000,176000)");
@@ -108,13 +109,14 @@ before(async () => {
     payment_details_irt: { account_name: "Synthetic Holder", bank_name: "Blu Bank", iban: "IR620620000000118405527090" }, business_days: [0,1,2,3,4,5,6], opening_hour: 0, closing_hour: 24 }]);
   await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261222_76_direct_settlement_received_aud.APPLY_MANUALLY.sql"));
+  await db.exec(read("supabase/migrations/20261223_77_direct_settlement_received_toman.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
 test("migrations add one transit account per currency and can be applied twice", async () => {
-  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud"]) {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman"]) {
     await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
@@ -385,4 +387,136 @@ test("two requests with one recipient: the customer makes one transfer for the t
   const totals = await balances();
   assert.equal(totals[await clearing("IRT")] ?? 0, 0); assert.equal(totals[await clearing("AUD")] ?? 0, 0);
   assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount - t.quote.recipient_amount);
+});
+
+// Toman payers whose money has arrived: a new AUD payer pays their recipient (migration 77).
+const release = (id, reason = "Pays us instead") => rpc("SELECT release_exchange_request_match($1,$2,$3) AS result", [ADMIN, id, reason]);
+const matchOf = async (r, prefunded) => (await one("SELECT match_id FROM exchange_request_match_members WHERE request_id=$1 AND prefunded=$2", [r.id, prefunded])).match_id;
+const completeWith = (r, payer, receiver) => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'reconcile_complete',$5) AS result", [ADMIN, r.id, r.version, randomUUID(),
+  { send_email: false, date_jalali: "1405/10/01", settlement_reference: randomUUID(), payer_account_id: payer, receiver_account_id: receiver, transfer_method: "free" }]);
+const directPaid = async r => Number((await one("SELECT exchange_request_direct_total($1) AS n", [r.id])).n);
+/** As the site reads it: the request with what other customers already pay to its recipient. */
+const fresh = async r => ({ ...await get(r.id), directPaid: await directPaid(r) });
+const settledCleanly = async () => {
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0); assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+  assert.ok((await rows("SELECT status FROM exchange_request_matches")).every(m => m.status === "settled"));
+  return totals;
+};
+
+test("a new AUD payer pays the recipient of a Toman payer whose Toman is in our account; we send only the rest", async () => {
+  const a = await payUs(await ali(1600), IRT); let v = await sara(1300);
+  assert.equal(a.status, "ready");
+  const [option] = matching.suggestMatches(v, [a]);
+  assert.deepEqual(option.legs, [{ payerRequestId: v.id, payeeRequestId: a.id, currency: "AUD", amount: 1300 }]);
+  assert.equal(option.shortfallByRequest[a.id], a.quote.recipient_amount - 1300);
+  assert.equal(option.shortfallByRequest[v.id], v.quote.recipient_amount, "we still pay the AUD payer's own recipient in Iran");
+  v = await approveWithMatch(v, [a]);
+  const legs = await rows("SELECT * FROM exchange_request_match_legs");
+  assert.equal(legs.length, 1); assert.equal(legs[0].account_snapshot.account_name, "Neda Karimi"); assert.equal(legs[0].account_snapshot.bsb, "032118");
+
+  // Until the AUD is verified, Ali's recipient cannot be paid, repeated or refunded by us.
+  await rejected(() => completeMatched(a, { shortfall_account_id: AUD }), /is not verified yet/);
+  await rejected(() => completeWith(a, AUD, IRT), /Complete it with the direct settlement form/);
+  await rejected(() => finalizeMatched(a), /already confirmed/);
+  v = await finalizeMatched(v);
+  assert.equal(v.funding_status, "confirmed");
+  await rejected(() => completeMatched(a), /Choose the account we paid the rest from/);
+  await completeMatched(a, { shortfall_account_id: AUD });
+  await completeMatched(v, { shortfall_account_id: IRT });
+  const totals = await settledCleanly();
+  assert.equal(totals[AUD], 1300 - a.quote.recipient_amount, "only the rest left our AUD account");
+  assert.equal(totals[IRT], a.quote.funding_total - v.quote.recipient_amount);
+  const trades = await rows("SELECT amount_aud,amount_toman FROM ledger WHERE entry_type='trade' ORDER BY amount_aud");
+  assert.deepEqual(trades.map(t => [Number(t.amount_aud), Number(t.amount_toman)]), [v, a].map(r => [r.quote.raw_amount_aud, r.quote.equivalent_toman]));
+});
+
+test("a Toman payer who already paid another customer's recipient can still have their own recipient paid", async () => {
+  // The first real case: Pardis paid Naser's recipient, then Vahid could have paid Pardis's.
+  const s = await payUs(await sara(600)); let a = await ali(1600), v = await sara(1300, HAMED, MINA);
+  a = await approveWithMatch(a, [s]);
+  await rejected(() => approveWithMatch(v, [a], { expected: [] }), /already used/);
+  a = await finalizeMatched(a, { own_account_id: IRT });
+  v = await approveWithMatch(v, [await fresh(a)]);
+  assert.equal((await rows("SELECT * FROM exchange_request_match_members WHERE request_id=$1", [a.id])).length, 2);
+  await rejected(() => completeMatched(a, { shortfall_account_id: AUD }), /is not verified yet/);
+  await completeMatched(s);
+  assert.deepEqual((await rows("SELECT status FROM exchange_request_matches")).map(m => m.status), ["active", "active"]);
+  v = await finalizeMatched(v);
+  // The recipient side is used once: nobody else can be sent to it.
+  const later = await sara(200);
+  await rejected(async () => approveWithMatch(later, [await fresh(a)], { expected: [] }), /already used/);
+  await completeMatched(a, { shortfall_account_id: AUD });
+  await completeMatched(v, { shortfall_account_id: IRT });
+  const totals = await settledCleanly();
+  assert.equal(totals[AUD], s.quote.funding_total + 1300 - a.quote.recipient_amount);
+  assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount - v.quote.recipient_amount);
+});
+
+test("after paying directly, the AUD payer's own recipient can still be paid by a later Toman payer", async () => {
+  const a = await payUs(await ali(1600), IRT); let v = await sara(1300), g = await submit(HAMED, NEDA_H, { txType: "buy_aud", amount: 3000, rate: 176000 });
+  v = await approveWithMatch(v, [a]);
+  await rejected(async () => approveWithMatch(g, [await fresh(v)], { expected: [] }), /already used/);
+  v = await finalizeMatched(v);
+  const [option] = matching.suggestMatches(g, [await fresh(v)]);
+  assert.equal(option.legs[0].amount, v.quote.recipient_amount);
+  g = await approveWithMatch(g, [await fresh(v)]);
+  await rejected(() => completeMatched(v, { shortfall_account_id: IRT }), /is not verified yet/);
+  g = await finalizeMatched(g, { own_account_id: IRT });
+  await completeMatched(v);
+  await completeMatched(a, { shortfall_account_id: AUD });
+  await completeMatched(g, { shortfall_account_id: AUD });
+  const totals = await settledCleanly();
+  assert.equal(totals[IRT], a.quote.funding_total + g.quote.funding_total - v.quote.recipient_amount);
+  assert.equal(totals[AUD], 1300 - a.quote.recipient_amount - g.quote.recipient_amount);
+});
+
+test("a partly covered recipient gets only what is still missing, and a covered one is not offered", async () => {
+  // Sara pays 1,500 of Ali's 2,000 inside their match; Hamed's 800 can cover only the last 500.
+  let a = await ali(2000), s = await sara(1500), h = await sara(800, HAMED, MINA);
+  a = await approveWithMatch(a, [s]); a = await finalizeMatched(a, { own_account_id: IRT });
+  const left = await fresh(a);
+  assert.equal(left.directPaid, 1500);
+  const [option] = matching.suggestMatches(h, [left]);
+  assert.deepEqual(option.legs.map(leg => [leg.payeeRequestId, leg.amount]), [[a.id, 500], [null, 300]]);
+  await rejected(() => approveWithMatch(h, [{ ...left, directPaid: 0 }]), /MATCH_CHANGED/);
+  h = await approveWithMatch(h, [left]);
+  s = await finalizeMatched(await approve(await get(s.id)));
+  h = await finalizeMatched(h, { own_account_id: AUD });
+  await completeMatched(a); await completeMatched(s); await completeMatched(h, { shortfall_account_id: IRT });
+  const totals = await settledCleanly();
+  assert.equal(totals[AUD], 300);
+
+  let b = await ali(2000); const t = await sara(2000);
+  b = await approveWithMatch(b, [t]); b = await finalizeMatched(b, { own_account_id: IRT });
+  const covered = await fresh(b), extra = await sara(400, HAMED, MINA);
+  assert.equal(matching.suggestMatches(extra, [covered]).length, 0);
+  await rejected(() => approveWithMatch(extra, [covered], { expected: [] }), /already paid directly/);
+});
+
+test("unsafe pairs are refused, and a released AUD payer leaves the recipient to us", async () => {
+  const unpaid = await ali(1600), v = await sara(1300);
+  assert.equal(matching.suggestMatches(v, [unpaid]).length, 0, "the Toman must have arrived first");
+  await rejected(() => approveWithMatch(v, [unpaid], { expected: [] }), /must pay in AUD/);
+  const other = await payUs(await sara(500, HAMED, MINA));
+  await rejected(() => approveWithMatch(v, [other], { expected: [] }), /same direction/);
+  const own = await payUs(await submit(SARA, SARA_AUD, { txType: "buy_aud", amount: 900, rate: 176000 }), IRT);
+  await rejected(() => approveWithMatch(v, [own], { expected: [] }), /same customer/);
+
+  // Toman in our account: after a release the payout is an ordinary one.
+  const a = await payUs(unpaid, IRT); const approved = await approveWithMatch(v, [a]);
+  await cancel(approved, SARA);
+  assert.equal((await one("SELECT status FROM exchange_request_matches WHERE anchor_request_id=$1", [v.id])).status, "released");
+  assert.equal((await completeWith(await get(a.id), AUD, IRT)).status, "completed");
+
+  // Toman already used in a match: after a release that match still pays the recipient in full.
+  let b = await ali(1600); const s = await payUs(await sara(600)), w = await sara(1300, HAMED, MINA);
+  b = await approveWithMatch(b, [s]); b = await finalizeMatched(b, { own_account_id: IRT });
+  await approveWithMatch(w, [await fresh(b)]);
+  await release(await matchOf(b, true));
+  await rejected(() => release(b.id), /unavailable/);
+  assert.equal(await directPaid(b), 0);
+  const done = await completeMatched(b, { shortfall_account_id: AUD });
+  assert.equal(done.status, "completed");
+  assert.equal(Number((await one("SELECT amount_aud FROM ledger WHERE notes LIKE $1", [`%${b.reference_code}: rest paid%`])).amount_aud), b.quote.recipient_amount);
 });

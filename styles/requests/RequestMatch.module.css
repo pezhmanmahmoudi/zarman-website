@@ -47,7 +47,7 @@
 .card { background: #fff; border: 1px solid var(--request-line, #e5e7eb); border-radius: 16px; padding: clamp(18px, 2.5vw, 24px); display: grid; gap: 12px; min-width: 0; }
 .cardHead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .cardHead h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
-.status { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; background: #e8edfb; color: #2a47ad; }
+.status { flex: none; white-space: nowrap; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 4px 10px; background: #e8edfb; color: #2a47ad; }
 .status[data-status="settled"] { background: #e7f6ec; color: #17633a; }
 .status[data-status="released"] { background: #f2f4f7; color: #596274; }
 .parties { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

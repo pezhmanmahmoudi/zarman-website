@@ -174,7 +174,7 @@ export type CustomerPaymentLeg = { id: string; currency: "AUD" | "IRT"; amount: 
 export type RequestMatchParty = {
   requestId: string; reference: string; name: string; recipientName: string; role: "anchor" | "counterpart";
   status: RequestStatus; approved: boolean; fundedAt: string | null;
-  /** Their AUD was in our account before the match: they make no further transfer. */
+  /** Their money had arrived before the match: they make no further transfer. */
   prefunded: boolean;
   fundingTotal: number; fundingCurrency: "AUD" | "IRT"; recipientAmount: number; recipientCurrency: "AUD" | "IRT";
 };
@@ -196,16 +196,18 @@ export type RequestMatchContext = {
   /** False until the direct settlement migration is installed. */
   available: boolean;
   match: RequestMatchView | null;
+  /** A second match: another customer pays this request's recipient after its own payment was used in `match`. */
+  also: RequestMatchView | null;
   options: RequestMatchOption[];
   /** Why this request cannot start a match, if it cannot. */
   ineligible: string | null;
   waitMinutesLeft: number;
   /** Opposite requests left out because they were already used in a match. */
   lockedCount: number;
-  /** Toman payers this AUD payer could be matched with (approve from their page). */
+  /** Customers waiting for approval who could pay this request's recipient (approve from their page). */
   possibleAnchors: Array<{ requestId: string; reference: string; name: string }>;
-  /** AUD payers who have our account number: they can be matched once their payment is confirmed. */
-  toConfirm: Array<{ requestId: string; reference: string; name: string; amount: number; receiptSent: boolean }>;
+  /** Approved customers who have not paid yet: their recipient can be matched once their payment is confirmed. */
+  toConfirm: Array<{ requestId: string; reference: string; name: string; amount: number; currency: "AUD" | "IRT"; receiptSent: boolean }>;
   directSettlementAccounts: { AUD: string | null; IRT: string | null };
 };
 export type RequestMutationInput = {
