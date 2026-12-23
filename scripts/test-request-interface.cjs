@@ -2297,3 +2297,14 @@ test("the Toman payer's payout waits for the AUD payer, also when their own paym
   const released = viewRequest(pardis, { match, also: { ...also(null), status: "released" } });
   assert.notEqual(submitButton(released.tree).props.disabled, true); assert.doesNotMatch(released.text, /Will be paid directly by Vahid/);
 });
+
+test("an international payment can be matched for its Toman, and the page says that we pay the institution", () => {
+  const school = { ...aliRequest, quote: { ...aliRequest.quote, institution_name: "Test Institute", payment_link: "https://example.invalid/pay" } };
+  const option = { counterpartIds: ["sara"], parties: [{ ...prefundedParties[0], recipientName: "Test Institute" }, prefundedParties[1]], legs: prefundedLegs, transfersByRequest: { ali: 2, sara: 0 }, shortfallByRequest: { ali: 2000, sara: 0 }, transfers: 2 };
+  const { text } = viewRequest(school, { options: [option] });
+  assert.match(text, /109,200,000 Toman goes straight to their recipient\. 242,800,000 Toman comes to our account\./);
+  assert.match(text, /We pay Test Institute from our account: 2,000 AUD/);
+  assert.match(text, /International payment: we always pay the institution ourselves\. Only customers whose AUD has arrived can be matched\./);
+  assert.match(viewRequest(aliRequest, { options: [option] }).text, /Never matched: express requests\./);
+  assert.match(viewRequest(vahidRequest, {}).text, /Never matched: express requests and recipients of international payments\./);
+});

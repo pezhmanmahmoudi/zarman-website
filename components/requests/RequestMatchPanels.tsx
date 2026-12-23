@@ -6,7 +6,7 @@ import { Check, Clock3, Download, FileText } from "lucide-react";
 import { getRequestMatchContext, getRequestReceiptUrl, releaseRequestMatch } from "@/app/actions/request.actions";
 import type { ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestMatchView, RequestReceipt } from "@/lib/requests/types";
 import { requestDate, requestMoney } from "./request-labels";
-import { mergedLeg, sameAccountGroups } from "@/lib/requests/matching";
+import { isInternational, mergedLeg, sameAccountGroups } from "@/lib/requests/matching";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import styles from "@/styles/requests/RequestMatch.module.css";
 
@@ -172,7 +172,7 @@ export function MatchChooser({ context, request, value, onChange, disabled }: {
       <div className={styles.optionBody}><div className={styles.optionHead}><strong>No match</strong></div><p className={styles.optionLine}>{short} pays our {currencyName(currency)} account.{!aud && context.options.length + context.toConfirm.length > 0 && " It cannot be matched later."}</p></div>
     </label>
     {context.options.length > 0 && context.toConfirm.length > 0 && <ToConfirm context={context} />}
-    <p className={styles.muted}>{context.lockedCount > 0 ? `Not shown: ${context.lockedCount} request${context.lockedCount === 1 ? "" : "s"} already used in another match. ` : ""}Never matched: international payments and express requests.</p>
+    <p className={styles.muted}>{context.lockedCount > 0 ? `Not shown: ${context.lockedCount} request${context.lockedCount === 1 ? "" : "s"} already used in another match. ` : ""}{!isInternational(request) ? `Never matched: express requests${aud ? " and recipients of international payments" : ""}.` : "International payment: we always pay the institution ourselves. Only customers whose AUD has arrived can be matched."}</p>
   </fieldset>;
 }
 

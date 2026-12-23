@@ -10,7 +10,9 @@ import type { ExchangeRequest, FundingBankDetails } from "./types";
  * their recipient and we pay the anchor's recipient ourselves. The other way round, an
  * AUD payer can be the anchor and pay the Australian recipient of Toman payers whose
  * Toman has already arrived (Pezhman, 23 Dec 2026). The two sides of a request, what its
- * customer pays and what its recipient gets, are each used once. The database function
+ * customer pays and what its recipient gets, are each used once. An international payment
+ * is always paid out by us, but its Toman may go to recipients of AUD payers whose money
+ * has arrived (Pezhman, 23 Dec 2026). The database function
  * approve_exchange_request_with_match computes the same legs and refuses a match
  * whose legs differ from what the admin saw.
  */
@@ -100,6 +102,11 @@ export function isPrefunded(request: MatchSource) {
   return request.status === "ready" && request.funding_status === "confirmed";
 }
 
+/** An international payment: we pay the institution ourselves, never another customer. */
+export function isInternational(request: Pick<MatchSource, "quote">) {
+  return !!(text(request.quote.institution_name) || text(request.quote.payment_link));
+}
+
 /** What the recipient still has to get, after transfers from other customers. */
 export function recipientRemaining(request: MatchSource) {
   const left = Number(request.quote.recipient_amount) - Number(request.directPaid || 0);
@@ -109,7 +116,8 @@ export function recipientRemaining(request: MatchSource) {
 /** Why a request cannot be matched, or null. Membership of an earlier match is checked by the caller. */
 export function matchIneligibility(request: MatchSource, role: "anchor" | "counterpart"): string | null {
   const q = request.quote;
-  if (text(q.institution_name) || text(q.payment_link)) return "International payments are settled through our account only.";
+  const international = isInternational(request);
+  if (international && (role === "counterpart" || q.funding_currency !== "IRT")) return "International payments are paid out by us only.";
   if ((request.service_tier ?? q.service_tier) !== "standard" || Number(q.priority_fee_aud || 0) > 0) return "Express requests are not matched.";
   const received = role === "counterpart" && isPrefunded(request);
   if (received && recipientRemaining(request) <= 0) return "Other customers already pay this recipient.";
@@ -122,7 +130,7 @@ export function matchIneligibility(request: MatchSource, role: "anchor" | "count
   const account = recipientAccountForMatch(request);
   if (q.funding_currency === "IRT" && q.recipient_currency === "AUD") {
     if (role === "counterpart" && !received) return "The customer must pay in AUD.";
-    if (!account.bsb || !account.account_number || !account.account_name) return "The recipient's Australian account details are incomplete.";
+    if (!international && (!account.bsb || !account.account_number || !account.account_name)) return "The recipient's Australian account details are incomplete.";
   } else {
     if (q.funding_currency !== "AUD" || q.recipient_currency !== "IRT") return "The currencies do not fit.";
     // When an AUD payer pays first, nobody is shown their Iranian recipient.
@@ -147,6 +155,8 @@ export function computeMatchLegs(anchor: MatchSource, counterparts: MatchSource[
     const waiting = recipientRemaining(counterpart);
     const funding = exact(Number(counterpart.quote.funding_total), back);
     const prefunded = isPrefunded(counterpart);
+    // Nobody else can pay an institution, so an unpaid AUD payer has nothing to pay here.
+    if (!prefunded && isInternational(anchor)) valid = false;
     const directLeg = Math.min(pays, waiting);
     const backLeg = prefunded ? 0 : exact(Math.min(needs, funding), back);
     if (directLeg <= 0 || (backLeg <= 0 && !prefunded) || counterpart.user_id === anchor.user_id || counterpart.quote.funding_currency === paid) valid = false;
@@ -199,7 +209,7 @@ export function suggestMatches(anchor: MatchSource, candidates: MatchSource[], l
     : recipientRemaining(candidate) - Number(anchor.quote.funding_total));
   const eligible = candidates
     .filter(candidate => candidate.id !== anchor.id && candidate.user_id !== anchor.user_id
-      && candidate.quote.funding_currency !== anchor.quote.funding_currency && !matchIneligibility(candidate, "counterpart"))
+      && candidate.quote.funding_currency !== anchor.quote.funding_currency && (isPrefunded(candidate) || !isInternational(anchor)) && !matchIneligibility(candidate, "counterpart"))
     .sort((left, right) => distance(left) - distance(right))
     .slice(0, MAX_CANDIDATES);
   const best = new Map<string, MatchOption>();

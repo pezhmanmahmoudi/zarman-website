@@ -1233,3 +1233,31 @@ test("an AUD payer's page offers recipients whose Toman has arrived, also after 
   assert.deepEqual([before.options.length, before.toConfirm.length, before.possibleAnchors.map(anchor => anchor.reference)], [0, 0, ["ZX3005"]]);
   assert.deepEqual((await run(pardis, { installed: false })).possibleAnchors, []);
 });
+
+test("an international request offers recipients of customers whose AUD arrived, and never another customer for the institution", async () => {
+  const reza = { full_name: "Reza Test", bank_name: "Bank Mellat", shaba_number: "IR" + "1".repeat(24) };
+  const base = { version: 1, service_tier: "standard", payment_details: settings.payment_details_irt, created_at: "2026-12-23T05:01:47Z", payment_approved_at: null, funding_status: "unpaid", funding_received: 0, evidence_submitted_at: null };
+  const school = { ...base, id: REQUEST, user_id: CUSTOMER, reference_code: "ZX4001", status: "submitted", quote: { funding_total: 472500000, funding_currency: "IRT", recipient_amount: 2500, recipient_currency: "AUD", applied_rate: 189000,
+    institution_name: "Test Institute", payment_link: "https://example.invalid/pay", sender_snapshot: { name: "Mina Test" }, recipient_snapshot: { label: "Test Institute", institution_name: "Test Institute" } } };
+  const payer = (n, extra) => ({ ...base, id: `30000000-0000-4000-8000-00000000003${n}`, user_id: OTHER, reference_code: `ZX400${n}`, payment_details: settings.payment_details_aud, status: "submitted",
+    quote: { funding_total: 1300, funding_currency: "AUD", recipient_amount: 240500000, recipient_currency: "IRT", applied_rate: 185000, sender_snapshot: { name: "Sara Test" }, recipient_snapshot: reza }, ...extra });
+  const arrived = payer(2, { status: "ready", funding_status: "confirmed", funding_received: 1300, payment_approved_at: "2026-12-23T04:41:57Z" });
+  const sent = payer(3, { status: "awaiting_funds", payment_approved_at: "2026-12-23T04:41:57Z", evidence_submitted_at: "2026-12-23T04:46:50Z" });
+  const waiting = payer(4, {});
+  const all = [school, arrived, sent, waiting];
+  const run = async current => {
+    const h = harness({ admin: true, tables: { exchange_request_match_members: () => [], exchange_request_matches: () => [], bank_accounts: () => [],
+      exchange_requests: query => query.single ? [current] : all.filter(item => item.id !== current.id && item.quote.funding_currency === query.filters["quote->>funding_currency"]
+        && (query.filters.status === "ready" ? item.status === "ready" : query.approvedOnly ? !!item.payment_approved_at && item.funding_status === "unpaid" : item.status === "submitted")) } });
+    const result = await h.actions.getRequestMatchContext(current.id); assert.equal(result.error, undefined); return JSON.parse(JSON.stringify(result.data));
+  };
+  const context = await run(school);
+  assert.equal(context.ineligible, null);
+  assert.deepEqual(context.options.map(option => option.counterpartIds), [[arrived.id]]);
+  assert.deepEqual(context.options[0].legs.map(leg => [leg.payeeRequestId, leg.amount]), [[arrived.id, 240500000], [null, 232000000]]);
+  assert.equal(context.options[0].parties[0].recipientName, "Test Institute");
+  assert.equal(context.options[0].shortfallByRequest[school.id], 2500);
+  assert.deepEqual(context.toConfirm.map(item => item.reference), ["ZX4003"]);
+  assert.deepEqual((await run(waiting)).possibleAnchors, [], "an unpaid AUD payer is never sent to an institution");
+  assert.deepEqual((await run(arrived)).possibleAnchors.map(anchor => anchor.reference), ["ZX4001"]);
+});
