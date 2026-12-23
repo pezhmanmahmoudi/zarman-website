@@ -29,6 +29,16 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: { bodySizeLimit: "5mb" },
   },
+  // Short links for bios and messages (zarman.com.au/ig, /tg, /wa, /fb): each lands on the
+  // Persian home page tagged with its channel, which lib/analytics/attribution.ts remembers.
+  async redirects() {
+    const shortLinks = { ig: "instagram", tg: "telegram", wa: "whatsapp", fb: "facebook" };
+    return Object.entries(shortLinks).map(([path, source]) => ({
+      source: `/${path}`,
+      destination: `/fa?utm_source=${source}&utm_medium=profile`,
+      permanent: false,
+    }));
+  },
   async headers() {
     const noindexHeaders = [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }];
     // HSTS only makes sense once the app is actually served over real HTTPS (Vercel); never send it for local dev/start.

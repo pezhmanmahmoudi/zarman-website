@@ -6,6 +6,7 @@ import "../globals.css";
 import { JsonLdSchema } from "@/components/JsonLdSchema";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/react";
+import SiteEvents from "@/components/analytics/SiteEvents";
 import { LocaleProvider } from "@/context/LocaleContext";
 import BrowserTint from "@/components/layout/BrowserTint";
 import { SITE_URL, socialImage } from "@/lib/seo";
@@ -70,6 +71,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
           <BrowserTint />
           <SpeedInsights />
           <Analytics />
+          <SiteEvents />
         </LocaleProvider>
       </body>
     </html>

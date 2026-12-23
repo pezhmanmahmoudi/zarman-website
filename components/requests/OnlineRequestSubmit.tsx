@@ -16,6 +16,7 @@ import { RequestBankTiming } from "./RequestBankTiming";
 import { requestDate, requestError, requestMoney } from "./request-labels";
 import compact from "@/styles/requests/RequestPayment.module.css";
 import type { PaymentAccountAccess } from "@/lib/payments/account-access";
+import { trackSiteEvent } from "@/lib/analytics/track";
 
 
 
@@ -98,7 +99,11 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
     try {
       const result = await submitExchangeRequest({ quoteId: activeQuote.id, commandKey: commandKey.current, paymentAccount });
       if (result.error) setError(result.error);
-      else if (result.data) { setSaved(result.data); onSubmitted?.(result.data); }
+      else if (result.data) {
+        trackSiteEvent("Transfer request", { type: input.txType, kind: input.paymentLink || input.institutionId ? "institution" : "transfer" });
+        setSaved(result.data);
+        onSubmitted?.(result.data);
+      }
     } catch { setError(fa ? "تأیید ثبت دریافت نشد. با همین دکمه دوباره تلاش کنید." : "Submission could not be confirmed. Retry using this button."); }
     finally { submitting.current = false; setBusy(false); }
   }

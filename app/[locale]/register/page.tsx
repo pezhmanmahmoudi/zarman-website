@@ -11,6 +11,7 @@ import CodeBoxes from "@/components/auth/CodeBoxes";
 import SuccessSeal from "@/components/auth/SuccessSeal";
 import { GoogleIcon, rememberLoginMethod, useGoogleSignIn } from "@/components/auth/google";
 import { supabase } from "@/lib/supabase";
+import { trackSiteEvent } from "@/lib/analytics/track";
 import { dashboardReturnPath } from "@/lib/requests/navigation";
 import { PASSWORD_RULES, passwordProblem } from "@/components/auth/password";
 import styles from "@/components/auth/AuthForm.module.css";
@@ -189,6 +190,7 @@ function RegisterContent() {
       return;
     }
     rememberLoginMethod("email");
+    trackSiteEvent("Signup", { method: "email" });
     setLoading(false);
     setView("success");
     router.prefetch(returnPath);
