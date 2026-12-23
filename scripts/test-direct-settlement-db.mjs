@@ -107,17 +107,22 @@ before(async () => {
   await db.query("UPDATE exchange_request_settings SET settings=settings||$1::jsonb", [{ enabled: true, priority_enabled: true, priority_fee_aud: 25,
     priority_capacity: 10, max_amount_aud: 50000, payment_details_aud: { account_name: "Synthetic Company", bsb: "000001", account_number: "00123456" },
     payment_details_irt: { account_name: "Synthetic Holder", bank_name: "Blu Bank", iban: "IR620620000000118405527090" }, business_days: [0,1,2,3,4,5,6], opening_hour: 0, closing_hour: 24 }]);
+  // The live ledger refuses empty names, rates and amounts; the fixture does not.
+  for (const column of ["type", "exchange_rate", "amount_aud", "amount_toman", "sender", "recipient", "fee_aud"]) {
+    await db.exec(`ALTER TABLE ledger ALTER COLUMN ${column} SET NOT NULL`);
+  }
   await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261222_76_direct_settlement_received_aud.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261223_77_direct_settlement_received_toman.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261223_78_direct_settlement_international.APPLY_MANUALLY.sql"));
+  await db.exec(read("supabase/migrations/20261224_79_direct_settlement_institution_payout.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
 test("migrations add one transit account per currency and can be applied twice", async () => {
-  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international"]) {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout"]) {
     await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
@@ -546,6 +551,9 @@ test("an international payment: the Toman goes to recipients of customers whose 
   await rejected(() => completeMatched(school), /Choose the account we paid the rest from/);
   const done = await completeMatched(school, { shortfall_account_id: AUD });
   assert.equal(done.status, "completed");
+  // An institution has no account holder name: our payout is recorded under its own name.
+  const payout = await one("SELECT recipient,amount_aud,amount_toman FROM ledger WHERE notes LIKE $1", [`%${school.reference_code}: rest paid%`]);
+  assert.deepEqual([payout.recipient, Number(payout.amount_aud), Number(payout.amount_toman)], ["Synthetic School", 2500, 0]);
   const totals = await settledCleanly();
   assert.equal(totals[IRT], school.quote.funding_total - s.quote.recipient_amount);
   assert.equal(totals[AUD], s.quote.funding_total - 2500);
