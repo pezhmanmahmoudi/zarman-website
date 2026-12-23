@@ -110,13 +110,14 @@ before(async () => {
   await db.exec(read("supabase/migrations/20261222_75_direct_settlement_matching.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261222_76_direct_settlement_received_aud.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261223_77_direct_settlement_received_toman.APPLY_MANUALLY.sql"));
+  await db.exec(read("supabase/migrations/20261223_78_direct_settlement_international.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
 test("migrations add one transit account per currency and can be applied twice", async () => {
-  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman"]) {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international"]) {
     await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
@@ -214,7 +215,7 @@ test("a request is never offered twice, and stale or unsafe matches are refused"
   const express = await submit(HAMED, MINA, { txType: "sell_aud", amount: 2000, rate: 174000, priority: 25 });
   await rejected(() => approveWithMatch(second, [express]), /express/);
   const school = await submit(ALI, NEDA, { txType: "buy_aud", amount: 2000, rate: 176000, institution: true });
-  await rejected(() => approveWithMatch(school, [own]), /international payments/);
+  await rejected(() => approveWithMatch(school, [express], { expected: [] }), /express/);
 });
 
 test("a match is released when the Toman payer closes before paying, and the AUD payer continues normally", async () => {
@@ -519,4 +520,33 @@ test("unsafe pairs are refused, and a released AUD payer leaves the recipient to
   const done = await completeMatched(b, { shortfall_account_id: AUD });
   assert.equal(done.status, "completed");
   assert.equal(Number((await one("SELECT amount_aud FROM ledger WHERE notes LIKE $1", [`%${b.reference_code}: rest paid%`])).amount_aud), b.quote.recipient_amount);
+});
+
+test("an international payment: the Toman goes to recipients of customers whose AUD arrived, and only we pay the institution", async () => {
+  let school = await submit(ALI, NEDA, { txType: "buy_aud", amount: 2500, rate: 189000, institution: true });
+  const unpaid = await sara(1300);
+  assert.equal(matching.suggestMatches(school, [unpaid]).length, 0);
+  await rejected(() => approveWithMatch(school, [unpaid], { expected: [] }), /must arrive before it can be matched with an international payment/);
+
+  let s = await payUs(unpaid);
+  const [option] = matching.suggestMatches(school, [s]);
+  assert.deepEqual(option.legs.map(leg => [leg.payeeRequestId, leg.currency, leg.amount]), [[s.id, "IRT", s.quote.recipient_amount], [null, "IRT", school.quote.funding_total - s.quote.recipient_amount]]);
+  assert.equal(option.shortfallByRequest[school.id], 2500, "we pay the institution in full");
+  school = await approveWithMatch(school, [s]);
+  assert.equal(school.status, "awaiting_funds");
+  await rejected(() => completeMatched(s), /is not verified yet/);
+  school = await finalizeMatched(school, { own_account_id: IRT });
+
+  // No other customer is ever sent to the institution.
+  const later = await sara(900, HAMED, MINA);
+  assert.equal(matching.suggestMatches(later, [await fresh(school)]).length, 0);
+  await rejected(async () => approveWithMatch(later, [await fresh(school)], { expected: [] }), /paid out by us only/);
+
+  await completeMatched(s);
+  await rejected(() => completeMatched(school), /Choose the account we paid the rest from/);
+  const done = await completeMatched(school, { shortfall_account_id: AUD });
+  assert.equal(done.status, "completed");
+  const totals = await settledCleanly();
+  assert.equal(totals[IRT], school.quote.funding_total - s.quote.recipient_amount);
+  assert.equal(totals[AUD], s.quote.funding_total - 2500);
 });
