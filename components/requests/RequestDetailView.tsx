@@ -10,6 +10,7 @@ import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, M
 import type { ExchangeRequest, RequestCommand, RequestDetail, RequestMutationInput } from "@/lib/requests/types";
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
 import { requestDate, requestLabel, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
+import { customerPhone } from "@/lib/requests/customer-phone";
 import { canRetryRequestEmail, getRequestJourney, requestActivityLabel, requestEmailStatus, requestEventSteps, requestMilestones, requestStageLabel, REQUEST_STEP_BY_MILESTONE } from "@/lib/requests/journey";
 import { isExchangeRate, isMoney } from "@/lib/requests/validation";
 import { localiseAmountDraft, normaliseAmountDigits } from "@/lib/numbers";
@@ -374,6 +375,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   }
 
   const request = detail?.request;
+  const phone = admin ? customerPhone(detail?.customerPhone) : null;
   const compliance = useRequestCompliance(admin ? id : undefined, request?.version, admin);
   const { context: matchContext, error: matchError, reload: reloadMatch } = useRequestMatch(admin ? id : undefined, request?.version, admin);
   const [complianceOpen, setComplianceOpen] = useState<boolean | null>(null);
@@ -554,7 +556,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           <div className={workspace.titleRow}><h1><bdi>{request?.reference_code || "Request"}</bdi></h1>{request && <AdminCopyButton value={request.reference_code} label="reference code" />}</div>
           {request && <ul className={workspace.headerMeta}>
             <li><span className={workspace.stageBadge}>{requestStageLabel(request, locale)}</span>{request.service_tier === "priority" && <span className={`${styles.badge} ${styles.priority}`}>Priority</span>}</li>
-            <li><strong dir="auto">{request.quote.sender_snapshot.name}</strong><bdi className={workspace.headerEmail}>{request.quote.sender_snapshot.email}</bdi></li>
+            <li><strong dir="auto">{request.quote.sender_snapshot.name}</strong><bdi className={workspace.headerEmail}>{request.quote.sender_snapshot.email}</bdi>{phone && <span className={workspace.headerPhone}><bdi dir="ltr">{phone.shown}</bdi><AdminCopyButton value={phone.copied} label="mobile number" /></span>}</li>
             <li><ComplianceBadge state={compliance} onOpen={openCompliance} /></li>
             <li>Submitted <time dir="ltr" dateTime={request.created_at}>{requestDate(request.created_at, locale)}</time></li>
           </ul>}

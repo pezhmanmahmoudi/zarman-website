@@ -34,7 +34,8 @@
   --control-radius: .5rem;     /* 8px */
   --control-font: .8125rem;    /* 13px, 20px line box */
   --control-icon: 1rem;        /* 16px */
-  --font-en-stack: var(--font-en, 'Inter'), system-ui, -apple-system, sans-serif;
+  /* Persian names come out in the brand font. It must be first: Inter's own fallback (Arial) has Arabic letters too. */
+  --font-en-stack: 'IRANSansX Persian', var(--font-en, 'Inter'), system-ui, -apple-system, sans-serif;
   --font-fa-stack: 'IRANSansX', 'Peyda', system-ui, sans-serif;
   --font-fa-content: var(--font-fa-stack);
   --font-primary: var(--font-en-stack);
