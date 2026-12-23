@@ -388,8 +388,8 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const payments = admin ? detail?.payments || [] : [];
   const hasMismatchedDeposit = payments.some(payment => !payment.excluded && payment.currency !== request?.quote.funding_currency) || !!(visibleSavedDeposit && visibleSavedDeposit.currency !== request?.quote.funding_currency);
   const matched = admin && request ? activeMatchFor(matchContext, request.id) : null;
-  // Another customer pays this recipient, so our received AUD can be neither re-entered nor returned.
-  const matchedPrefunded = !!matched?.active && matched.me.prefunded;
+  // Another customer pays this recipient, so the money received can be neither re-entered nor returned.
+  const matchedPrefunded = !!matched?.recipientMatched;
   const commands = request ? allowedCommands(request, admin, payments.length > 0).filter(command => !(matchedPrefunded && ["finalize_funds", "reject"].includes(command))).filter(command => !(hasMismatchedDeposit && ["await_funds", "resume_funded_request"].includes(command)) && !(command === "cancel" && detail?.cancelLocked)) : [];
   const recommended = admin && request ? recommendedCommand(request, commands) : undefined;
   const selectedAction = commands.includes(action as RequestCommand) ? action : recommended || "";
@@ -522,7 +522,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         </>}
         {currentAction === "resume_funded_request" && <label className={styles.checkbox}><input id="request-honour-quote" type="checkbox" required checked={honourQuote} onChange={event => setHonourQuote(event.target.checked)} {...fieldValidation("honour-quote")} /><span>Checks complete. Honour the accepted quote and release the confirmed funds for processing. *</span></label>}
         {["complete", "reconcile_complete"].includes(currentAction) && admin && <MatchLoadNotice payout loading={matchLoading} error={matchError} onRetry={() => void reloadMatch()} />}
-        {currentAction === "reconcile_complete" && admin && !matched && <MatchApprovalNotice context={matchContext} request={request} />}
+        {currentAction === "reconcile_complete" && admin && <MatchApprovalNotice context={matchContext} request={request} />}
         {matchedPayout && <MatchPayout context={matchContext} request={request} accounts={accounts} shortfallAccount={shortfallAccount} onShortfallAccount={value => { setShortfallAccount(value); setConfirmed(false); }} disabled={busy} invalid={validation?.field === "shortfall-account"} />}
         {["complete", "reconcile_complete"].includes(currentAction) && !matchedPayout && <>
           <div className={styles.fields}>{accountSelect("payer-account", "Payout account", payerAccount, setPayerAccount, request.quote.recipient_currency)}{accountSelect("receiver-account", "Collection account", receiverAccount, setReceiverAccount, request.quote.funding_currency)}</div>

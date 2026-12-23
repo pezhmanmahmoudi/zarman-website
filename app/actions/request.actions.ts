@@ -25,7 +25,7 @@ import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conf
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
-import { computeMatchLegs, isPrefunded, matchIneligibility, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, sameAccountGroups, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
+import { computeMatchLegs, isPrefunded, matchIneligibility, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, recipientRemaining, sameAccountGroups, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
 import { receiptsMissing, stillPaying, withMissingReceipts } from "@/lib/requests/match-receipts";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
@@ -401,8 +401,8 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     const membership = await activeMatchMembership(db, input.requestId);
     if (membership && !direct) throw new Error("This request is in a direct settlement. Use the direct settlement form on this page.");
     if (!membership && direct) throw new Error("This request is not in an active direct settlement. Refresh the page.");
-    if (direct && input.action === "finalize_funds" && membership?.prefunded) throw new Error("This customer's payment is already confirmed.");
-    if (direct && input.action === "finalize_funds" && membership?.role === "counterpart" && !membership.anchorFunded) throw new Error("Verify the Toman payment of the matched request first.");
+    if (direct && input.action === "finalize_funds" && !membership?.paying) throw new Error("This customer's payment is already confirmed.");
+    if (direct && input.action === "finalize_funds" && !membership?.paying?.anchorFunded) throw new Error("Verify the Toman payment of the matched request first.");
   }
   // Admins no longer type bank references. Derive one from the command key so a
   // retry of the same command sends an identical, idempotent payload.
@@ -620,7 +620,9 @@ export async function sendAdminRequestMessage(input: RequestMessageInput): Promi
 }
 
 // ---------------------------------------------------------------------------
-// Direct settlement between customers (migration 20261222_75).
+// Direct settlement between customers (migrations 20261222_75, _76 and 20261223_77).
+// A request can be in two matches: one for what its customer pays (prefunded=false)
+// and one for what its recipient gets (prefunded=true).
 // ---------------------------------------------------------------------------
 const MATCH_OPEN_STATUSES = ["submitted", "under_review", "action_required"];
 const MATCH_REQUEST_COLUMNS = "id,user_id,reference_code,status,version,quote,payment_details,payment_approved_at,funding_status,funding_received,service_tier,pricing_pending_acceptance,created_at,evidence_submitted_at";
@@ -628,18 +630,30 @@ type Db = ReturnType<typeof database>;
 function missingMatchSchema(error: { code?: string } | null) {
   return ["42P01", "PGRST205", "PGRST200", "42703", "PGRST202"].includes(error?.code || "");
 }
-async function activeMatchMembership(db: Db, requestId: string): Promise<{ matchId: string; role: "anchor" | "counterpart"; anchorFunded: boolean; prefunded: boolean } | null> {
-  const member = await db.from("exchange_request_match_members").select("*").eq("request_id", requestId).maybeSingle();
-  if (member.error) { if (missingMatchSchema(member.error)) return null; throw member.error; }
-  if (!member.data) return null;
-  const [match, anchor] = await Promise.all([
-    db.from("exchange_request_matches").select("status").eq("id", member.data.match_id).single(),
-    db.from("exchange_request_match_members").select("funded_at").eq("match_id", member.data.match_id).eq("role", "anchor").single(),
-  ]);
-  if (match.error) throw match.error;
+type MatchMember = { match_id: string; request_id: string; role: "anchor" | "counterpart"; funded_at: string | null; prefunded?: boolean };
+/** The matches a request is in, the one with its own payment first. Null while the migration is missing. */
+async function matchMembers(db: Db, requestIds: string[]): Promise<Array<MatchMember & { status: string }> | null> {
+  if (!requestIds.length) return [];
+  const members = await db.from("exchange_request_match_members").select("*").in("request_id", requestIds);
+  if (members.error) { if (missingMatchSchema(members.error)) return null; throw members.error; }
+  const rows = (members.data || []) as MatchMember[];
+  if (!rows.length) return [];
+  const matches = await db.from("exchange_request_matches").select("id,status").in("id", [...new Set(rows.map(row => row.match_id))]);
+  if (matches.error) throw matches.error;
+  const statusById = new Map((matches.data || []).map(match => [match.id, String(match.status)]));
+  return rows.map(row => ({ ...row, status: statusById.get(row.match_id) || "released" }))
+    .sort((left, right) => Number(left.prefunded === true) - Number(right.prefunded === true));
+}
+/** Null outside an active match; `paying` is null when only the recipient side of the request is matched. */
+async function activeMatchMembership(db: Db, requestId: string): Promise<{ paying: { role: "anchor" | "counterpart"; anchorFunded: boolean } | null } | null> {
+  const active = ((await matchMembers(db, [requestId])) || []).filter(member => member.status === "active");
+  if (!active.length) return null;
+  const paying = active.find(member => member.prefunded !== true);
+  if (!paying) return { paying: null };
+  if (paying.role === "anchor") return { paying: { role: "anchor", anchorFunded: true } };
+  const anchor = await db.from("exchange_request_match_members").select("funded_at").eq("match_id", paying.match_id).eq("role", "anchor").single();
   if (anchor.error) throw anchor.error;
-  if (match.data.status !== "active") return null;
-  return { matchId: member.data.match_id, role: member.data.role, anchorFunded: !!anchor.data.funded_at, prefunded: member.data.prefunded === true };
+  return { paying: { role: "counterpart", anchorFunded: !!anchor.data.funded_at } };
 }
 async function legReceiptIds(db: Db, legIds: string[]) {
   const links = legIds.length ? await db.from("exchange_request_match_leg_receipts").select("leg_id,receipt_id").in("leg_id", legIds) : { data: [], error: null };
@@ -647,17 +661,14 @@ async function legReceiptIds(db: Db, legIds: string[]) {
   return (legId: string) => (links.data || []).filter(link => link.leg_id === legId).map(link => String(link.receipt_id));
 }
 async function customerPaymentLegs(db: Db, request: ExchangeRequest): Promise<{ paymentLegs?: CustomerPaymentLeg[]; cancelLocked?: boolean }> {
-  const member = await db.from("exchange_request_match_members").select("match_id,role").eq("request_id", request.id).maybeSingle();
-  if (member.error) { if (missingMatchSchema(member.error)) return {}; throw member.error; }
-  if (!member.data) return {};
-  const match = await db.from("exchange_request_matches").select("status").eq("id", member.data.match_id).single();
-  if (match.error) throw match.error;
   // A released match leaves the request as an ordinary one: our account, as before.
-  if (match.data.status === "released") return {};
-  const cancelLocked = match.data.status === "active" && (member.data.role === "counterpart" || !!request.evidence_submitted_at);
-  if (!request.payment_approved_at) return { cancelLocked };
+  const live = ((await matchMembers(db, [request.id])) || []).filter(member => member.status !== "released");
+  if (!live.length) return {};
+  const cancelLocked = live.some(member => member.status === "active" && (member.role === "counterpart" || !!request.evidence_submitted_at));
+  const paying = live.find(member => member.prefunded !== true);
+  if (!request.payment_approved_at || !paying) return { cancelLocked };
   const legs = await db.from("exchange_request_match_legs").select("id,currency,amount,account_snapshot,payee_request_id,position")
-    .eq("match_id", member.data.match_id).eq("payer_request_id", request.id).order("position", { ascending: true });
+    .eq("match_id", paying.match_id).eq("payer_request_id", request.id).order("position", { ascending: true });
   if (legs.error) throw legs.error;
   // They paid us before the match: nothing changes on their page.
   if (!legs.data?.length) return { cancelLocked };
@@ -694,41 +705,65 @@ async function loadMatchView(db: Db, matchId: string): Promise<RequestMatchView>
       amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, verifiedAt: leg.verified_at, receivedAccountId: leg.received_account_id, receiptIds: receiptIds(leg.id) })),
   };
 }
-async function openOppositeRequests(db: Db, fundingCurrency: "AUD" | "IRT", includePrefunded = false) {
+type MatchCandidate = ExchangeRequest & { directPaid: number };
+/**
+ * Leaves out requests whose paying or recipient side was used before, and adds what other
+ * customers already pay to the recipients of the rest. `assumePaid` asks the same for a
+ * customer whose payment we have not confirmed yet.
+ */
+async function unusedRequests(db: Db, requests: ExchangeRequest[], bothSides: boolean, assumePaid = false): Promise<{ free: MatchCandidate[]; lockedCount: number }> {
+  const members = (await matchMembers(db, requests.map(request => request.id))) || [];
+  const reused = bothSides ? [...new Set(members.map(member => member.request_id))] : [];
+  const legs = reused.length ? await db.from("exchange_request_match_legs").select("match_id,payee_request_id,amount").in("payee_request_id", reused) : { data: [], error: null };
+  if (legs.error) throw legs.error;
+  const live = new Set(members.filter(member => member.status !== "released").map(member => member.match_id));
+  const directPaid = (id: string) => (legs.data || []).filter(leg => leg.payee_request_id === id && live.has(leg.match_id)).reduce((sum, leg) => sum + Number(leg.amount), 0);
+  const free: MatchCandidate[] = [];
+  let lockedCount = 0;
+  for (const request of requests) {
+    const mine = members.filter(member => member.request_id === request.id);
+    const candidate = { ...request, directPaid: mine.length ? directPaid(request.id) : 0 };
+    const usable = !mine.length || bothSides && (assumePaid || isPrefunded(request)) && recipientRemaining(candidate) > 0
+      && mine.every(member => member.prefunded !== true && member.status !== "released" && (assumePaid || !!member.funded_at));
+    if (usable) free.push(candidate); else lockedCount += 1;
+  }
+  return { free, lockedCount };
+}
+async function openOppositeRequests(db: Db, fundingCurrency: "AUD" | "IRT", { waiting = true, received = false, bothSides = false }) {
+  const none = { data: [], error: null };
   const [open, prefunded] = await Promise.all([
-    db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("status", MATCH_OPEN_STATUSES)
+    waiting ? db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("status", MATCH_OPEN_STATUSES)
       .is("payment_approved_at", null).eq("funding_status", "unpaid").eq("quote->>funding_currency", fundingCurrency)
-      .order("created_at", { ascending: true }).limit(200),
-    includePrefunded ? db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("status", "ready")
+      .order("created_at", { ascending: true }).limit(200) : none,
+    received ? db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("status", "ready")
       .eq("funding_status", "confirmed").eq("quote->>funding_currency", fundingCurrency)
-      .order("created_at", { ascending: true }).limit(200) : { data: [], error: null },
+      .order("created_at", { ascending: true }).limit(200) : none,
   ]);
   if (open.error || prefunded.error) throw open.error || prefunded.error;
-  const requests = [...(open.data || []), ...(prefunded.data || [])] as unknown as ExchangeRequest[];
-  if (!requests.length) return { free: requests, lockedCount: 0 };
-  const used = await db.from("exchange_request_match_members").select("request_id").in("request_id", requests.map(request => request.id));
-  if (used.error) throw used.error;
-  const usedIds = new Set((used.data || []).map(row => row.request_id));
-  return { free: requests.filter(request => !usedIds.has(request.id)), lockedCount: usedIds.size };
+  return unusedRequests(db, [...(open.data || []), ...(prefunded.data || [])] as unknown as ExchangeRequest[], bothSides);
 }
 
-/** AUD payers who were given our account number. Their recipient is offered only once their money is confirmed. */
-async function matchableOncePaid(db: Db, anchor: ExchangeRequest): Promise<RequestMatchContext["toConfirm"]> {
+/** Customers who were told where to pay. Their recipient is offered only once their money is confirmed. */
+async function matchableOncePaid(db: Db, anchor: ExchangeRequest, bothSides: boolean): Promise<RequestMatchContext["toConfirm"]> {
+  const currency = anchor.quote.recipient_currency;
   const waiting = await db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("status", ["awaiting_funds", "under_review", "action_required"])
-    .not("payment_approved_at", "is", null).eq("funding_status", "unpaid").eq("quote->>funding_currency", "AUD")
+    .not("payment_approved_at", "is", null).eq("funding_status", "unpaid").eq("quote->>funding_currency", currency)
     .order("created_at", { ascending: true }).limit(200);
   if (waiting.error) throw waiting.error;
-  const requests = (waiting.data || []) as unknown as ExchangeRequest[];
-  if (!requests.length) return [];
-  const used = await db.from("exchange_request_match_members").select("request_id").in("request_id", requests.map(request => request.id));
-  if (used.error) throw used.error;
-  const usedIds = new Set((used.data || []).map(row => row.request_id));
-  return requests.filter(request => !usedIds.has(request.id)).filter(request => {
-    const paid: ExchangeRequest = { ...request, status: "ready", funding_status: "confirmed" };
+  const { free } = await unusedRequests(db, (waiting.data || []) as unknown as ExchangeRequest[], bothSides, true);
+  return free.filter(request => {
+    const paid: MatchCandidate = { ...request, status: "ready", funding_status: "confirmed" };
     return !matchIneligibility(paid, "counterpart") && computeMatchLegs(anchor, [paid]).valid;
   }).sort((left, right) => Number(!!right.evidence_submitted_at) - Number(!!left.evidence_submitted_at)).slice(0, 5)
     .map(request => ({ requestId: request.id, reference: request.reference_code, name: request.quote.sender_snapshot?.name || request.reference_code,
-      amount: Number(request.quote.funding_total), receiptSent: !!request.evidence_submitted_at }));
+      amount: Number(request.quote.funding_total), currency, receiptSent: !!request.evidence_submitted_at }));
+}
+
+/** Customers waiting for approval who could pay this request's recipient. */
+async function possiblePayers(db: Db, request: MatchCandidate): Promise<RequestMatchContext["possibleAnchors"]> {
+  const { free } = await openOppositeRequests(db, request.quote.recipient_currency, {});
+  return free.filter(anchor => !matchIneligibility(anchor, "anchor") && computeMatchLegs(anchor, [request]).valid)
+    .slice(0, 3).map(anchor => ({ requestId: anchor.id, reference: anchor.reference_code, name: anchor.quote.sender_snapshot?.name || anchor.reference_code }));
 }
 
 export async function getRequestMatchContext(requestId: string): Promise<ActionResult<RequestMatchContext>> {
@@ -736,42 +771,49 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
     await requireAdmin();
     if (!isUuid(requestId)) throw new Error("Request not found.");
     const db = database();
-    const base: RequestMatchContext = { available: true, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null } };
-    const [requestRead, member, transit, prefundedColumn] = await Promise.all([
+    const base: RequestMatchContext = { available: true, match: null, also: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null } };
+    const [requestRead, members, transit, prefundedColumn, payerColumn] = await Promise.all([
       db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("id", requestId).single(),
-      db.from("exchange_request_match_members").select("match_id").eq("request_id", requestId).maybeSingle(),
+      matchMembers(db, [requestId]),
       db.from("bank_accounts").select("id,currency").eq("direct_settlement", true),
       db.from("exchange_request_match_members").select("prefunded").limit(1),
+      db.from("exchange_request_matches").select("payer_currency").limit(1),
     ]);
     if (requestRead.error || !requestRead.data) throw new Error("Request not found.");
-    if (member.error || transit.error) {
-      if (missingMatchSchema(member.error) || missingMatchSchema(transit.error)) return { ...base, available: false };
-      throw member.error || transit.error;
-    }
+    if (!members || missingMatchSchema(transit.error)) return { ...base, available: false };
+    if (transit.error) throw transit.error;
     for (const account of transit.data || []) if (account.currency === "AUD" || account.currency === "IRT") base.directSettlementAccounts[account.currency as "AUD" | "IRT"] = String(account.id);
     const request = requestRead.data as unknown as ExchangeRequest;
-    if (member.data) return { ...base, match: await loadMatchView(db, member.data.match_id) };
-    if (prefundedColumn.error && !missingMatchSchema(prefundedColumn.error)) throw prefundedColumn.error;
-    // Until migration 20261222_76 is installed, only requests waiting for approval are offered.
-    const prefundedInstalled = !prefundedColumn.error;
-    const role = request.quote.funding_currency === "IRT" ? "anchor" : "counterpart";
-    const ineligible = !prefundedInstalled && isPrefunded(request) ? "Only requests waiting for approval can be matched." : matchIneligibility(request, role);
-    if (ineligible) return { ...base, ineligible };
-    if (role === "anchor") {
-      const [{ free, lockedCount }, toConfirm] = await Promise.all([openOppositeRequests(db, "AUD", prefundedInstalled), prefundedInstalled ? matchableOncePaid(db, request) : []]);
-      const options: RequestMatchOption[] = suggestMatches(request, free).map(option => {
-        const byId = new Map([request, ...option.counterparts].map(item => [item.id, item as ExchangeRequest]));
-        return { counterpartIds: option.counterparts.map(item => item.id),
-          parties: [matchParty(request, "anchor"), ...option.counterparts.map(item => matchParty(item as ExchangeRequest, "counterpart"))],
-          legs: option.legs.map(leg => legView(leg, byId)), transfersByRequest: option.transfersByRequest,
-          shortfallByRequest: option.shortfallByRequest, transfers: option.transfers };
-      });
-      return { ...base, options, lockedCount, toConfirm, waitMinutesLeft: matchWaitMinutesLeft(request.created_at) };
+    for (const probe of [prefundedColumn, payerColumn]) if (probe.error && !missingMatchSchema(probe.error)) throw probe.error;
+    // Until migration 20261222_76 is installed, only requests waiting for approval are offered;
+    // until 20261223_77, an AUD payer cannot pay a recipient whose Toman has already arrived.
+    const prefundedInstalled = !prefundedColumn.error, bothSides = !payerColumn.error;
+    const received = isPrefunded(request);
+    if (members.length) {
+      const [match, also = null] = await Promise.all(members.map(member => loadMatchView(db, member.match_id)));
+      const { free: [reusable] } = bothSides && received ? await unusedRequests(db, [request], true) : { free: [] };
+      const possibleAnchors = reusable && !matchIneligibility(reusable, "counterpart") ? await possiblePayers(db, reusable) : [];
+      return { ...base, match, also, possibleAnchors };
     }
-    const { free } = await openOppositeRequests(db, "IRT");
-    const possibleAnchors = free.filter(anchor => !matchIneligibility(anchor, "anchor") && computeMatchLegs(anchor, [request]).valid)
-      .slice(0, 3).map(anchor => ({ requestId: anchor.id, reference: anchor.reference_code, name: anchor.quote.sender_snapshot?.name || anchor.reference_code }));
-    return { ...base, possibleAnchors };
+    const audPayer = request.quote.funding_currency === "AUD";
+    const role = received || audPayer && !bothSides ? "counterpart" : "anchor";
+    const ineligible = received && !(audPayer ? prefundedInstalled : bothSides) ? "Only requests waiting for approval can be matched." : matchIneligibility(request, role);
+    if (ineligible) return { ...base, ineligible };
+    const candidate: MatchCandidate = { ...request, directPaid: 0 };
+    const canBePaid = (received || audPayer) && !matchIneligibility(request, "counterpart");
+    const [{ free, lockedCount }, toConfirm, possibleAnchors] = await Promise.all([
+      role === "anchor" ? openOppositeRequests(db, request.quote.recipient_currency, { waiting: !audPayer, received: audPayer || prefundedInstalled, bothSides }) : { free: [], lockedCount: 0 },
+      role === "anchor" && prefundedInstalled ? matchableOncePaid(db, request, bothSides) : [],
+      canBePaid ? possiblePayers(db, candidate) : [],
+    ]);
+    const options: RequestMatchOption[] = suggestMatches(request, free).map(option => {
+      const byId = new Map([request, ...option.counterparts].map(item => [item.id, item as ExchangeRequest]));
+      return { counterpartIds: option.counterparts.map(item => item.id),
+        parties: [matchParty(request, "anchor"), ...option.counterparts.map(item => matchParty(item as ExchangeRequest, "counterpart"))],
+        legs: option.legs.map(leg => legView(leg, byId)), transfersByRequest: option.transfersByRequest,
+        shortfallByRequest: option.shortfallByRequest, transfers: option.transfers };
+    });
+    return { ...base, options, lockedCount, toConfirm, possibleAnchors, waitMinutesLeft: role === "anchor" && !audPayer ? matchWaitMinutesLeft(request.created_at) : 0 };
   });
 }
 

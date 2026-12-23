@@ -11,7 +11,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 const projectRoot = path.resolve(__dirname, "..");
 
 // Render actual UI with controlled state; no account, database, provider or network access.
-const noMatchContext = { available: false, match: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null } };
+const noMatchContext = { available: false, match: null, also: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null } };
 function load(file, { states = {}, actions = {}, captureEffects = false, supabase, matchContext } = {}) {
   let stateIndex = 0;
   let refIndex = 0;
@@ -2166,7 +2166,7 @@ test("received AUD: the option says how much Toman skips our account and never a
   const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: { ...matchContextFixture, options: [least, option] } });
   const html = markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" })).replace(/<[^>]+>/g, "");
   assert.match(html, /109,200,000 Toman goes straight to their recipient\. 242,800,000 Toman comes to our account\./);
-  assert.match(html, /Ali makes 2 transfers\. Sara already paid us\./);
+  assert.match(html, /Ali makes 2 transfers\. Sara&#x27;s AUD has arrived\./);
   assert.match(html, /We pay Neda Test from our account: /); assert.doesNotMatch(html, /Neda Test the rest/);
   assert.ok(html.indexOf("Least Toman to our account") < html.indexOf("252,000,000 Toman goes straight"), "the first option is the one that sends us least");
   assert.doesNotMatch(html, /Sara makes|Account Sara will see|Sara will see/);
@@ -2183,7 +2183,7 @@ test("received AUD: Step 3 waits for the other customer's payment, then complete
   let tree = view(matched(null)), html = markup(tree);
   assert.equal(submitButton(tree).props.disabled, true);
   assert.match(html, /Do not pay this amount yourself/); assert.match(html, /Nothing for us to send/); assert.match(html, /Will be paid directly by Ali Test/);
-  assert.match(html, /already paid to our account/); assert.match(html, /Release match/);
+  assert.match(html, /already paid/); assert.doesNotMatch(html, /already paid to our account/); assert.match(html, /Release match/);
   assert.doesNotMatch(html, /Payout account|Collection account|Reject request|Amount to send/);
   tree = view(matched("2026-12-22T03:00:00Z")); html = markup(tree);
   assert.notEqual(submitButton(tree).props.disabled, true);
@@ -2211,7 +2211,7 @@ test("two requests with one recipient: the option shows one transfer for the tot
   const html = markup(tree).replace(/<[^>]+>/g, "");
   assert.match(html, /Match with ZX2002 and ZX2003 · Sara Test(?!, Sara)/);
   assert.match(html, /200,930,000 Toman goes straight to their recipient\. 151,070,000 Toman comes to our account\./);
-  assert.match(html, /Ali makes 2 transfers\. Sara already paid us\.(?! Sara)/);
+  assert.match(html, /Ali makes 2 transfers\. Sara&#x27;s AUD has arrived\.(?! Sara)/);
   assert.match(html, /Sara&#x27;s recipient · ZX2002 \+ ZX2003 together|Sara's recipient · ZX2002 \+ ZX2003 together/);
   assert.doesNotMatch(html, /100,650,000 Toman|100,280,000 Toman/, "the parts are never shown as separate transfers");
   await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
@@ -2233,10 +2233,67 @@ test("two requests with one recipient: Step 2 shows one card, and one receipt co
 test("no match yet: the page names the AUD payments to confirm first, and warns that approving now is final", () => {
   const view = context => markup(load("components/requests/RequestDetailView.tsx", { states: { 0: { request: aliRequest, events: [], receipts: [], messages: [] }, 1: false }, matchContext: { ...noMatchContext, available: true, ...context } })
     .rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" }));
-  const toConfirm = [{ requestId: "sara", reference: "ZX2002", name: "Sara Test", amount: 550, receiptSent: true }, { requestId: "sara2", reference: "ZX2003", name: "Sara Test", amount: 545, receiptSent: false }];
+  const toConfirm = [{ requestId: "sara", reference: "ZX2002", name: "Sara Test", amount: 550, currency: "AUD", receiptSent: true }, { requestId: "sara2", reference: "ZX2003", name: "Sara Test", amount: 545, currency: "AUD", receiptSent: false }];
   const html = view({ toConfirm }), text = html.replace(/<[^>]+>/g, "");
   assert.match(text, /A match is possible after you confirm the AUD payment/); assert.doesNotMatch(text, /No match available/);
   assert.match(text, /ZX2002 · Sara Test · 550[^·]* · receipt sent/); assert.match(text, /ZX2003 · Sara Test · 545[^·]* · no receipt yet/);
   assert.match(html, /href="\/admin\/transactions\/requests\/sara2"/); assert.match(text, /It cannot be matched later/);
   const none = view({}); assert.match(none, /No match available/); assert.doesNotMatch(none, /cannot be matched later|confirm the AUD payment/);
+});
+
+// ---- An AUD payer pays the recipient of a Toman payer whose Toman has arrived (Pezhman, 23 Dec 2026).
+const vahidRequest = { ...aliRequest, id: "vahid", reference_code: "ZX3001", payment_details: policy.payment_details_aud,
+  quote: { ...aliRequest.quote, funding_total: 1300, funding_currency: "AUD", recipient_amount: 239200000, recipient_currency: "IRT", sender_snapshot: { name: "Vahid Test", email: "vahid@example.test" } } };
+const nedaAccount = matchLegs[2].account;
+const vahidParties = [
+  { requestId: "vahid", reference: "ZX3001", name: "Vahid Test", recipientName: "Reza Test", role: "anchor", prefunded: false, status: "submitted", approved: false, fundedAt: null, fundingTotal: 1300, fundingCurrency: "AUD", recipientAmount: 239200000, recipientCurrency: "IRT" },
+  { ...matchParties[0], requestId: "pardis", reference: "ZX3002", name: "Pardis Test", role: "counterpart", prefunded: true, approved: true, status: "ready", fundingTotal: 300000000, recipientAmount: 1588.14 },
+];
+const vahidLegs = [{ payerRequestId: "vahid", payeeRequestId: "pardis", currency: "AUD", amount: 1300, account: nedaAccount }];
+const viewRequest = (current, context, id = current.id) => {
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: current, events: [], receipts: [], messages: [] }, 1: false }, matchContext: { ...noMatchContext, available: true, ...context } });
+  const tree = h.rerender("RequestDetailView", { id, admin: true, locale: "en" }), html = markup(tree);
+  return { tree, html, text: html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'") };
+};
+
+test("an AUD payer's approval offers a recipient whose Toman has arrived, and says why when there is none", () => {
+  const options = [{ counterpartIds: ["pardis"], parties: vahidParties, legs: vahidLegs, transfersByRequest: { vahid: 1, pardis: 0 }, shortfallByRequest: { vahid: 239200000, pardis: 288.14 }, transfers: 1 }];
+  const { html, text } = viewRequest(vahidRequest, { options });
+  assert.match(text, /How will Vahid Test pay\?/); assert.match(text, /Least AUD to our account/);
+  assert.match(text, /1,300[^.]*goes straight to their recipient\. Nothing comes to our account\./);
+  assert.match(text, /Vahid makes 1 transfer\. Pardis's Toman has arrived\./);
+  assert.match(text, /Only if you have not paid Pardis's recipient yet/); assert.match(text, /They wait for Vahid's payment/);
+  assert.match(html, /012-345/); assert.match(text, /288\.14/);
+  assert.match(text, /Vahid pays our AUD account\./); assert.doesNotMatch(text, /cannot be matched later|makes 0 transfers/);
+
+  const none = viewRequest(vahidRequest, {});
+  assert.match(none.text, /No match available\. No Toman payer's recipient is waiting for AUD now, so Vahid pays our account\./);
+  assert.notEqual(submitButton(none.tree).props.disabled, true); assert.doesNotMatch(none.text, /more minute/);
+  const waiting = viewRequest(vahidRequest, { possibleAnchors: [{ requestId: "later", reference: "ZX3005", name: "Later Test" }] });
+  assert.match(waiting.text, /Can be matched with ZX3005 · Later Test/); assert.doesNotMatch(waiting.text, /No match available/);
+});
+
+test("the Toman payer's payout waits for the AUD payer, also when their own payment was matched before", () => {
+  const pardis = { ...request, id: "pardis", reference_code: "ZX3002", status: "ready", service_tier: "standard", payment_approved_at: "2026-12-23T00:08:00Z", funding_status: "confirmed", funding_received: 300000000, funds_confirmed_at: "2026-12-23T02:24:00Z",
+    quote: { ...request.quote, funding_total: 300000000, funding_currency: "IRT", recipient_amount: 1588.14, recipient_currency: "AUD", sender_snapshot: { name: "Pardis Test", email: "pardis@example.test" } } };
+  const match = { id: "first", status: "active", anchorRequestId: "pardis", releaseReason: null,
+    parties: [{ ...vahidParties[1], role: "anchor", prefunded: false, fundedAt: "2026-12-23T02:24:00Z" }, { ...matchParties[1], prefunded: true, approved: true, status: "ready", fundingTotal: 1100, recipientAmount: 201480000 }],
+    legs: [{ payerRequestId: "pardis", payeeRequestId: "sara", currency: "IRT", amount: 201480000, account: rezaAccount, verifiedAt: "2026-12-23T02:24:00Z" }, { payerRequestId: "pardis", payeeRequestId: null, currency: "IRT", amount: 98520000, account: policy.payment_details_irt, verifiedAt: "2026-12-23T02:24:00Z" }] };
+  const also = verifiedAt => ({ id: "second", status: "active", anchorRequestId: "vahid", releaseReason: null, parties: vahidParties.map(party => party.requestId === "vahid" ? { ...party, approved: true, fundedAt: verifiedAt } : party), legs: vahidLegs.map(leg => ({ ...leg, verifiedAt })) });
+
+  const free = viewRequest(pardis, { match, possibleAnchors: [{ requestId: "vahid", reference: "ZX3001", name: "Vahid Test" }] });
+  assert.match(free.text, /Before you pay from our AUD account: this recipient can be paid by ZX3001 · Vahid Test/); assert.match(free.html, /requests\/vahid"/);
+  assert.notEqual(submitButton(free.tree).props.disabled, true);
+
+  const waiting = viewRequest(pardis, { match, also: also(null) });
+  assert.equal(submitButton(waiting.tree).props.disabled, true);
+  assert.match(waiting.text, /Will be paid directly by Vahid Test/); assert.match(waiting.text, /Do not pay this amount yourself/);
+  assert.match(waiting.text, /customer's payment/); assert.match(waiting.text, /recipient's payout/);
+  assert.match(waiting.html, /request-match-first/); assert.match(waiting.html, /request-match-second/);
+
+  const paid = viewRequest(pardis, { match, also: also("2026-12-23T03:00:00Z") });
+  assert.notEqual(submitButton(paid.tree).props.disabled, true);
+  assert.match(paid.text, /288\.14/); assert.doesNotMatch(paid.text, /Do not pay this amount yourself/);
+  const released = viewRequest(pardis, { match, also: { ...also(null), status: "released" } });
+  assert.notEqual(submitButton(released.tree).props.disabled, true); assert.doesNotMatch(released.text, /Will be paid directly by Vahid/);
 });

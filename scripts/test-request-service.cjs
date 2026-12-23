@@ -136,7 +136,8 @@ function harness(overrides = {}) {
     from(table) {
       const query = { table, filters: {}, operation: "read", value: undefined };
       const builder = {};
-      for (const name of ["gte", "in", "is"]) builder[name] = () => builder;
+      for (const name of ["gte", "is"]) builder[name] = () => builder;
+      builder.in = (field, values) => { query.in = { ...query.in, [field]: values }; return builder; };
       builder.not = field => { if (field === "payment_approved_at") query.approvedOnly = true; return builder; };
       builder.limit = limit => { query.limit = limit; return builder; };
       builder.select = columns => { query.columns = columns; return builder; };
@@ -152,6 +153,7 @@ function harness(overrides = {}) {
           state.inserts.push(query);
           return { data: { id: COMMAND, ...query.value, created_at: new Date().toISOString() }, error: null };
         }
+        if (state.tableErrors?.[`${table}.${query.columns}`]) return { data: null, error: state.tableErrors[`${table}.${query.columns}`] };
         if (state.tables?.[table]) { const data = state.tables[table](query); return { data: query.single && Array.isArray(data) ? data[0] ?? null : data, error: null }; }
         switch (table) {
           case "exchange_request_settings": return { data: { version: 1, settings: state.settings }, error: null };
@@ -178,8 +180,8 @@ function harness(overrides = {}) {
             const request = { id: REQUEST, user_id: state.requestOwner, status: "awaiting_funds", payment_approved_at: null, funding_status: "unpaid", priority_fee_status: "not_applicable", ...state.request };
             return { data: query.single ? request : [request], error: null };
           }
-          case "exchange_request_match_members": return { data: query.single ? state.matchMember || null : [], error: null };
-          case "exchange_request_matches": return { data: { status: "active" }, error: null };
+          case "exchange_request_match_members": return { data: query.single ? state.matchMember || null : state.matchMember ? [{ request_id: REQUEST, ...state.matchMember }] : [], error: null };
+          case "exchange_request_matches": return { data: query.single ? { status: "active" } : [{ id: state.matchMember?.match_id, status: "active" }], error: null };
           case "exchange_request_receipts": return state.receipt ? { data: state.receipt, error: null } : { data: null, count: 0, error: null };
           case "exchange_request_notification_deliveries": return { data: state.deliveries || [], error: state.deliveryReadError || null };
           default: return { data: [], error: null };
@@ -1168,12 +1170,13 @@ test("the match page names AUD payers whose payment is not confirmed, and the cu
   const waiting = [payer(1, 545, 100280000), payer(2, 550, 100650000, { status: "under_review", evidence_submitted_at: "2026-12-22T23:10:00Z" }), payer(3, 700, 128000000, { service_tier: "priority" }), payer(4, 800, 146000000)];
   // The fake database returns the approved, unpaid AUD requests only for the query that asks for them.
   const h = harness({ admin: true, tables: { exchange_requests: query => query.single ? [anchor] : query.filters.funding_status === "unpaid" && query.filters["quote->>funding_currency"] === "AUD" && query.approvedOnly ? waiting : [],
-    exchange_request_match_members: query => query.filters.request_id || query.limit ? [] : [{ request_id: waiting[3].id }], bank_accounts: () => [] } });
+    exchange_request_match_members: query => query.in?.request_id?.includes(waiting[3].id) ? [{ match_id: "used", request_id: waiting[3].id, role: "counterpart", funded_at: null, prefunded: false }] : [],
+    exchange_request_matches: () => [{ id: "used", status: "released" }], bank_accounts: () => [] } });
   const context = (await h.actions.getRequestMatchContext(REQUEST)).data;
   assert.equal(context.options.length, 0);
   assert.deepEqual(JSON.parse(JSON.stringify(context.toConfirm)), [
-    { requestId: waiting[1].id, reference: "ZX2002", name: "Sara Test", amount: 550, receiptSent: true },
-    { requestId: waiting[0].id, reference: "ZX2001", name: "Sara Test", amount: 545, receiptSent: false }], "receipts first; express and already used requests are left out");
+    { requestId: waiting[1].id, reference: "ZX2002", name: "Sara Test", amount: 550, currency: "AUD", receiptSent: true },
+    { requestId: waiting[0].id, reference: "ZX2001", name: "Sara Test", amount: 545, currency: "AUD", receiptSent: false }], "receipts first; express and already used requests are left out");
 
   const account = { account_name: "Reza Test", iban: "IR" + "1".repeat(24) };
   const customer = harness({ request: { reference_code: "ZX1001", payment_approved_at: "2026-12-23T00:00:00Z", quote: anchor.quote }, matchMember: { match_id: OTHER, role: "anchor" }, tables: {
@@ -1182,4 +1185,51 @@ test("the match page names AUD payers whose payment is not confirmed, and the cu
     exchange_request_match_leg_receipts: () => [{ leg_id: "leg-2", receipt_id: "receipt-1" }] } });
   const detail = (await customer.actions.getMyRequest(REQUEST)).data;
   assert.deepEqual(JSON.parse(JSON.stringify(detail.paymentLegs)).map(leg => [leg.id, leg.amount, leg.direct, leg.receiptIds]), [["leg-1", 200930000, true, ["receipt-1"]], ["leg-3", 99070000, false, []]]);
+});
+
+test("an AUD payer's page offers recipients whose Toman has arrived, also after that customer paid someone else", async () => {
+  const quote = (total, currency, amount, name, recipient) => ({ funding_total: total, funding_currency: currency, recipient_amount: amount, recipient_currency: currency === "AUD" ? "IRT" : "AUD", applied_rate: 188000, sender_snapshot: { name }, recipient_snapshot: recipient });
+  const neda = { account_name: "Neda Test", bsb: "062000", account_number: "11223344" }, reza = { full_name: "Reza Test", bank_name: "Bank Mellat", shaba_number: "IR" + "1".repeat(24) };
+  const id = n => `30000000-0000-4000-8000-00000000002${n}`;
+  const base = { version: 1, service_tier: "standard", payment_details: settings.payment_details_aud, created_at: "2026-12-23T01:37:00Z", payment_approved_at: null };
+  const vahid = { ...base, id: REQUEST, user_id: CUSTOMER, reference_code: "ZX3001", status: "submitted", funding_status: "unpaid", funding_received: 0, quote: quote(1300, "AUD", 239200000, "Vahid Test", reza) };
+  // Pardis: her Toman arrived and paid another recipient. Omid: his Toman is in our account.
+  const received = (n, user, name, quoteFor) => ({ ...base, id: id(n), user_id: user, reference_code: `ZX300${n}`, status: "ready", funding_status: "confirmed", funding_received: quoteFor.funding_total, funds_confirmed_at: "2026-12-23T02:24:00Z", payment_approved_at: "2026-12-23T00:08:00Z", quote: { ...quoteFor, sender_snapshot: { name } } });
+  const pardis = received(2, OTHER, "Pardis Test", quote(300000000, "IRT", 1588.14, "", neda));
+  const omid = received(3, id(9), "Omid Test", quote(400000000, "IRT", 2100, "", { ...neda, account_name: "Mina Test", account_number: "99887766" }));
+  const covered = received(4, id(8), "Covered Test", quote(300000000, "IRT", 1500, "", { ...neda, account_number: "55555555" }));
+  const later = { ...base, id: id(5), user_id: id(7), reference_code: "ZX3005", status: "submitted", funding_status: "unpaid", funding_received: 0, payment_details: settings.payment_details_irt, quote: quote(240000000, "IRT", 1250, "Later Test", neda) };
+  const members = [{ match_id: "first", request_id: pardis.id, role: "anchor", funded_at: "2026-12-23T02:24:00Z", prefunded: false },
+    { match_id: "second", request_id: covered.id, role: "anchor", funded_at: "2026-12-23T02:24:00Z", prefunded: false }];
+  const legs = [{ id: "a", match_id: "first", payee_request_id: "naser", amount: 201480000 }, { id: "b", match_id: "second", payee_request_id: covered.id, amount: 1500 }];
+  const run = (current, { installed = true, all = [vahid, pardis, omid, covered, later] } = {}) => {
+    const h = harness({ admin: true, tables: {
+      exchange_requests: query => query.single ? [current] : query.in?.id ? all.filter(item => query.in.id.includes(item.id)) : all.filter(item => item.id !== current.id && item.quote.funding_currency === query.filters["quote->>funding_currency"]
+        && (query.filters.status === "ready" ? item.status === "ready" : !query.approvedOnly && item.status === "submitted")),
+      exchange_request_match_members: query => members.filter(item => query.in?.request_id ? query.in.request_id.includes(item.request_id) : query.filters.match_id ? item.match_id === query.filters.match_id : true),
+      exchange_request_matches: query => query.single ? [{ id: query.filters.id, status: "active", anchor_request_id: pardis.id }] : [{ id: "first", status: "active" }, { id: "second", status: "active" }],
+      exchange_request_match_legs: query => legs.filter(item => query.in?.payee_request_id ? query.in.payee_request_id.includes(item.payee_request_id) : item.match_id === query.filters.match_id).map(leg => ({ account_snapshot: {}, currency: "IRT", payer_request_id: pardis.id, ...leg })),
+      exchange_request_match_leg_receipts: () => [], bank_accounts: () => [] },
+      tableErrors: installed ? {} : { "exchange_request_matches.payer_currency": { code: "42703", message: "column does not exist" } } });
+    return h.actions.getRequestMatchContext(current.id).then(result => { assert.equal(result.error, undefined); return JSON.parse(JSON.stringify(result.data)); });
+  };
+
+  const context = await run(vahid);
+  assert.equal(context.match, null); assert.equal(context.lockedCount, 1, "a recipient who is fully paid is left out");
+  assert.ok(context.options.length >= 2);
+  const single = context.options.find(option => option.counterpartIds.length === 1 && option.counterpartIds[0] === pardis.id);
+  assert.deepEqual(single.legs.map(leg => [leg.payeeRequestId, leg.currency, leg.amount, leg.account.account_name]), [[pardis.id, "AUD", 1300, "Neda Test"]]);
+  assert.equal(single.shortfallByRequest[pardis.id], 288.14);
+  assert.deepEqual(context.options.flatMap(option => option.counterpartIds).filter(item => ![pardis.id, omid.id].includes(item)), [], "a Toman payer who has not paid is never offered here");
+  assert.deepEqual(context.possibleAnchors.map(anchor => anchor.reference), ["ZX3005"], "a waiting Toman payer can still choose this request");
+
+  const onPardis = await run(pardis);
+  assert.equal(onPardis.match.id, "first"); assert.equal(onPardis.also, null);
+  assert.deepEqual(onPardis.possibleAnchors.map(anchor => anchor.reference), ["ZX3001"]);
+  assert.deepEqual((await run(covered)).possibleAnchors, []);
+
+  // Before migration 77 is installed the page behaves as it does now.
+  const before = await run(vahid, { installed: false });
+  assert.deepEqual([before.options.length, before.toConfirm.length, before.possibleAnchors.map(anchor => anchor.reference)], [0, 0, ["ZX3005"]]);
+  assert.deepEqual((await run(pardis, { installed: false })).possibleAnchors, []);
 });
