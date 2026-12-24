@@ -177,3 +177,17 @@ test("ledger deletion requires confirmation and failed deletion does not reload;
   button(readOnly.render(), "View").props.onClick();
   assert.match(markup(readOnly.render()), /Entry notes/);
 });
+
+test("direct settlement transfers are labelled by the way the money went; other transfers keep their label", () => {
+  const transfer = { ...row, type: "buy_aud", entry_type: "transfer", transaction_id: null };
+  const ui = ledgerUi({}, [
+    { ...transfer, id: "payout", amount_toman: 0, notes: "Direct settlement ZE81129: rest paid from our account" },
+    { ...transfer, id: "deposit", amount_aud: 0, notes: "Direct settlement ZE81129: part paid to our account" },
+    { ...transfer, id: "internal", notes: "Moved between our banks" },
+    { ...row, id: "trade", notes: "Direct settlement ZE81129: rest paid from our account" },
+  ]);
+  const badges = nodes(ui.render(), node => node.type?.name === "AdminBadge").map(text);
+  assert.deepEqual(badges, ["Settlement payout", "Settlement deposit", "transfer", "Buy AUD"]);
+  button(ui.render(), "View").props.onClick();
+  assert.match(markup(ui.render()), /Settlement payout/);
+});
