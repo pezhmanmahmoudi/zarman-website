@@ -175,7 +175,6 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
           </div>
           <div className={styles.heroInner}>
             <div className={styles.heroContent}>
-              <span className={styles.eyebrow}>{isEn ? "Live rate" : "نرخ لحظه‌ای"}</span>
               <h1 id="rates-title" className={styles.title}>{copy.title}</h1>
               <p className={styles.summary}>
                 {isEn
@@ -327,7 +326,6 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
 
           <div className={articleStyles.ctaBox}>
             <div className={articleStyles.ctaCopy}>
-              <span>{isEn ? "Your next step" : "گام بعدی شما"}</span>
               <p>
                 {isEn
                   ? "Create an account to see your personalised rate before you send."

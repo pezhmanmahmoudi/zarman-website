@@ -3,7 +3,7 @@ import type { Viewport } from "next";
 /**
  * Paints <html> and <body> in a page's own background colour.
  *
- * The site-wide body is dark (#080B12) for the marketing footer. Mobile Safari
+ * The site-wide body is white with a navy footer. Mobile Safari
  * fills the status-bar area, the strip behind its floating toolbar and the
  * overscroll bounce with that body colour (iOS 26 Safari no longer reads
  * theme-color), so light pages showed solid black bars at the top and bottom.

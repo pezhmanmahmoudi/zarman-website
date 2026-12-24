@@ -127,16 +127,6 @@ export default function Services() {
         {/* ===== Header ===== */}
         {/* 👈 className changed to styles.header */}
         <header className={styles.header}>
-          <Reveal
-            as="p"
-            className={styles.eyebrow}
-            data-service-reveal=""
-            from={HEADING_FROM}
-            duration={0.8}
-            delay={0}
-          >
-            {isEn ? "Our Specialised Services" : "خدمات ویژه ما"}
-          </Reveal>
 
           <Reveal
             as="h2"
@@ -221,16 +211,6 @@ export default function Services() {
               </div>
 
               {/* ===== Mobile header ===== */}
-              <Reveal
-                as="p"
-                className={styles.eyebrow}
-                data-service-reveal=""
-                from={HEADING_FROM}
-                duration={0.78}
-                delay={0}
-              >
-                {isEn ? "Our Specialised Services" : "خدمات ویژه ما"}
-              </Reveal>
               
               <Reveal
                 as="h2"

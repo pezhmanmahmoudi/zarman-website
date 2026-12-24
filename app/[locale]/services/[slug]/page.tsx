@@ -1,26 +1,12 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import ContentNavigation from "@/components/layout/ContentNavigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  GraduationCap,
-  Stethoscope,
-  Landmark,
-  Building2,
-} from "lucide-react";
+import Header from "@/components/layout/Header/Header";
+import Footer from "@/components/layout/Footer/Footer";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { services } from "@/data/services";
 import styles from "@/styles/Services.module.css";
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, serializeJsonLd } from "@/lib/seo";
-
-const SERVICE_ICONS: Record<string, React.ReactNode> = {
-  "student-remittance": <GraduationCap size={26} strokeWidth={2} />,
-  "healthcare-professional-payments": <Stethoscope size={26} strokeWidth={2} />,
-  "capital-and-asset-transfer": <Landmark size={26} strokeWidth={2} />,
-  "business-payment-infrastructure": <Building2 size={26} strokeWidth={2} />,
-};
 
 export async function generateStaticParams() {
   return services.map((s) => ({ locale: s.locale, slug: s.slug }));
@@ -109,37 +95,18 @@ export default async function ServicePage({
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
+      <Header />
       <section className={styles.section} aria-labelledby="service-heading">
         <div className={styles.bgGrid} aria-hidden="true" />
         <div className={styles.bgGlow} aria-hidden="true" />
 
         <div className={styles.articleContainer}>
-          <ContentNavigation locale={locale} currentPath={`/services/${slug}`} />
 
           <article dir={isEn ? "ltr" : "rtl"}>
             <header className={styles.articleHero}>
-              <div className={styles.brandLine}>
-                <Image
-                  src="/images/brand/zarman-mark-small.svg"
-                  alt=""
-                  width={48}
-                  height={48}
-                  className={styles.logoImage}
-                />
-                <div>
-                  <span>{isEn ? "Zarman Exchange" : "صرافی زرمان"}</span>
-                  <small>{isEn ? "Specialised transfer service" : "خدمت تخصصی حواله"}</small>
-                </div>
-              </div>
 
               <div className={styles.articleHeroGrid}>
                 <div>
-                  <span className={styles.eyebrow}>
-                    <span className={styles.articleIconWrap} aria-hidden="true">
-                      {SERVICE_ICONS[slug]}
-                    </span>
-                    {service.title}
-                  </span>
                   <h1 id="service-heading" className={styles.articleTitle}>{service.h1}</h1>
                 </div>
                 <p className={styles.articleSubtitle}>{service.description}</p>
@@ -148,7 +115,7 @@ export default async function ServicePage({
 
             <div className={styles.articleBodyLayout}>
               <aside className={styles.serviceRail} aria-label={isEn ? "Transfer services" : "خدمات حواله"}>
-                <span className={styles.railLabel}>{isEn ? "Transfer services" : "خدمات حواله"}</span>
+                <h2 className={styles.railLabel}>{isEn ? "Transfer services" : "خدمات حواله"}</h2>
                 <nav className={styles.railLinks}>
                   {localeServices.map((entry) => (
                     <Link
@@ -173,7 +140,6 @@ export default async function ServicePage({
                   dangerouslySetInnerHTML={{ __html: service.bodyHtml }}
                 />
                 <section className={`${styles.prose} ${styles.preflight}`}>
-                  <span className={styles.preflightLabel}>{isEn ? "Before you transfer" : "پیش از انتقال"}</span>
                   <h2>{isEn ? "Before you arrange a payment" : "پیش از ثبت درخواست پرداخت"}</h2>
                   <p>{isEn
                     ? "Contact our team to confirm that your payment can be supported. Availability depends on the purpose, recipient, required documents, banking arrangements and applicable restrictions. Confirm the quoted rate, fees and expected settlement time before sending funds."
@@ -182,7 +148,6 @@ export default async function ServicePage({
                 </section>
                 <footer className={styles.articleCta}>
                   <div>
-                    <span>{isEn ? "Next step" : "گام بعدی"}</span>
                     <p>{isEn ? "Create your account to discuss this service with our team." : "برای بررسی این خدمت با تیم زرمان، حساب کاربری خود را ایجاد کنید."}</p>
                   </div>
                   <Link href={`/${locale}/register`} className={styles.articleCtaButton}>
@@ -195,6 +160,7 @@ export default async function ServicePage({
           </article>
         </div>
       </section>
+      <Footer />
     </>
   );
 }

@@ -17,8 +17,8 @@ const CAMERA_Z = 6;
 const TAN_HALF_FOV = Math.SQRT2 - 1; // tan(22.5°), exact and identical on server and client
 const SPIN_Y = 0.18; // rad/s
 const SPIN_X = 0.07; // rad/s
-const LINE_COLOR = "rgba(168, 85, 247, 0.5)";
-const POINT_COLOR = "rgba(255, 255, 255, 0.55)";
+const LINE_COLOR = "rgba(30, 73, 226, 0.4)";
+const POINT_COLOR = "rgba(30, 73, 226, 0.55)";
 const POINT_RADIUS = 0.8;
 
 type Vec3 = [number, number, number];

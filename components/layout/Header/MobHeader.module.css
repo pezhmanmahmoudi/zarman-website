@@ -232,14 +232,6 @@
   direction: rtl;
 }
 
-.menuLabel {
-  font-family: var(--font-primary);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-tertiary);
-  letter-spacing: 1px;
-}
-
 .navLinks {
   display: flex;
   flex-direction: column;

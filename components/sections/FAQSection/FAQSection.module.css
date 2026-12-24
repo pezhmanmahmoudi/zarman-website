@@ -2,7 +2,7 @@
 
 .section {
   padding: var(--section-pad-major) 0;
-  background-color: var(--color-bg-base);
+  background-color: var(--color-bg-mist);
   direction: inherit;
 }
 
@@ -18,14 +18,6 @@
   margin-bottom: var(--space-12);
 }
 
-.eyebrow {
-  color: var(--color-accent-secondary);
-  font-family: var(--font-primary);
-  /* 👈 هماهنگ‌سازی شده با سایر سکشن‌ها */
-  font-size: var(--text-body-md);
-  font-weight: var(--font-weight-bold);
-  margin-bottom: var(--space-2);
-}
 
 .title {
   color: var(--color-text-primary);
@@ -80,7 +72,7 @@
 .faqItem[open]:not([data-expanded="false"]) {
   /* 👈 استفاده از متغیر سیستم برای حفظ یکپارچگی رنگ */
   border-color: rgba(var(--accent-rgb), 0.4);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  box-shadow: var(--shadow-sm), none;
 }
 
 .questionBtn {

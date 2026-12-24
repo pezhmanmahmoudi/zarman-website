@@ -1,8 +1,8 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import ContentNavigation from "@/components/layout/ContentNavigation";
+import Header from "@/components/layout/Header/Header";
+import Footer from "@/components/layout/Footer/Footer";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Building2, CalendarDays, Clock, ExternalLink } from "lucide-react";
 import articleStyles from "@/styles/BlogArticle.module.css";
@@ -139,28 +139,13 @@ export default async function BlogArticlePage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbSchema) }}
       />
 
+      <Header />
       <div className={articleStyles.pageWrapper}>
         <div className={articleStyles.backgroundGrid} aria-hidden="true" />
         <div className={articleStyles.shell}>
-          <ContentNavigation locale={locale} currentPath={`/blog/${slug}`} />
 
           <article className={articleStyles.article}>
             <header className={articleStyles.articleHeader}>
-              <div className={articleStyles.brandLine}>
-                <Image
-                  src="/images/brand/zarman-mark-small.svg"
-                  alt=""
-                  width={48}
-                  height={48}
-                  className={articleStyles.logoImage}
-                />
-                <div>
-                  <span>{isEn ? "Zarman knowledge desk" : "مرکز دانش زرمان"}</span>
-                  <small>{isEn ? "Practical transfer guidance" : "راهنمای کاربردی حواله"}</small>
-                </div>
-              </div>
-
-              <span className={articleStyles.categoryBadge}>{post.categoryLabel}</span>
               <h1 className={articleStyles.articleTitle}>{post.title}</h1>
               <p className={articleStyles.articleSummary}>{post.description}</p>
 
@@ -189,7 +174,7 @@ export default async function BlogArticlePage({
 
             <div className={articleStyles.bodyLayout}>
               <aside className={articleStyles.articleRail} aria-label={isEn ? "Article details" : "مشخصات مقاله"}>
-                <span className={articleStyles.railHeading}>{isEn ? "Article details" : "مشخصات مقاله"}</span>
+                <h2 className={articleStyles.railHeading}>{isEn ? "Article details" : "مشخصات مقاله"}</h2>
                 <dl>
                   <div>
                     <dt>{isEn ? "Topic" : "موضوع"}</dt>
@@ -223,7 +208,6 @@ export default async function BlogArticlePage({
                 />
 
                 <section className={articleStyles.sourcesSection} aria-labelledby="article-sources">
-                  <span className={articleStyles.sectionLabel}>{isEn ? "Reference desk" : "مراجع مقاله"}</span>
                   <h2 id="article-sources">{isEn ? "Sources and further reading" : "منابع و مطالعه بیشتر"}</h2>
                   <ul className={articleStyles.sourceList}>
                     {post.sources.map((source) => (
@@ -241,14 +225,13 @@ export default async function BlogArticlePage({
                 </section>
 
                 <nav className={articleStyles.relatedSection} aria-label={isEn ? "Related guides" : "راهنماهای مرتبط"}>
-                  <span className={articleStyles.sectionLabel}>{isEn ? "Continue reading" : "ادامه مطالعه"}</span>
                   <h2>{isEn ? "Related guides" : "راهنماهای مرتبط"}</h2>
                   <div className={articleStyles.relatedList}>
                     {blogPosts.filter((related) => related.locale === locale && related.slug !== slug).map((related) => (
                       <Link key={related.slug} href={`/${locale}/blog/${related.slug}`}>
                         <span>
-                          <small>{related.categoryLabel}</small>
                           <strong>{related.title}</strong>
+                          <small>{related.categoryLabel}</small>
                         </span>
                         <ActionIcon size={18} strokeWidth={2.5} aria-hidden="true" />
                       </Link>
@@ -265,7 +248,6 @@ export default async function BlogArticlePage({
             <footer className={articleStyles.articleFooter}>
               <div className={articleStyles.ctaBox}>
                 <div className={articleStyles.ctaCopy}>
-                  <span>{isEn ? "Your next step" : "گام بعدی شما"}</span>
                   <p>
                     {isEn
                       ? "Review a personalised AUD/IRT quote for your transfer."
@@ -281,6 +263,7 @@ export default async function BlogArticlePage({
           </article>
         </div>
       </div>
+      <Footer />
     </>
   );
 }

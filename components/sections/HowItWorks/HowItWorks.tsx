@@ -6,12 +6,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import styles from "./HowItWorks.module.css";
-import Button from "@/components/ui/Button/Button";
 import { UserPlus, ShieldCheck, CreditCard, Send } from "lucide-react";
-import {
-  buildWhatsAppUrl,
-  WHATSAPP_MESSAGE_SIGNUP_HELP,
-} from "@/lib/constants/contact";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -85,10 +80,6 @@ export default function HowItWorks() {
   const isEn = locale === "en";
   const steps = isEn ? stepsEn : stepsFa;
 
-  const whatsappUrl = buildWhatsAppUrl(isEn
-    ? "Hello, I found Zarman's website and need help with registration and a money transfer."
-    : WHATSAPP_MESSAGE_SIGNUP_HELP);
-
   useGSAP(
     () => {
       const el = sectionRef.current;
@@ -113,12 +104,6 @@ export default function HowItWorks() {
         { autoAlpha: 0, y: 0 },
         { autoAlpha: 1, y: 0, stagger: 0.15, duration: 1 },
         "-=0.4"
-      )
-      .fromTo(
-        `.${styles.ctaBanner}`,
-        { autoAlpha: 0, scale: 0.96, y: 20 },
-        { autoAlpha: 1, scale: 1, y: 0, duration: 1 },
-        "-=0.6"
       );
     },
     { scope: sectionRef }
@@ -133,7 +118,6 @@ export default function HowItWorks() {
     >
       <div className={styles.container}>
         <div className={styles.header}>
-          <p className={styles.eyebrow}>{isEn ? "How It Works" : "مراحل انتقال"}</p>
           <h2 id="how-it-works-title" className={styles.title}>
             {isEn ? "The Smart Path to Money Transfer at Zarman" : "مسیر هوشمند انتقال وجه در زرمان"}
           </h2>
@@ -166,28 +150,6 @@ export default function HowItWorks() {
           })}
         </div>
 
-        <div className={styles.ctaBanner}>
-          <div className={styles.ctaGlow} aria-hidden="true" />
-          <div className={styles.ctaContent}>
-            <h3 className={styles.ctaTitle}>
-              {isEn ? "Ready for a New Experience?" : "آماده‌ی یک تجربه جدید هستید؟"}
-            </h3>
-            <p className={styles.ctaText}>
-              {isEn
-                ? "It's time to focus on bigger goals and leave money transfer worries behind. Take the first step toward a seamless, modern experience."
-                : "زمان آن رسیده که تمرکزتان را روی اهداف بزرگ‌تر بگذارید و دغدغه‌های جابه‌جایی پول را خط بزنید. اولین قدم را برای یک تجربه یکپارچه و مدرن بردارید."}
-            </p>
-          </div>
-
-          <div className={styles.ctaActions}>
-            <Button href={`/${locale}/register`} variant="primary" size="lg">
-              {isEn ? "Sign up with Zarman" : "شروع ثبت‌نام در زرمان"}
-            </Button>
-            <Button href={whatsappUrl} target="_blank" rel="noopener noreferrer" variant="secondary" size="lg">
-              {isEn ? "Request Consultation" : "درخواست مشاوره"}
-            </Button>
-          </div>
-        </div>
       </div>
     </section>
   );

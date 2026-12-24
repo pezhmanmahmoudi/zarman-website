@@ -1,11 +1,12 @@
 .pageWrapper {
   position: relative;
   min-height: 100vh;
-  padding: clamp(28px, 5vw, 64px) 0 112px;
+  /* top space clears the fixed site header */
+  padding: clamp(96px, 9vw, 128px) 0 112px;
   overflow: hidden;
   isolation: isolate;
   background:
-    linear-gradient(180deg, rgba(17, 22, 34, 0.44) 0, rgba(8, 11, 18, 0) 430px),
+    linear-gradient(180deg, rgba(244, 246, 251, 0.69) 0, rgba(255, 255, 255, 0) 430px),
     var(--color-bg-base);
   color: var(--color-text-secondary);
   font-family: var(--font-fa-content);
@@ -41,62 +42,11 @@
   border-bottom: 1px solid var(--color-border-ghost);
 }
 
-.brandLine {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  margin-bottom: 48px;
-}
-
-.logoImage {
-  width: 44px;
-  height: 44px;
-  object-fit: contain;
-}
-
-.brandLine > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.brandLine span {
-  color: var(--color-text-primary);
-  font-size: 0.82rem;
-  font-weight: var(--font-weight-semibold);
-}
-
-.brandLine small {
-  color: var(--color-text-tertiary);
-  font-size: 0.72rem;
-}
-
 .heroGrid {
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.7fr);
   align-items: end;
   gap: 72px;
-}
-
-.eyebrow,
-.sectionLabel,
-.panelLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #9ba9ff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.eyebrow::before,
-.sectionLabel::before {
-  content: "";
-  width: 22px;
-  height: 2px;
-  flex-shrink: 0;
-  background: currentColor;
 }
 
 .title {
@@ -120,7 +70,7 @@
 .introduction {
   max-width: 470px;
   margin: 0;
-  color: #a7b4c8;
+  color: #4a5672;
   font-size: 1.08rem;
   line-height: 2;
   text-wrap: pretty;
@@ -148,12 +98,12 @@
   min-width: 0;
   gap: 12px;
   padding: 18px 20px;
-  background: rgba(8, 11, 18, 0.96);
+  background: rgba(255, 255, 255, 0.96);
 }
 
 .factItem svg {
   flex-shrink: 0;
-  color: #7f8cf7;
+  color: #2a55e8;
 }
 
 .factItem > span {
@@ -170,7 +120,7 @@
 
 .factItem strong {
   overflow: hidden;
-  color: #d8dee9;
+  color: #1f2d52;
   font-size: 0.82rem;
   font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
@@ -199,18 +149,20 @@
   grid-row: 1;
 }
 
-.companyPanel {
-  position: sticky;
-  top: 28px;
-  align-self: start;
-  padding-top: 18px;
-  border-top: 2px solid #5262e8;
+.panelTitle {
+  margin: 0 0 16px;
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.5;
 }
 
-.panelLabel {
-  display: block;
-  margin-bottom: 18px;
-  color: var(--color-text-primary);
+.companyPanel {
+  position: sticky;
+  top: 96px; /* below the fixed site header */
+  align-self: start;
+  padding-top: 18px;
+  border-top: 2px solid #1e49e2;
 }
 
 .companyPanel dl {
@@ -230,7 +182,7 @@
 
 .companyPanel dd {
   margin: 0;
-  color: #c4cddd;
+  color: #3b4763;
   font-family: var(--font-en-stack);
   font-size: 0.78rem;
   line-height: 1.6;
@@ -247,7 +199,7 @@
 
 .content {
   min-width: 0;
-  color: #b8c2d2;
+  color: #3b4763;
   font-family: var(--font-fa-content);
   font-size: 1.08rem;
   line-height: 2;
@@ -267,10 +219,6 @@
 
 .contentSection:last-child {
   margin-bottom: 0;
-}
-
-.sectionLabel {
-  color: #69c9c3;
 }
 
 .content h2 {
@@ -307,15 +255,15 @@
 }
 
 .content strong {
-  color: #f1f4f9;
+  color: #0a1a45;
   font-weight: var(--font-weight-semibold);
 }
 
 .content p a,
 .content li a {
-  color: #aeb8ff;
+  color: #1e49e2;
   font-weight: var(--font-weight-semibold);
-  text-decoration-color: rgba(174, 184, 255, 0.5);
+  text-decoration-color: rgba(30, 73, 226, 0.35);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
   overflow-wrap: anywhere;
@@ -324,16 +272,16 @@
 
 .content p a:hover,
 .content li a:hover {
-  color: #ffffff;
-  text-decoration-color: #ffffff;
+  color: #1a3fc6;
+  text-decoration-color: #1a3fc6;
 }
 
 .missionSection {
   padding: 28px 30px;
   border: 1px solid var(--color-border-ghost);
-  border-inline-start: 3px solid #31a6a0;
+  border-inline-start: 3px solid #1e49e2;
   border-radius: var(--radius-md);
-  background: rgba(17, 22, 34, 0.72);
+  background: rgba(244, 246, 251, 0.97);
   box-shadow: var(--highlight-top);
 }
 
@@ -360,7 +308,7 @@
   padding: 22px;
   border: 1px solid var(--color-border-ghost);
   border-radius: var(--radius-md);
-  background: rgba(17, 22, 34, 0.64);
+  background: rgba(244, 246, 251, 0.89);
   color: inherit;
   text-decoration: none;
   box-shadow: var(--highlight-top);
@@ -368,8 +316,8 @@
 }
 
 .serviceItem:hover {
-  border-color: rgba(143, 160, 255, 0.38);
-  background: #141b2a;
+  border-color: rgba(30, 73, 226, 0.266);
+  background: #eef2fb;
   transform: translateY(-2px);
 }
 
@@ -387,14 +335,14 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  border: 1px solid rgba(143, 160, 255, 0.24);
+  border: 1px solid rgba(30, 73, 226, 0.168);
   border-radius: var(--radius-md);
-  background: rgba(56, 72, 245, 0.08);
-  color: #9ba9ff;
+  background: rgba(30, 73, 226, 0.08);
+  color: #1e49e2;
 }
 
 .serviceNumber {
-  color: #7f8cf7;
+  color: #2a55e8;
   font-family: var(--font-en-stack);
   font-size: 0.72rem;
   font-weight: 700;
@@ -408,7 +356,7 @@
 .serviceItem p {
   flex: 1;
   margin: 0;
-  color: #aab5c6;
+  color: #4a5672;
   font-size: 0.88em;
   line-height: 1.85;
 }
@@ -418,7 +366,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #aeb8ff;
+  color: #1e49e2;
   font-size: 0.78rem;
   font-weight: var(--font-weight-semibold);
 }
@@ -433,14 +381,14 @@
 }
 
 .allServicesLink:hover {
-  color: #ffffff;
+  color: #1a3fc6;
 }
 
 .contactSection {
   padding: 34px;
   border: 1px solid var(--color-border-ghost);
   border-radius: var(--radius-md);
-  background: rgba(17, 22, 34, 0.72);
+  background: rgba(244, 246, 251, 0.97);
   box-shadow: var(--highlight-top);
 }
 
@@ -454,7 +402,7 @@
 .actionWrapper a:focus-visible,
 .serviceItem:focus-visible,
 .allServicesLink:focus-visible {
-  outline: 2px solid #9ba9ff;
+  outline: 2px solid #1e49e2;
   outline-offset: 3px;
 }
 
@@ -502,16 +450,12 @@
 
 @media (max-width: 760px) {
   .pageWrapper {
-    padding-top: 20px;
+    padding-top: 64px;
     padding-bottom: 80px;
   }
 
   .hero {
     padding: 38px 0 48px;
-  }
-
-  .brandLine {
-    margin-bottom: 36px;
   }
 
   .heroGrid {
@@ -555,14 +499,6 @@
 }
 
 @media (max-width: 540px) {
-  .logoImage {
-    width: 40px;
-    height: 40px;
-  }
-
-  .brandLine {
-    margin-bottom: 30px;
-  }
 
   .title,
   .titleEn {

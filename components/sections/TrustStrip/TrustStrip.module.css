@@ -25,14 +25,6 @@
   margin-right: auto;
 }
 
-.eyebrow {
-  margin: 0 0 var(--space-3);
-  color: var(--color-accent-support); 
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.5px;
-}
 
 .title {
   margin: 0;
@@ -68,8 +60,8 @@
 
 .card:hover {
   transform: translateY(-5px);
-  border-color: rgba(124, 58, 237, 0.4); 
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5), var(--highlight-top);
+  border-color: rgba(30, 73, 226, 0.28); 
+  box-shadow: 0 16px 32px -18px rgba(10, 26, 69, 0.2), var(--highlight-top);
 }
 
 /* ========== Icon Section ========== */
@@ -81,8 +73,8 @@
   height: 56px;
   margin-bottom: var(--space-6); 
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.12) 0%, rgba(124, 58, 237, 0.05) 100%);
-  border: 1px solid rgba(124, 58, 237, 0.2);
+  background: #EEF2FE;
+  border: 1px solid rgba(30, 73, 226, 0.12);
   transition: transform var(--transition-normal);
 }
 

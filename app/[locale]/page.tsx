@@ -14,7 +14,6 @@ import { getFinanceConfig } from "@/lib/finance-config";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { getFaqItems, getFaqAnswerText } from "@/data/faq";
 import { SITE_URL, organizationId, websiteId, getPageMetadata, serializeJsonLd } from "@/lib/seo";
-import ExchangeHighlightSection from "@/components/sections/ExchangeHighlight/ExchangeHighlightSection";
 import HomeAppPrompt from "@/components/sections/AppPrompt/HomeAppPrompt";
 
 export const revalidate = 300;
@@ -135,7 +134,6 @@ export default async function Home({
         <HowItWorks />
         <TestimonialSection locale={locale} />
         <FAQSection locale={locale} />
-        <ExchangeHighlightSection />
         <FinalCTA />
       </div>
       <Footer />

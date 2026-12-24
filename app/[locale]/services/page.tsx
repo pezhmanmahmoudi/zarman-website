@@ -1,8 +1,8 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import ContentNavigation from "@/components/layout/ContentNavigation";
+import Header from "@/components/layout/Header/Header";
+import Footer from "@/components/layout/Footer/Footer";
 import { services } from "@/data/services";
 import {
   ArrowLeft,
@@ -96,33 +96,17 @@ export default async function ServicesPage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(itemListSchema) }}
       />
 
+      <Header />
       <section className={styles.section} aria-labelledby="services-heading">
         <div className={styles.bgGrid} aria-hidden="true" />
         <div className={styles.bgGlow} aria-hidden="true" />
 
         <div className={styles.container}>
-          <ContentNavigation locale={locale} currentPath="/services" />
 
           <header className={styles.header}>
-            <div className={styles.brandLine}>
-              <Image
-                src="/images/brand/zarman-mark-small.svg"
-                alt=""
-                width={48}
-                height={48}
-                className={styles.logoImage}
-              />
-              <div>
-                <span>{isEn ? "Zarman Exchange" : "صرافی زرمان"}</span>
-                <small>{isEn ? "Transfer services" : "خدمات حواله"}</small>
-              </div>
-            </div>
 
             <div className={styles.headerGrid}>
               <div>
-                <span className={styles.eyebrow}>
-                  {isEn ? "What we offer" : "خدمات ما"}
-                </span>
                 <h1 id="services-heading" className={styles.title}>
                   {isEn ? "Money transfers shaped around real needs" : "خدمات حواله متناسب با نیازهای واقعی"}
                 </h1>
@@ -190,7 +174,6 @@ export default async function ServicesPage({
 
           <aside className={styles.ctaBanner} aria-label={isEn ? "Start a transfer" : "شروع حواله"}>
             <div>
-              <span className={styles.ctaEyebrow}>{isEn ? "Next step" : "گام بعدی"}</span>
               <p className={styles.ctaBannerTitle}>
                 {isEn
                   ? "Discuss your transfer with our team"
@@ -214,6 +197,7 @@ export default async function ServicesPage({
           </aside>
         </div>
       </section>
+      <Footer />
     </>
   );
 }

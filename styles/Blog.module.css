@@ -2,9 +2,10 @@
   position: relative;
   width: 100%;
   min-height: 100vh;
-  padding: clamp(32px, 5vw, 72px) 0 clamp(80px, 10vw, 144px);
+  /* top space clears the fixed site header */
+  padding: clamp(96px, 9vw, 128px) 0 clamp(80px, 10vw, 144px);
   background:
-    linear-gradient(180deg, rgba(17, 22, 34, 0.38) 0, rgba(8, 11, 18, 0) 360px),
+    linear-gradient(180deg, rgba(244, 246, 251, 0.63) 0, rgba(255, 255, 255, 0) 360px),
     var(--color-bg-base);
   overflow: hidden;
   isolation: isolate;
@@ -32,7 +33,7 @@
   inset: 0 0 auto;
   height: 340px;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(56, 72, 245, 0.08), transparent);
+  background: linear-gradient(90deg, transparent, rgba(30, 73, 226, 0.08), transparent);
   opacity: 0.65;
 }
 
@@ -65,7 +66,7 @@
 
 .backHome:hover {
   color: var(--color-text-primary);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(10, 26, 69, 0.04);
   border-color: var(--color-border-ghost);
 }
 
@@ -77,24 +78,6 @@
   padding: 46px 0 52px;
   border-bottom: 1px solid var(--color-border-ghost);
   text-align: start;
-}
-
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: #8fa0ff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  margin-bottom: 18px;
-}
-
-.eyebrow::before {
-  content: "";
-  width: 24px;
-  height: 2px;
-  background: #6f7df7;
 }
 
 .title {
@@ -154,7 +137,7 @@
   min-width: 0;
   min-height: 360px;
   overflow: hidden;
-  background: rgba(17, 22, 34, 0.86);
+  background: rgba(244, 246, 251, 1);
   border: 1px solid var(--color-border-ghost);
   border-radius: var(--radius-md);
   box-shadow: var(--highlight-top);
@@ -166,7 +149,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
-  background: #6676f6;
+  background: #2a55e8;
   opacity: 0.75;
 }
 
@@ -175,19 +158,19 @@
 }
 
 .card[data-category="guides"]::before {
-  background: #31a6a0;
+  background: #1e49e2;
 }
 
 .card:hover {
-  background: #141b2a;
-  border-color: rgba(143, 160, 255, 0.42);
+  background: #eef2fb;
+  border-color: rgba(30, 73, 226, 0.294);
   transform: translateY(-3px);
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24), var(--highlight-top);
+  box-shadow: 0 18px 42px -24px rgba(10, 26, 69, 0.22);
 }
 
 .card:focus-within {
-  border-color: #8fa0ff;
-  outline: 2px solid rgba(143, 160, 255, 0.8);
+  border-color: #1e49e2;
+  outline: 2px solid rgba(30, 73, 226, 0.56);
   outline-offset: 3px;
 }
 
@@ -213,19 +196,8 @@
   margin-bottom: 32px;
 }
 
-.categoryBadge {
-  color: #9ba9ff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-.card[data-category="guides"] .categoryBadge {
-  color: #69c9c3;
-}
-
 .cardNumber {
-  color: rgba(148, 163, 184, 0.35);
+  color: rgba(10, 26, 69, 0.16);
   font-family: var(--font-en-stack);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -279,6 +251,12 @@
   font-size: 0.76rem;
 }
 
+.metaCategory {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
 .metaItem {
   display: inline-flex;
   align-items: center;
@@ -287,7 +265,7 @@
 }
 
 .metaItem svg {
-  color: #718096;
+  color: #6b7590;
 }
 
 .readMore {
@@ -306,17 +284,17 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(143, 160, 255, 0.28);
+  border: 1px solid rgba(30, 73, 226, 0.196);
   border-radius: 50%;
-  color: #aab5ff;
-  background: rgba(56, 72, 245, 0.08);
+  color: #1e49e2;
+  background: rgba(30, 73, 226, 0.08);
   transition: color var(--transition-fast), background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .card:hover .readMoreIcon {
   color: #ffffff;
-  background: #5262e8;
-  border-color: #5262e8;
+  background: #1e49e2;
+  border-color: #1e49e2;
   transform: translateX(2px);
 }
 
@@ -361,7 +339,7 @@
 
 @media (max-width: 520px) {
   .section {
-    padding-top: 20px;
+    padding-top: 64px;
   }
 
   .topNav {

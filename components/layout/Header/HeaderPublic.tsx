@@ -42,7 +42,9 @@ export default function HeaderPublic({
 
         <nav className="h-nav" aria-label={t.header.mainNav}>
           {navItems.map((item) => {
-            const isCurrentPage = pathname === item.href;
+            // Sub-pages (an article, a service) keep their section marked as current.
+            const isCurrentPage = pathname === item.href
+              || (item.href !== `/${locale}` && !item.href.includes("#") && pathname.startsWith(`${item.href}/`));
             return (
               <Link
                 key={item.href}

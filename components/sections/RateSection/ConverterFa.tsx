@@ -161,7 +161,7 @@ export default function ConverterFa() {
                   onClick={() => { if (direction !== key) handleCurrencyChange(key === "sell_aud" ? "AUD" : "IRT"); }}>
                   <span className={styles.routeTop}>
                     <span className={styles.routeName}>{transferRouteName(key, isEn ? "en" : "fa")}</span>
-                    <RoutePill active={state.active} locale={isEn ? "en" : "fa"} tone="dark" />
+                    <RoutePill active={state.active} locale={isEn ? "en" : "fa"} />
                   </span>
                   <span className={styles.routeLimit}>{state.active ? routeLimitText(state, isEn ? "en" : "fa") : (isEn ? "Not taking new transfers" : "فعلاً انتقال جدید ثبت نمی‌شود")}</span>
                 </button>
@@ -258,7 +258,7 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.notesContainer}>
-        <FeeChangeNotice locale={locale} tone="dark" />
+        <FeeChangeNotice locale={locale} />
         <div className={styles.noteItem}>
           <Info size={16} strokeWidth={2} />
           <span>{isEn ? "This is an estimate. Review your final rate, fees and recipient amount before confirming a request." : "این مبلغ برآورد است. نرخ نهایی، کارمزد و مبلغ دریافتی را پیش از تأیید درخواست بررسی کنید."}</span>

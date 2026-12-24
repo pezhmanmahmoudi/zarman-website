@@ -6,7 +6,8 @@
   padding: var(--section-pad-major) 0;
   direction: inherit;
   overflow: hidden;
-  background-color: var(--color-bg-base);
+  background-color: var(--color-bg-mist);
+  --color-bg-base: var(--color-bg-mist);
   isolation: isolate;
 }
 
@@ -48,15 +49,6 @@
   margin-right: auto;
 }
 
-.eyebrow {
-  margin: 0 0 var(--space-3);
-  color: var(--color-accent-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md); 
-  /* 👈 اصلاح شد: اتصال به توکن وزن فونت */
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.5px;
-}
 
 .title {
   margin: 0 0 var(--space-4);
@@ -99,7 +91,7 @@
   pointer-events: none;
   z-index: 2;
   background:
-    radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.08) 0%, transparent 30%),
+    radial-gradient(circle at 50% 50%, rgba(30, 73, 226, 0.06) 0%, transparent 30%),
     radial-gradient(circle at 50% 50%, rgba(79, 70, 229, 0.12) 0%, transparent 45%);
 }
 
@@ -132,7 +124,7 @@
   place-items: center;
   background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border-ghost);
-  box-shadow: 0 18px 50px rgba(0,0,0,0.6), var(--highlight-top);
+  box-shadow: 0 8px 24px -12px rgba(10, 26, 69, 0.16), var(--highlight-top);
 }
 
 .netWrap { position: absolute; inset: 0; border-radius: var(--radius-pill); overflow: hidden; }
@@ -143,7 +135,7 @@
   position: absolute;
   left: 50%; top: 50%;
   border-radius: var(--radius-pill);
-  border: 1px solid rgba(124, 58, 237, 0.4);
+  border: 1px solid rgba(30, 73, 226, 0.28);
   animation: reflectPulse 3s var(--transition-normal) infinite;
 }
 .pulseInner { width: 74%; height: 74%; animation-delay: 0s; }
@@ -220,7 +212,7 @@
 .serviceLink {
   color: inherit;
   text-decoration: none;
-  text-decoration-color: rgba(129, 140, 248, 0.5);
+  text-decoration-color: rgba(30, 73, 226, 0.4);
   text-underline-offset: 0.2em;
 }
 
@@ -230,7 +222,7 @@
 }
 
 .serviceLink:focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid var(--color-accent-primary);
   outline-offset: 4px;
 }
 
@@ -258,7 +250,7 @@
 
 .mobileRings {
   position: absolute; inset: 0; border-radius: var(--radius-pill);
-  background: radial-gradient(circle at 50% 50%, rgba(124, 58, 237, 0.15), transparent 60%);
+  background: radial-gradient(circle at 50% 50%, rgba(30, 73, 226, 0.1), transparent 60%);
   z-index: 1;
 }
 
@@ -282,8 +274,8 @@
   animation: reflectPulseMobile 3s var(--transition-normal) infinite;
 }
 
-.mobilePulseInner { width: 40%; height: 40%; border: 1px solid rgba(124, 58, 237, 0.4); animation-delay: 0s; }
-.mobilePulseOuter { width: 55%; height: 55%; border: 2px solid rgba(124, 58, 237, 0.4); animation-delay: -1.5s; }
+.mobilePulseInner { width: 40%; height: 40%; border: 1px solid rgba(30, 73, 226, 0.28); animation-delay: 0s; }
+.mobilePulseOuter { width: 55%; height: 55%; border: 2px solid rgba(30, 73, 226, 0.28); animation-delay: -1.5s; }
 
 @keyframes reflectPulseMobile {
   0%   { transform: translate(-50%, -50%) scale(1); opacity: 0; }

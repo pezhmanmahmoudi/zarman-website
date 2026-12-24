@@ -1,8 +1,8 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import ContentNavigation from "@/components/layout/ContentNavigation";
+import Header from "@/components/layout/Header/Header";
+import Footer from "@/components/layout/Footer/Footer";
 import {
   ArrowLeft,
   ArrowRight,
@@ -122,32 +122,15 @@ export default async function AboutPage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(orgSchema) }}
       />
 
+      <Header />
       <div className={styles.pageWrapper}>
         <div className={styles.backgroundGrid} aria-hidden="true" />
         <div className={styles.shell}>
-          <ContentNavigation locale={locale} currentPath="/about" />
 
           <header className={styles.hero}>
-            <div className={styles.brandLine}>
-              <Image
-                src="/images/brand/zarman-mark-small.svg"
-                alt=""
-                width={48}
-                height={48}
-                priority
-                className={styles.logoImage}
-              />
-              <div>
-                <span>{isEn ? "Zarman Exchange" : "صرافی زرمان"}</span>
-                <small>{isEn ? "Company profile" : "معرفی شرکت"}</small>
-              </div>
-            </div>
 
             <div className={styles.heroGrid}>
               <div>
-                <span className={styles.eyebrow}>
-                  {isEn ? "About Zarman" : "درباره زرمان"}
-                </span>
                 <h1 className={`${styles.title} ${isEn ? styles.titleEn : ""}`}>
                   {isEn ? "A clearer way to arrange cross-border payments" : "مسیر روشن‌تر برای حواله میان ایران و استرالیا"}
                 </h1>
@@ -186,7 +169,7 @@ export default async function AboutPage({
 
           <div className={styles.bodyLayout}>
             <aside className={styles.companyPanel} aria-label={isEn ? "Company details" : "اطلاعات شرکت"}>
-              <span className={styles.panelLabel}>{isEn ? "Company details" : "اطلاعات شرکت"}</span>
+              <h2 className={styles.panelTitle}>{isEn ? "Company details" : "اطلاعات شرکت"}</h2>
               <dl>
                 <div>
                   <dt>{isEn ? "Company" : "شرکت"}</dt>
@@ -222,7 +205,6 @@ export default async function AboutPage({
               {isEn ? (
                 <>
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>Our company</span>
                 <h2>Who We Are</h2>
                 <p>
                   <strong>Zarman Exchange Pty Ltd</strong> is an Australian-Iranian financial services company focused on coordinating remittances between Australia and Iran. We help individuals, families and businesses understand the information, documents and payment steps involved before they proceed.
@@ -233,7 +215,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={`${styles.contentSection} ${styles.missionSection}`}>
-                  <span className={styles.sectionLabel}>How we work</span>
                 <h2>Our Mission</h2>
                 <p>
                   Our mission is to make cross-border payments easier to understand and manage. We aim to provide clear quotes, practical guidance and responsive support from the initial enquiry through to settlement.
@@ -241,7 +222,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>Registration and compliance</span>
                 <h2>Regulatory Credentials &amp; Compliance</h2>
                 <p>
                   Use the legal name, ABN and registration reference shown on this page to check Zarman in the official <strong>AUSTRAC</strong> Remittance Sector Register. Registration does not endorse an individual rate or guarantee a transfer outcome. Availability remains subject to the parties, purpose, documents and requirements that apply to each request.
@@ -249,7 +229,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>Services by purpose</span>
                 <h2>Support for Common Payment Needs</h2>
                 <p>
                   Our services cover common education, professional, personal and business payment needs. Choose a service to review its intended use, typical information requirements and next steps.
@@ -264,7 +243,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>Customer verification</span>
                 <h2>Identity Verification (KYC)</h2>
                 <p>
                   Identity verification helps us understand who is making a transfer and why. Complete the checks requested during onboarding and provide updated or additional information when needed. Requirements can vary with the customer, recipient, source of funds, payment purpose and transaction history.
@@ -273,7 +251,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={`${styles.contentSection} ${styles.contactSection}`}>
-                  <span className={styles.sectionLabel}>Talk to our team</span>
                 <h2>Contact Us</h2>
                 <p>
                   Tell us the amount, transfer direction, payment purpose and any relevant deadline. After an initial review, our team can explain whether the request can be supported, what information is required and what happens next.
@@ -294,7 +271,6 @@ export default async function AboutPage({
             ) : (
               <>
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>معرفی شرکت</span>
                 <h2>زرمان در یک نگاه</h2>
                 <p>
                   <strong>شرکت زرمان اکسچنج (Zarman Exchange Pty Ltd)</strong> یک مجموعه مالی ایرانی–استرالیایی با تمرکز بر هماهنگی حواله میان استرالیا و ایران است. ما به اشخاص، خانواده‌ها و کسب‌وکارها کمک می‌کنیم پیش از اقدام، اطلاعات موردنیاز، مدارک و مراحل پرداخت را بشناسند.
@@ -305,7 +281,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={`${styles.contentSection} ${styles.missionSection}`}>
-                  <span className={styles.sectionLabel}>شیوه کار ما</span>
                 <h2>مأموریت ما</h2>
                 <p>
                   مأموریت ما ساده‌تر و قابل‌فهم‌تر کردن پرداخت‌های برون‌مرزی است. تلاش می‌کنیم از نخستین استعلام تا تسویه، نرخ و هزینه‌ها را روشن اعلام کنیم، راهنمایی عملی ارائه دهیم و پاسخ‌گو بمانیم.
@@ -313,7 +288,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>ثبت و انطباق</span>
                 <h2>اطلاعات ثبت شرکت و الزامات حواله</h2>
                 <p>
                   با نام حقوقی، شماره ABN و شناسه ثبت درج‌شده در این صفحه می‌توانید وضعیت زرمان را در سامانه رسمی ارائه‌دهندگان حواله <strong>AUSTRAC</strong> بررسی کنید. ثبت در این سامانه به معنای تأیید یک نرخ مشخص یا تضمین نتیجه حواله نیست. امکان انجام هر درخواست به طرفین، هدف پرداخت، مدارک و الزامات قابل‌اعمال بستگی دارد.
@@ -321,7 +295,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>خدمات بر اساس نیاز</span>
                 <h2>پشتیبانی از پرداخت‌های رایج</h2>
                 <p>
                   خدمات زرمان نیازهای متداول تحصیلی، حرفه‌ای، شخصی و تجاری را پوشش می‌دهد. هر خدمت را انتخاب کنید تا کاربرد، اطلاعات معمول موردنیاز و مراحل بعدی آن را ببینید.
@@ -336,7 +309,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={styles.contentSection}>
-                  <span className={styles.sectionLabel}>شناخت و بررسی مشتری</span>
                 <h2>احراز هویت (KYC)</h2>
                 <p>
                   احراز هویت به ما کمک می‌کند هویت فرستنده و هدف پرداخت را بررسی کنیم. در مرحله ثبت‌نام، اطلاعات و مدارک درخواست‌شده را ارائه دهید. بسته به مشتری، گیرنده، منبع وجه، هدف پرداخت و سابقه تراکنش ممکن است اطلاعات تکمیلی یا به‌روز نیز لازم باشد.
@@ -345,7 +317,6 @@ export default async function AboutPage({
                 </section>
 
                 <section className={`${styles.contentSection} ${styles.contactSection}`}>
-                  <span className={styles.sectionLabel}>گفت‌وگو با تیم زرمان</span>
                 <h2>تماس با ما</h2>
                 <p>
                   مبلغ، مسیر انتقال، هدف پرداخت و مهلت موردنظر را با تیم ما در میان بگذارید. پس از بررسی اولیه، امکان انجام درخواست، اطلاعات لازم و مراحل بعدی به شما اعلام می‌شود.
@@ -368,6 +339,7 @@ export default async function AboutPage({
           </div>
         </div>
       </div>
+      <Footer />
     </>
   );
 }

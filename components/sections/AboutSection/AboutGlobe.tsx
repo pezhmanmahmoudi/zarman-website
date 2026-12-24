@@ -141,7 +141,7 @@ export default function AboutGlobe() {
       camera.lookAt(0, 0, 0);
 
       scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-      const dir = new THREE.DirectionalLight(0x6366f1, 1.4);
+      const dir = new THREE.DirectionalLight(0xffffff, 1.0);
       dir.position.set(-3, 2, 5);
       scene.add(dir);
 
@@ -163,7 +163,7 @@ export default function AboutGlobe() {
 
       sphere = new THREE.Mesh(
         new THREE.SphereGeometry(R - 0.5, 64, 64),
-        new THREE.MeshBasicMaterial({ color: 0x030712, transparent: true, opacity: 0.9 })
+        new THREE.MeshBasicMaterial({ color: 0xeef2fb, transparent: true, opacity: 0.92 })
       );
       sphere.renderOrder = 1;
       scene.add(sphere);
@@ -176,7 +176,7 @@ export default function AboutGlobe() {
       dots = new THREE.Points(
         dotGeom,
         new THREE.PointsMaterial({
-          color: 0x4fc3f7,
+          color: 0x6f86e0,
           size: 2.0,
           transparent: true,
           opacity: 0.95,
@@ -197,7 +197,7 @@ export default function AboutGlobe() {
 
         const cityDot = new THREE.Mesh(
           new THREE.SphereGeometry(3, 16, 16),
-          new THREE.MeshBasicMaterial({ color: 0xffaa00 })
+          new THREE.MeshBasicMaterial({ color: 0x0a1a45 })
         );
         cityDot.position.copy(pos);
         cityGroup!.add(cityDot);
@@ -205,7 +205,7 @@ export default function AboutGlobe() {
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(3, 10, 32),
           new THREE.MeshBasicMaterial({
-            color: 0xffaa00,
+            color: 0x1e49e2,
             transparent: true,
             side: THREE.DoubleSide,
             opacity: 1,

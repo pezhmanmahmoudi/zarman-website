@@ -6,8 +6,6 @@ import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Reveal, { useNearView } from "@/components/ui/Reveal/Reveal";
 import styles from "./About.module.css";
-import Button from "@/components/ui/Button/Button";
-import { WHATSAPP_MESSAGE_TRANSFER_HELP, buildWhatsAppUrl } from "@/lib/constants/contact";
 
 const AboutGlobe = dynamic(() => import("./AboutGlobe"), {
   ssr: false,
@@ -16,7 +14,7 @@ const AboutGlobe = dynamic(() => import("./AboutGlobe"), {
       role="status"
       aria-live="polite"
       className="w-full h-full"
-      style={{ minHeight: "400px", backgroundColor: "#080B12" }}
+      style={{ minHeight: "400px", backgroundColor: "transparent" }}
     >
       <span className="sr-only">Loading globe...</span>
     </div>
@@ -34,7 +32,7 @@ function NearbyAboutGlobe() {
       {near ? (
         <AboutGlobe />
       ) : (
-        <div aria-hidden="true" className="w-full h-full" style={{ minHeight: "400px", backgroundColor: "#080B12" }} />
+        <div aria-hidden="true" className="w-full h-full" style={{ minHeight: "400px", backgroundColor: "transparent" }} />
       )}
     </div>
   );
@@ -44,10 +42,6 @@ function NearbyAboutGlobe() {
 export default function About() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
-
-  const whatsappUrl = buildWhatsAppUrl(isEn
-    ? "Hello, I found Zarman online and would like help with a money transfer."
-    : WHATSAPP_MESSAGE_TRANSFER_HELP);
 
   return (
     <section id="about" className={styles.about} aria-label={isEn ? "About Zarman" : "درباره زرمان"}>
@@ -61,17 +55,6 @@ export default function About() {
 
             <div className={`${styles.layoutGrid} ${isEn ? styles.layoutGridEn : ""}`}>
               <div className={`${styles.contentArea} ${isEn ? styles.contentAreaEn : ""}`}>
-                <Reveal
-                  as="span"
-                  className={styles.highlightText}
-                  amount={0.45}
-                  from={{ x: 20 }}
-                  duration={0.9}
-                  delay={0.15}
-                >
-                  {isEn ? "About Zarman" : "درباره زرمان"}
-                </Reveal>
-
                 <Reveal
                   as="h2"
                   className={`${styles.mainTitle} ${isEn ? styles.mainTitleEn : ""}`}
@@ -106,29 +89,6 @@ export default function About() {
                   )}
               </Reveal>
 
-              <Reveal
-                as="div"
-                className={styles.actions}
-                amount={0.45}
-                from={{ y: 22 }}
-                duration={0.95}
-                delay={0.58}
-              >
-                  <Button href={`/${locale}/register`} variant="primary" size="lg" className={styles.actionBtn}>
-                    {isEn ? "Get Started" : "شروع ثبت‌نام"}
-                  </Button>
-                  
-                  <Button 
-                    href={whatsappUrl} 
-                    variant="ghost" 
-                    size="lg" 
-                    className={`${styles.actionBtn} ${styles.mobileDarkGhost}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {isEn ? "Contact Us" : "تماس با ما"}
-                  </Button>
-                </Reveal>
               </div>
 
               <Reveal

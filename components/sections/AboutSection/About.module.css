@@ -48,16 +48,16 @@
   z-index: 2;
   background:
     radial-gradient(900px 520px at 50% -10%,
-      rgba(99, 102, 241, 0.14),
+      rgba(30, 73, 226, 0.07),
       rgba(255,255,255,0) 58%),
     radial-gradient(820px 420px at 15% 35%,
-      rgba(139, 92, 246, 0.10),
+      rgba(30, 73, 226, 0.04),
       rgba(255,255,255,0) 62%),
     linear-gradient(180deg, #ffffff 0%, #fbfcff 100%);
-  border: 1px solid rgba(124, 58, 237, 0.14);
+  border: 1px solid rgba(10, 26, 69, 0.09);
   box-shadow:
     0 44px 120px -48px rgba(2, 6, 23, 0.18),
-    0 22px 60px -36px rgba(99, 102, 241, 0.14),
+    0 22px 60px -36px rgba(30, 73, 226, 0.08),
     inset 0 1px 0 rgba(255,255,255,0.88);
 } 
 
@@ -122,16 +122,6 @@
   margin-inline-start: 8px;
 }
 
-.highlightText {
-   margin: 0 0 var(--space-3);
-  color: var(--color-accent-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.5px;
-  display: block;
-  margin-bottom: 18px;
- }
 
 .mainTitle {
   background: linear-gradient(
@@ -179,16 +169,7 @@
   max-width: 540px;
 }
 
-:global([dir="ltr"]) .actions {
-  justify-content: flex-start;
-}
 
-.actions {
-  display: flex;
-  gap: clamp(10px, 1.5vw, 18px);
-  justify-content: flex-start;
-  margin-top: 2rem;
-}
 
 /* =========================
    Border Beam
@@ -221,82 +202,47 @@
    RESPONSIVE OVERRIDES
    ========================= */
 
-@media (max-width: 1024px) {
-  .actions { gap: 12px; }
-}
 
 @media (max-width: 900px) {
-  .section { padding-inline: 0; background: #02040a; }
-  .card { padding: 0; }
-  .cardSurface { 
-    border-radius: 0; border: none; background: transparent; backdrop-filter: none; box-shadow: none; overflow: hidden; 
-  }
+  /* Phones: the same light card as desktop. Text first, then the globe as a
+     horizon at the bottom of the card (it used to sit behind white text on black). */
+  .section { padding-inline: 0; }
+  .card { padding: 0 16px; }
+  .cardSurface { border-radius: 28px; }
   .borderBeam { display: none; }
-  .layoutGrid { grid-template-columns: 1fr; grid-template-areas: "stack"; padding: 20px 24px; min-height: 550px; }
-  .layoutGridEn { grid-template-columns: 1fr; }
-  .globeArea { grid-area: stack; opacity: 1;  }
-  .globeWrapper { left: auto; right: -120px; width: 480px; height: 480px; }
-  .globeWrapperEn { right: -120px; width: 480px; height: 480px; }
-  
-  .contentArea { 
-    grid-area: stack; 
-    text-align: center; 
-    padding-top: 40px; 
-    max-width: 100%; 
-    margin-inline-end: 0; 
+  .layoutGrid,
+  .layoutGridEn {
+    grid-template-columns: 1fr;
+    grid-template-areas: "content" "globe";
+    padding: 36px 22px 0;
+    min-height: 0;
+    gap: 12px;
   }
+  .contentArea,
   .contentAreaEn {
+    grid-area: content;
     text-align: center;
-    margin-inline-start: 0;
+    padding-top: 0;
     max-width: 100%;
+    margin-inline: 0;
   }
-
-  .highlightText {
-    text-align: center; 
-    /* 👈 در موبایل متن درباره زرمان روی رنگ مشکی باید سفید شود */
-    color: #ffffff; 
+  .globeArea { grid-area: globe; height: 260px; overflow: hidden; }
+  .globeWrapper,
+  .globeWrapperEn {
+    left: 50%;
+    right: auto;
+    top: 0;
+    width: 440px;
+    height: 440px;
+    transform: translateX(-50%);
   }
-
   .mainTitle {
     background: none;
     -webkit-background-clip: initial;
     background-clip: initial;
-    color: #ffffff; 
-    text-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
-    /* 👈 خط font-size clamp پاک شد، توکن در موبایل اتوماتیک سایز را کم میکند */
+    color: var(--color-text-primary);
   }
-
-  .bodyText { 
-    color: #ffffff; 
-    margin: 0 auto 35px; 
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-  }
-
-  .actions { 
-    flex-direction: column; 
-    align-items: center;
-    width: 100%; 
-    gap: 20px;
-  }
-
-  /* تنظیم سایز دکمه‌ها برای موبایل */
-  .actionBtn {
-    width: 100% !important; 
-    max-width: 320px !important; 
-    height: 50px !important; 
-    font-size: 15px !important; 
-  }
-
-  /* 👈 اصلاح رنگ دکمه گوست برای خوانایی روی پس‌زمینه تیره موبایل */
-  .mobileDarkGhost {
-    color: #ffffff !important;
-    border-color: rgba(255, 255, 255, 0.25) !important;
-    background: transparent !important;
-  }
-  
-  .mobileDarkGhost:hover {
-    background: rgba(255, 255, 255, 0.1) !important;
-  }
+  .bodyText { margin: 0 auto 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

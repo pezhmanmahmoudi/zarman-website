@@ -36,8 +36,7 @@ export default function RateSection() {
       });
 
       // انیمیشن متون هدر
-      tl.fromTo(`.${styles.eyebrow}`, { autoAlpha: 0, y: 15 }, { autoAlpha: 1, y: 0 })
-        .fromTo(`.${styles.title}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 }, "-=0.6")
+      tl.fromTo(`.${styles.title}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 })
         .fromTo(`.${styles.subtitle}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 }, "-=0.6")
         
         // انیمیشن کارت‌ها (مبدل و نمودار)
@@ -60,8 +59,6 @@ export default function RateSection() {
     >
       <div className={styles.container}>
         <div className={styles.header}>
-          <p className={styles.eyebrow}>{isEn ? "Exchange Rates & Calculator" : "نرخ ارز و محاسبه‌گر حواله"}</p>
-
           <h2 id="rate-section-title" className={styles.title}>
             {isEn ? "Calculate Instantly, Stay Transparent" : "محاسبه سریع، شفافیت در روند"}
           </h2>

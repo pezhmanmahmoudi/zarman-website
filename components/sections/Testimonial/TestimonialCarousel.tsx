@@ -75,7 +75,6 @@ export default function TestimonialCarousel({ locale, reviews }: { locale: strin
     <section className={styles.section} ref={sectionRef} aria-labelledby="test-title">
       <div className={styles.container}>
         <div className={styles.header}>
-          <span className={styles.eyebrow}>{isEn ? "What Our Users Say" : "تجربه کاربران"}</span>
           <h2 id="test-title" className={styles.title}>{isEn ? "Trust We've Built" : "اعتمادی که ساخته‌ایم"}</h2>
 
           <div className={styles.headerStats}>

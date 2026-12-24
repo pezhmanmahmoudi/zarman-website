@@ -205,9 +205,8 @@ export default function MobHeader({
 
       <div id="mobile-navigation" ref={drawerRef} className={`${styles.menuDrawer} ${isEn ? styles.menuDrawerLtr : styles.menuDrawerRtl}`} role="dialog" aria-label={t.header.mainNav} aria-hidden={!open} inert={!open} dir={isEn ? "ltr" : "rtl"}>
         <div className={styles.menuInner}>
-          <div className={styles.menuHeader}>
-            <span className={styles.menuLabel}>{locale === "fa" ? "فهرست دسترسی" : "Navigation"}</span>
-          </div>
+          {/* keeps the space under the close button; the small label above the links was removed (no eyebrows) */}
+          <div className={styles.menuHeader} aria-hidden="true" />
 
           <nav className={styles.navLinks} aria-label={t.header.mainNav}>
             <div ref={linksRef}>

@@ -1,7 +1,18 @@
 /* Footer.module.css - Zarman Premium Dark & Centered */
 
 .footer {
-  background-color: var(--color-bg-base); 
+  /* The one dark place on the public site: brand navy, not near-black. */
+  --color-bg-base: var(--color-bg-footer);
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: rgba(255, 255, 255, 0.74);
+  --color-text-tertiary: rgba(255, 255, 255, 0.56);
+  --color-border-ghost: rgba(255, 255, 255, 0.12);
+  --color-border-ghost-light: rgba(255, 255, 255, 0.2);
+  --color-accent-primary: #8FA8FF;
+  --color-accent-secondary: #8FA8FF;
+  --accent-rgb: 143, 168, 255;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-secondary);
   border-top: 1px solid var(--color-border-ghost); 
   padding: var(--space-16) 0 var(--space-6) 0;
   direction: inherit;
@@ -192,14 +203,14 @@
 
 .copyrightEn {
   font-size: 0.85rem;
-  color: #8b949e; /* رنگ خاکستری ملایم که خیلی توی چشم نباشد */
+  color: rgba(255, 255, 255, 0.62); /* رنگ خاکستری ملایم که خیلی توی چشم نباشد */
   font-family: var(--font-en-stack), sans-serif;
   letter-spacing: 0.5px;
 }
 
 .copyrightFa {
   font-size: 0.8rem;
-  color: #6e7681; /* کمی کم‌رنگ‌تر از انگلیسی برای ایجاد سلسله‌مراتب بصری */
+  color: rgba(255, 255, 255, 0.5); /* کمی کم‌رنگ‌تر از انگلیسی برای ایجاد سلسله‌مراتب بصری */
   font-family: var(--font-fa-stack, 'IRANSansX', 'Peyda', sans-serif);
 }
 

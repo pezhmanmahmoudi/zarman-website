@@ -87,27 +87,27 @@ export default function PriceChartPlot({
             >
               <defs>
                 <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#1e49e2" stopOpacity={0.22} />
+                  <stop offset="95%" stopColor="#1e49e2" stopOpacity={0} />
                 </linearGradient>
               </defs>
 
               <CartesianGrid
                 strokeDasharray="4 4"
                 vertical={false}
-                stroke="#1d2d47"
+                stroke="rgba(10, 26, 69, 0.08)"
               />
 
               <XAxis
                 dataKey="date"
                 tickFormatter={(val) => formatDateForXAxis(val, timeframe)}
-                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
+                axisLine={{ stroke: "rgba(10, 26, 69, 0.14)", strokeWidth: 1 }}
                 tickLine={false}
                 tickMargin={14}
                 minTickGap={40}
                 padding={{ left: 10, right: 10 }}
                 tick={{
-                  fill: "#94a3b8",
+                  fill: "#6b7590",
                   fontSize: 11,
                   fontFamily: "var(--font-primary)",
                 }}
@@ -119,11 +119,11 @@ export default function PriceChartPlot({
                 orientation="right"
                 width={75}
                 tickFormatter={(value) => formatPrice(Number(value), isEn)}
-                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
+                axisLine={{ stroke: "rgba(10, 26, 69, 0.14)", strokeWidth: 1 }}
                 tickLine={false}
                 tickMargin={12}
                 tick={{
-                  fill: "#94a3b8",
+                  fill: "#6b7590",
                   fontSize: 11,
                   fontFamily: "var(--font-primary)",
                 }}
@@ -132,7 +132,7 @@ export default function PriceChartPlot({
               <Tooltip
                 content={<CustomTooltip isEn={isEn} />}
                 cursor={{
-                  stroke: "rgba(255, 255, 255, 0.15)",
+                  stroke: "rgba(10, 26, 69, 0.2)",
                   strokeWidth: 1,
                   strokeDasharray: "4 4",
                 }}
@@ -141,14 +141,14 @@ export default function PriceChartPlot({
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#4f46e5"
+                stroke="#1e49e2"
                 strokeWidth={2.5}
                 fill="url(#priceAreaFill)"
                 fillOpacity={1}
                 activeDot={{
                   r: 6,
-                  fill: "#4f46e5",
-                  stroke: "#090e17",
+                  fill: "#1e49e2",
+                  stroke: "#ffffff",
                   strokeWidth: 2,
                 }}
               />

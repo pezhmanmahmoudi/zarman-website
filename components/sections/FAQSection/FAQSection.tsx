@@ -104,9 +104,6 @@ export default function FAQSection({ locale }: { locale: string }) {
     <section ref={sectionRef} id="faq" className={styles.section} aria-labelledby="faq-title">
       <div className={styles.container}>
         <div className={styles.header}>
-          <p className={styles.eyebrow} data-faq-reveal>
-            {isEn ? "Your Questions Answered" : "پاسخ به ابهامات شما"}
-          </p>
           <h2 id="faq-title" className={styles.title} data-faq-reveal>
             {isEn ? "Frequently Asked Questions" : "سوالات متداول"}
           </h2>

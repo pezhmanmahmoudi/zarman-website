@@ -18,7 +18,7 @@ const INSTALL_PROMPT_CAPTURE = `addEventListener("beforeinstallprompt",function(
 const inter = Inter({ subsets: ["latin"], variable: "--font-en", display: "swap", preload: false });
 
 export const viewport: Viewport = {
-  width: "device-width", initialScale: 1, themeColor: "#080B12",
+  width: "device-width", initialScale: 1, themeColor: "#FFFFFF",
   // Lets iOS 26 Safari run the page under its floating toolbar instead of drawing a solid
   // strip in the body colour below it.
   viewportFit: "cover",
@@ -63,7 +63,7 @@ export default async function LocaleLayout({ children, params }: { children: Rea
   return (
     // suppressHydrationWarning: mobile Chrome injects its own __gchrome_* attributes before hydration.
     <html lang={locale} dir={locale === "fa" ? "rtl" : "ltr"} data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body className={`${inter.variable} min-h-screen antialiased bg-[#080B12] text-white`} suppressHydrationWarning>
+      <body className={`${inter.variable} min-h-screen antialiased bg-white text-[#0A1A45]`} suppressHydrationWarning>
         <Script id="install-prompt-capture" strategy="beforeInteractive">{INSTALL_PROMPT_CAPTURE}</Script>
         <LocaleProvider locale={locale}>
           <JsonLdSchema locale={locale} />

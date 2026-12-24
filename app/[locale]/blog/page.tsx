@@ -1,7 +1,8 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
 import Link from "next/link";
-import ContentNavigation from "@/components/layout/ContentNavigation";
+import Header from "@/components/layout/Header/Header";
+import Footer from "@/components/layout/Footer/Footer";
 import { CalendarDays, Clock, ChevronRight, ChevronLeft } from "lucide-react";
 import styles from "@/styles/Blog.module.css";
 import { blogPosts } from "@/data/blog-posts";
@@ -87,18 +88,15 @@ export default async function BlogListingPage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(collectionSchema) }}
       />
 
+      <Header />
       <section className={styles.section} aria-labelledby="blog-heading">
         <div className={styles.bgGrid} aria-hidden="true" />
         <div className={styles.bgGlow} aria-hidden="true" />
 
         <div className={styles.container}>
-          <ContentNavigation locale={locale} currentPath="/blog" />
 
           <header className={styles.header}>
             <div className={styles.headingGroup}>
-              <span className={styles.eyebrow}>
-                {isEn ? "Zarman knowledge desk" : "مرکز دانش زرمان"}
-              </span>
               <h1 id="blog-heading" className={styles.title}>
                 {isEn ? "Clear guidance for every transfer" : "راهنمای روشن برای هر حواله"}
               </h1>
@@ -129,7 +127,6 @@ export default async function BlogListingPage({
                       aria-label={post.title}
                     >
                       <div className={styles.cardTopline}>
-                        <span className={styles.categoryBadge}>{post.categoryLabel}</span>
                         <span className={styles.cardNumber} aria-hidden="true">
                           {formatLocalizedNumber(index + 1, isEn ? "en" : "fa", { minimumIntegerDigits: 2 })}
                         </span>
@@ -138,6 +135,7 @@ export default async function BlogListingPage({
                       <p className={styles.cardDescription}>{post.description}</p>
                       <div className={styles.cardFooter}>
                         <div className={styles.cardMeta}>
+                          <span className={styles.metaCategory}>{post.categoryLabel}</span>
                           <span className={styles.metaItem}>
                             <CalendarDays size={14} strokeWidth={2} />
                             {new Date(post.publishedAt).toLocaleDateString(
@@ -167,6 +165,7 @@ export default async function BlogListingPage({
           )}
         </div>
       </section>
+      <Footer />
     </>
   );
 }

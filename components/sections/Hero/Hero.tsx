@@ -123,11 +123,11 @@ export default function Hero() {
         <div className={styles.layout}>
 
           <div className={styles.content}>
-            <h1 className={styles.eyebrow}>
-              {isEn ? "Zarman Exchange" : "صرافی زرمان · حواله استرالیا به ایران"}
-            </h1>
+            {/* No label above the headline (design rule). The headline is the page's
+                h1; its first words stay for search engines and screen readers. */}
             {isEn ? (
-              <h2 className={styles.title}>
+              <h1 className={styles.title}>
+                <span className="sr-only">Zarman Exchange: </span>
                 From{' '}
                 <span
                   className={styles.tooltipWrapper}
@@ -144,9 +144,10 @@ export default function Hero() {
                 <span className={styles.titleLineTwo}>to Damavand</span>
                 <br />
                 <span className={`${styles.titleAccent} ${styles.titleAccentEn}`}>in just a few hours...</span>
-              </h2>
+              </h1>
             ) : (
-              <h2 className={styles.title}>
+              <h1 className={styles.title}>
+                <span className="sr-only">صرافی زرمان، حواله استرالیا به ایران: </span>
                 از{' '}
                 <span
                   className={styles.tooltipWrapper}
@@ -162,7 +163,7 @@ export default function Hero() {
                 {' '}تا دماوند
                 <br />
                 <span className={styles.titleAccent}>تنها در چند ساعت...</span>
-              </h2>
+              </h1>
             )}
             <p className={styles.subtitle}>
               {isEn

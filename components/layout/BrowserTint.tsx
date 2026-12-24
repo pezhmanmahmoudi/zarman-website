@@ -6,9 +6,8 @@ import { useEffect } from "react";
  * Keeps the page background behind Safari's bottom toolbar in step with the section on screen.
  *
  * iOS 26 Safari ignores theme-color and tints its toolbar (and the overscroll bounce) from
- * the <body> background. The site body is dark (#080B12) but several sections are white, so
- * while a white section filled the screen the toolbar area showed a dark strip that looked
- * like the page had been cut off. This reads the colour of whatever sits at the bottom edge
+ * the <body> background. The site body is white but the footer is navy, so without this
+ * the toolbar area could show a strip that does not match the section on screen. This reads the colour of whatever sits at the bottom edge
  * and paints <html>/<body> with it. Pages with a fixed backdrop (PageBackdrop, !important)
  * are unaffected.
  */

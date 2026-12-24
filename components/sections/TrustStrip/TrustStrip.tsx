@@ -94,7 +94,6 @@ export default function TrustStrip() {
     >
       <div className={styles.container}>
         <div className={styles.header}>
-          <p className={styles.eyebrow}>{isEn ? "Why Zarman?" : "چرا زرمان!\u061f"}</p>
           <h2 id="trust-strip-title" className={styles.title}>
             {isEn
               ? "Clear rates, transfer tracking and support"
