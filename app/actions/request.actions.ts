@@ -388,7 +388,8 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
       if (typeof recordedDate !== "string" || !/^\d{4}\/\d{2}\/\d{2}$/.test(recordedDate)) throw new Error("The saved accounting date needs administrator review.");
       accountingDate = recordedDate;
     } else {
-      const parts = new Intl.DateTimeFormat("en-US-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC" }).formatToParts(new Date());
+      // The business day is Sydney's: the database dates the same rows in Sydney time (migration 80).
+      const parts = new Intl.DateTimeFormat("en-US-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Australia/Sydney" }).formatToParts(new Date());
       accountingDate = ["year", "month", "day"].map(type => parts.find(part => part.type === type)?.value).join("/");
     }
   }
