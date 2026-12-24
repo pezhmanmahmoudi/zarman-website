@@ -313,3 +313,40 @@ test("the dollar split adds up to net profit with toman funding, loans, unpaid c
     assertStatementAdds(st);
   }
 });
+
+test("direct settlement transit rows give the same profit, WAC and bank balances as paying through our accounts", () => {
+  // Shaped on the 23-24 Dec 2026 matches: a Toman payer whose AUD payout we made
+  // from our bank, AUD payers whose Toman recipients were paid by that Toman payer,
+  // and the leftovers moved to or from our own accounts.
+  const accts = [...accounts, { id: "dsA", name: "Direct settlement (AUD)", currency: "AUD", type: "transit" },
+    { id: "dsI", name: "Direct settlement (IRT)", currency: "IRT", type: "transit" }];
+  const row = (id, type, entry, aud, toman, rate, payer, receiver, created) => ({ id, type, entry_type: entry, amount_aud: aud, amount_toman: toman,
+    exchange_rate: rate, fee_aud: 0, date_gregorian: "2026-12-23", created_at: `2026-12-23T0${created}:00:00Z`, payer_account_id: payer, receiver_account_id: receiver });
+  const opening = { ...capital, amount: 10000, exchange_rate: 180, date: "2026-12-01" };
+  const throughSettlement = [
+    row("buy1", "buy_aud", "trade", 550, 101200, 184, "dsI", "aud", 1),
+    row("sell1", "sell_aud", "trade", 1588.14, 300000, 188.9, "dsA", "dsI", 2),
+    row("payout1", "buy_aud", "transfer", 1588.14, 0, 188.9, "aud", "dsA", 2),
+    row("deposit1", "buy_aud", "transfer", 0, 198800, 188.9, "dsI", "irt", 2),
+    row("buy2", "buy_aud", "trade", 1300, 240500, 185, "dsI", "aud", 3),
+    row("buy3", "buy_aud", "trade", 1300, 240500, 185, "dsI", "aud", 4),
+    row("payout2", "buy_aud", "transfer", 0, 8500, 185, "irt", "dsI", 4),
+    row("sell2", "sell_aud", "trade", 2500, 472500, 189, "dsA", "dsI", 5),
+    row("payout3", "buy_aud", "transfer", 2500, 0, 189, "aud", "dsA", 5),
+  ];
+  const throughOurAccounts = throughSettlement.filter(r => r.entry_type === "trade").map(r => ({ ...r,
+    payer_account_id: r.type === "buy_aud" ? "irt" : "aud", receiver_account_id: r.type === "buy_aud" ? "aud" : "irt" }));
+  for (const rate of [180, 186, 195]) {
+    const a = calcAccountingSnapshot(throughSettlement, [], [opening], accts, rate);
+    const b = calcAccountingSnapshot(throughOurAccounts, [], [opening], accts, rate);
+    near(a.drawerBalances.dsA.balance, 0);
+    near(a.drawerBalances.dsI.balance, 0);
+    for (const id of ["aud", "irt"]) near(a.drawerBalances[id].balance, b.drawerBalances[id].balance);
+    for (const key of ["audInventory", "wac", "realizedTradingProfit", "realizedFXGainLossIRT", "transferFeesIRT", "netProfitAUD", "totalAssetsAUD", "tomanPositionIRT", "tomanCostAUD"]) {
+      near(a[key], b[key]);
+    }
+    for (const [source, value] of Object.entries(b.dollarRealized)) if (typeof value === "number") near(a.dollarRealized[source], value);
+    near(a.dollarRealized.transferFees, 0);
+    assert.deepEqual(a.accountingWarnings, b.accountingWarnings);
+  }
+});

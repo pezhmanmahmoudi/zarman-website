@@ -26,7 +26,19 @@ type Draft = { id?: string; date: string; type: EntryType; rate: string; aud: st
   payer_account_id: string; receiver_account_id: string; sender: string; recipient: string };
 const entryType = (row: LedgerRow) => row.entry_type || (row.type === "transfer" ? "transfer" : "trade");
 const editable = (row: LedgerRow) => ["trade", "transfer"].includes(entryType(row));
-const entryLabel = (row: LedgerRow) => entryType(row) === "trade" ? row.type === "buy_aud" ? "Buy AUD" : "Sell AUD" : entryType(row).replaceAll("_", " ");
+/**
+ * Direct settlement records the real money that reached or left one of our own
+ * accounts as a transfer to or from a transit account (notes written by the
+ * database). It is not a trade, so it carries no profit; the label says which way
+ * the money went instead of a plain "transfer".
+ */
+const settlementLabel = (row: LedgerRow) => {
+  if (entryType(row) !== "transfer" || !/^Direct settlement /.test(row.notes ?? "")) return null;
+  if (/paid from our account$/.test(row.notes!)) return "Settlement payout";
+  if (/paid to our account$/.test(row.notes!)) return "Settlement deposit";
+  return "Settlement transfer";
+};
+const entryLabel = (row: LedgerRow) => entryType(row) === "trade" ? row.type === "buy_aud" ? "Buy AUD" : "Sell AUD" : settlementLabel(row) ?? entryType(row).replaceAll("_", " ");
 const amount = (value: number | string, currency: string) => `${Number(value).toLocaleString("en-AU", { maximumFractionDigits: currency === "AUD" ? 2 : 0 })} ${currency}`;
 const parseOptional = (value: string) => !value.trim() || /^0+(?:\.0*)?$/.test(value.trim()) ? 0 : parseAdminAmount(value);
 
