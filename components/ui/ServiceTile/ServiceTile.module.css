@@ -1,0 +1,64 @@
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 396px;
+  padding: 32px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 28px;
+  background: radial-gradient(95% 70% at 100% 112%, rgba(var(--hue), 0.24), transparent 72%), #ffffff;
+  box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.07);
+  transition: box-shadow 0.35s ease;
+}
+:global([dir="rtl"]) .tile { background: radial-gradient(95% 70% at 0% 112%, rgba(var(--hue), 0.24), transparent 72%), #ffffff; }
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: radial-gradient(130% 100% at 50% 118%, rgba(var(--hue), 0.42), transparent 72%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.tile[data-live] { box-shadow: 0 0 0 1px rgba(var(--hue), 0.35), 0 40px 70px -48px rgba(var(--hue), 0.85); }
+.tile[data-live]::after { opacity: 1; }
+
+/* The service's own sign, drawn large in the light at the foot of the tile */
+.art { position: absolute; z-index: -1; inset-inline-end: -14px; bottom: -30px; width: 176px; height: 176px; color: rgb(var(--hue)); opacity: 0.2; transition: opacity 0.45s ease; }
+.tile[data-live] .art { opacity: 0.55; }
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 26px;
+  border-radius: 18px;
+  background: rgba(var(--hue), 0.1);
+  color: rgb(var(--hue));
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+.tile[data-live] .icon { background: rgb(var(--hue)); color: #ffffff; }
+
+.title { margin: 0 0 10px; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 24px; font-weight: 700; line-height: 1.55; text-wrap: balance; }
+:global([dir="ltr"]) .title { line-height: 1.2; letter-spacing: -0.03em; }
+/* The whole tile is the link. */
+.link { color: inherit; text-decoration: none; }
+.link::after { content: ""; position: absolute; inset: 0; border-radius: 28px; }
+.link:focus-visible { outline: none; }
+.link:focus-visible::after { outline: 2px solid #3848f5; outline-offset: -4px; }
+
+.text { max-width: 30em; margin: 0 0 24px; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 16px; line-height: 1.95; }
+:global([dir="ltr"]) .text { line-height: 1.65; }
+
+.more { display: inline-flex; align-items: center; gap: 9px; margin-top: auto; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 15px; font-weight: 600; transition: color 0.25s ease; }
+.tile[data-live] .more { color: color-mix(in srgb, rgb(var(--hue)) 72%, #0b1020); }
+
+@media (max-width: 768px) {
+  .tile { min-height: 330px; padding: 24px 22px 26px; }
+  .icon { margin-bottom: 20px; }
+  .title { font-size: 21px; }
+  .art { bottom: -26px; width: 128px; height: 128px; }
+}

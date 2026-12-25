@@ -1,29 +1,17 @@
-import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
-import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { services } from "@/data/services";
-import {
-  ArrowLeft,
-  ArrowRight,
-  GraduationCap,
-  Stethoscope,
-  Landmark,
-  Building2,
-  Globe2,
-  ShieldCheck,
-} from "lucide-react";
+import { Building2, Globe2, ShieldCheck } from "lucide-react";
+import Button from "@/components/ui/Button/Button";
+import CtaPanel from "@/components/ui/CtaPanel/CtaPanel";
+import Frame from "@/components/ui/Frame/Frame";
+import PageHero from "@/components/ui/PageHero/PageHero";
+import shared from "@/components/ui/Section/Section.module.css";
+import ServiceTile from "@/components/ui/ServiceTile/ServiceTile";
 import styles from "@/styles/Services.module.css";
 
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, serializeJsonLd } from "@/lib/seo";
-
-const SERVICE_ICONS: Record<string, React.ReactNode> = {
-  "student-remittance": <GraduationCap size={22} strokeWidth={2} />,
-  "healthcare-professional-payments": <Stethoscope size={22} strokeWidth={2} />,
-  "capital-and-asset-transfer": <Landmark size={22} strokeWidth={2} />,
-  "business-payment-infrastructure": <Building2 size={22} strokeWidth={2} />,
-};
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -44,7 +32,6 @@ export default async function ServicesPage({
   const { locale } = await params;
   const isEn = locale === "en";
   const localeServices = services.filter((s) => s.locale === locale);
-  const ArrowIcon = isEn ? ArrowRight : ArrowLeft;
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -97,104 +84,57 @@ export default async function ServicesPage({
       />
 
       <Header />
-      <section className={styles.section} aria-labelledby="services-heading">
-        <div className={styles.bgGrid} aria-hidden="true" />
-        <div className={styles.bgGlow} aria-hidden="true" />
-
-        <div className={styles.container}>
-
-          <header className={styles.header}>
-
-            <div className={styles.headerGrid}>
-              <div>
-                <h1 id="services-heading" className={styles.title}>
-                  {isEn ? "Money transfers shaped around real needs" : "خدمات حواله متناسب با نیازهای واقعی"}
-                </h1>
-              </div>
-              <p className={styles.subtitle}>
-                {isEn
-                  ? "Explore payments for study, professional registration, personal capital and business needs. Each request is reviewed for availability, documents and timing."
-                  : "از شهریه دانشجویی تا هزینه رجیستری، انتقال سرمایه و پرداخت‌های تجاری؛ امکان انجام، مدارک و زمان هر درخواست به‌صورت جداگانه بررسی می‌شود."}
-              </p>
-            </div>
-
-            <div className={styles.factGrid}>
-              <div className={styles.factItem}>
-                <Building2 size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  <small>{isEn ? "Service range" : "دامنه خدمات"}</small>
-                  <strong>{isEn ? "4 specialised services" : "۴ خدمت تخصصی"}</strong>
-                </span>
-              </div>
-              <div className={styles.factItem}>
-                <Globe2 size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  <small>{isEn ? "Transfer corridor" : "مسیر حواله"}</small>
-                  <strong>{isEn ? "Australia and Iran" : "استرالیا و ایران"}</strong>
-                </span>
-              </div>
-              <div className={styles.factItem}>
-                <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  <small>{isEn ? "Request review" : "بررسی درخواست"}</small>
-                  <strong>{isEn ? "Documents and availability" : "مدارک و امکان انجام"}</strong>
-                </span>
-              </div>
-            </div>
-          </header>
-
-          <section
-            aria-label={isEn ? "Service listings" : "فهرست خدمات"}
-            className={styles.grid}
-          >
-            {localeServices.map((service, index) => (
-              <article key={service.slug}>
-                <Link
-                  href={`/${locale}/services/${service.slug}`}
-                  className={styles.card}
-                >
-                  <div className={styles.cardTopline} aria-hidden="true">
-                    <span className={styles.cardIcon}>
-                      {SERVICE_ICONS[service.slug]}
-                    </span>
-                    <span className={styles.cardNumber}>
-                      {formatLocalizedNumber(index + 1, isEn ? "en" : "fa", { minimumIntegerDigits: 2 })}
-                    </span>
-                  </div>
-                  <h2 className={styles.cardTitle}>{service.title}</h2>
-                  <p className={styles.cardDescription}>{service.description}</p>
-                  <span className={styles.cardLink}>
-                    {isEn ? "Explore service" : "مشاهده جزئیات"}
-                    <ArrowIcon size={14} />
-                  </span>
-                </Link>
-              </article>
-            ))}
-          </section>
-
-          <aside className={styles.ctaBanner} aria-label={isEn ? "Start a transfer" : "شروع حواله"}>
+      <PageHero
+        id="services-heading"
+        isEn={isEn}
+        title={isEn ? "Money transfers shaped around real needs" : "خدمات حواله متناسب با نیازهای واقعی"}
+        lead={isEn
+          ? "Explore payments for study, professional registration, personal capital and business needs. Each request is reviewed for availability, documents and timing."
+          : "از شهریه دانشجویی تا هزینه رجیستری، انتقال سرمایه و پرداخت‌های تجاری؛ امکان انجام، مدارک و زمان هر درخواست به‌صورت جداگانه بررسی می‌شود."}
+        card={(
+          <div className={styles.facts}>
             <div>
-              <p className={styles.ctaBannerTitle}>
-                {isEn
-                  ? "Discuss your transfer with our team"
-                  : "درخواست حواله خود را با تیم زرمان بررسی کنید"}
-              </p>
-              <p className={styles.ctaBannerSubtitle}>
-                {isEn
-                  ? "Create an account, complete verification and review your quote before confirming."
-                  : "حساب کاربری بسازید، احراز هویت را تکمیل کنید و پیش از تأیید، نرخ و هزینه‌های اعلام‌شده را بررسی کنید."}
-              </p>
+              <span className={styles.factIcon}><Building2 size={24} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span>
+                <small>{isEn ? "Service range" : "دامنه خدمات"}</small>
+                <strong>{isEn ? "4 specialised services" : "۴ خدمت تخصصی"}</strong>
+              </span>
             </div>
-            <div className={styles.ctaActions}>
-              <Link href={`/${locale}/about`} className={styles.ctaSecondary}>
-                {isEn ? "About Zarman" : "درباره زرمان"}
-              </Link>
-              <Link href={`/${locale}/register`} className={styles.ctaButton}>
-                {isEn ? "Get started" : "شروع ثبت‌نام"}
-                <ArrowIcon size={16} />
-              </Link>
+            <div>
+              <span className={styles.factIcon}><Globe2 size={24} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span>
+                <small>{isEn ? "Transfer corridor" : "مسیر حواله"}</small>
+                <strong>{isEn ? "Australia and Iran" : "استرالیا و ایران"}</strong>
+              </span>
             </div>
-          </aside>
+            <div>
+              <span className={styles.factIcon}><ShieldCheck size={24} strokeWidth={1.8} aria-hidden="true" /></span>
+              <span>
+                <small>{isEn ? "Request review" : "بررسی درخواست"}</small>
+                <strong>{isEn ? "Documents and availability" : "مدارک و امکان انجام"}</strong>
+              </span>
+            </div>
+          </div>
+        )}
+      />
+      <section className={`${shared.section} ${shared.mist}`} aria-label={isEn ? "Service listings" : "فهرست خدمات"}>
+        <Frame />
+        <div className={shared.container}>
+          <div className={styles.grid}>
+            {localeServices.map((service) => <ServiceTile key={service.slug} service={service} locale={locale} />)}
+          </div>
+          <div className={styles.closing}>
+            <CtaPanel
+              label={isEn ? "Start a transfer" : "شروع حواله"}
+              title={isEn ? "Discuss your transfer with our team" : "درخواست حواله خود را با تیم زرمان بررسی کنید"}
+              text={isEn
+                ? "Create an account, complete verification and review your quote before confirming."
+                : "حساب کاربری بسازید، احراز هویت را تکمیل کنید و پیش از تأیید، نرخ و هزینه‌های اعلام‌شده را بررسی کنید."}
+            >
+              <Button href={`/${locale}/register`} variant="primary" size="md">{isEn ? "Get started" : "شروع ثبت‌نام"}</Button>
+              <Button href={`/${locale}/about`} variant="secondary" size="md">{isEn ? "About Zarman" : "درباره زرمان"}</Button>
+            </CtaPanel>
+          </div>
         </div>
       </section>
       <Footer />

@@ -1,0 +1,76 @@
+/* Long-form text shared by the service pages, the articles and the about page. */
+
+.prose { color: var(--color-text-secondary); font-family: var(--font-fa-content); font-size: 17.5px; line-height: 2.05; }
+:global([dir="ltr"]) .prose { font-size: 17px; line-height: 1.75; }
+
+.prose > p { margin: 0 0 22px; text-wrap: pretty; }
+.prose > :last-child { margin-bottom: 0; }
+
+.prose > h2 { margin: 60px 0 18px; color: var(--color-text-primary); font-size: 28px; font-weight: 700; line-height: 1.55; text-wrap: balance; }
+:global([dir="ltr"]) .prose > h2 { line-height: 1.15; letter-spacing: -0.035em; }
+.prose > h2:first-child { margin-top: 0; }
+.prose > h3 { margin: 38px 0 12px; color: var(--color-text-primary); font-size: 21px; font-weight: 700; line-height: 1.6; }
+:global([dir="ltr"]) .prose > h3 { line-height: 1.25; letter-spacing: -0.025em; }
+
+.prose strong { color: var(--color-text-primary); font-weight: 700; }
+.prose :is(p, li, td) a { color: var(--color-text-primary); font-weight: 600; text-decoration: underline; text-decoration-color: rgba(79, 70, 229, 0.45); text-decoration-thickness: 1.5px; text-underline-offset: 6px; overflow-wrap: anywhere; transition: color 0.2s ease, text-decoration-color 0.2s ease; }
+.prose :is(p, li, td) a:focus-visible { outline: 2px solid #3848f5; outline-offset: 4px; border-radius: 4px; }
+@media (hover: hover) {
+  .prose :is(p, li, td) a:hover { color: var(--color-action-hover); text-decoration-color: currentColor; }
+}
+
+.prose ul,
+.prose ol { margin: 0 0 26px; padding: 0; list-style: none; }
+.prose li { position: relative; margin-bottom: 12px; padding-inline-start: 28px; }
+.prose ul > li::before { content: ""; position: absolute; top: 0.86em; inset-inline-start: 4px; width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #06b6d4, #4f46e5); }
+:global([dir="ltr"]) .prose ul > li::before { top: 0.66em; }
+
+/* Steps carry their number on a disc. */
+.prose ol { counter-reset: step; }
+.prose ol > li { counter-increment: step; min-height: 36px; margin-bottom: 16px; padding-inline-start: 54px; }
+.prose ol > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #eeedff;
+  color: #4338e0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+}
+:global([dir="rtl"]) .prose ol > li::before { content: counter(step, persian); }
+
+.prose table { width: 100%; margin: 6px 0 32px; border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 22px; background: #ffffff; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.09); font-size: 16px; line-height: 1.75; font-variant-numeric: tabular-nums; }
+.prose th,
+.prose td { padding: 15px 20px; text-align: start; vertical-align: top; }
+.prose th { background: var(--color-bg-mist); color: var(--color-text-primary); font-weight: 700; }
+.prose td { border-top: 1px solid var(--color-border-ghost); }
+.prose td:first-child { color: var(--color-text-primary); font-weight: 600; }
+@media (hover: hover) {
+  .prose tbody tr:hover td { background: #f7f7ff; }
+}
+
+/* Two columns on a large screen: the questions down one side, their answers beside them. */
+@media (min-width: 1024px) {
+  .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+  .split > * { grid-column: 2; }
+  .split > h2 { grid-column: 1; margin: 0; padding-inline-end: 56px; }
+  .split > h2:not(:first-child),
+  .split > h2:not(:first-child) + * { margin-top: 44px; padding-top: 52px; border-top: 1px solid var(--color-border-ghost); }
+}
+
+@media (max-width: 768px) {
+  .prose,
+  :global([dir="ltr"]) .prose { font-size: 16.5px; }
+  .prose > h2 { margin: 46px 0 14px; font-size: 23px; }
+  .prose > h3 { font-size: 19px; }
+  .prose table { font-size: 14.5px; border-radius: 18px; }
+  .prose th,
+  .prose td { padding: 12px; }
+}

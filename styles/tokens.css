@@ -46,7 +46,9 @@
 
   /* Actions: the login page's dark pill */
   --color-midnight: #141A33;
-  --color-midnight-hover: #1F2750;
+  --color-action-hover: #4338E0;      /* What an action turns to under the pointer: the silk's indigo */
+  --color-action-press: #372DC4;
+  --color-tint: #F1F0FF;              /* The same indigo as a wash */
 
   /* The login headline's silk ink, for one accent phrase at a time. The angle is
      mirrored for right-to-left text so it starts cool where reading starts. */

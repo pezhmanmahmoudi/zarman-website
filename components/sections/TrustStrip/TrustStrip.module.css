@@ -1,9 +1,11 @@
-/* Two rows of white tiles, wide and narrow in turn. The wide ones open onto the
-   silk; the narrow ones stay plain, so the colour lands on a diagonal. */
+/* Two rows of white tiles, wide and narrow in turn, every one standing on colour:
+   the wide ones on the silk itself, the narrow ones on its glow. The tile under the
+   pointer lights up and its picture moves on one step. */
 
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
 
 .tile {
+  --edge: 79, 70, 229;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -14,8 +16,12 @@
   border-radius: 28px;
   background: #ffffff;
   box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.07);
+  transition: box-shadow 0.35s ease;
 }
 .rate, .privacy { grid-column: span 7; }
+.privacy { --edge: 192, 38, 211; }
+.support { --edge: 5, 150, 105; }
+.tile[data-live] { box-shadow: 0 0 0 1px rgba(var(--edge), 0.28), 0 40px 70px -48px rgba(var(--edge), 0.8); }
 
 /* The silk rises from the foot of the tile, highest on the side away from the text. */
 .rate::before,
@@ -30,7 +36,41 @@
 :global([dir="rtl"]) .rate::before,
 :global([dir="rtl"]) .privacy::before { transform: scaleX(-1); }
 
-.copy { padding: 36px 36px 28px; }
+/* The narrow ones: two layers of glow, the stronger one fading in on demand. */
+.tracking, .support {
+  background: radial-gradient(120% 62% at 88% 106%, rgba(6, 182, 212, 0.36), transparent 70%), radial-gradient(110% 58% at 6% 108%, rgba(79, 70, 229, 0.38), transparent 72%), #ffffff;
+}
+.support { background: radial-gradient(120% 60% at 92% 108%, rgba(253, 164, 100, 0.5), transparent 70%), radial-gradient(110% 56% at 4% 108%, rgba(244, 84, 150, 0.36), transparent 72%), #ffffff; }
+.tracking::after, .support::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(120% 84% at 88% 108%, rgba(6, 182, 212, 0.5), transparent 72%), radial-gradient(120% 78% at 6% 110%, rgba(79, 70, 229, 0.48), transparent 72%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.support::after { background: radial-gradient(120% 84% at 92% 110%, rgba(253, 164, 100, 0.62), transparent 72%), radial-gradient(120% 76% at 4% 110%, rgba(244, 84, 150, 0.46), transparent 72%); }
+.tile[data-live]::after { opacity: 1; }
+
+/* The way in, at the top corner */
+.corner {
+  position: absolute;
+  top: 26px;
+  inset-inline-end: 26px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: rgba(var(--edge), 0.09);
+  color: rgb(var(--edge));
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+.tile[data-live] .corner { background: rgb(var(--edge)); color: #ffffff; }
+.corner:focus-visible { outline: 2px solid #3848f5; outline-offset: 3px; }
+
+.copy { padding: 36px 36px 28px; padding-inline-end: 96px; }
 .tileTitle {
   margin: 0 0 10px;
   color: var(--color-text-primary);
@@ -74,8 +114,13 @@
 :global([dir="ltr"]) .total strong { letter-spacing: -0.045em; }
 :global([dir="ltr"]) .total small { letter-spacing: 0; }
 
+.slider { position: relative; height: 6px; margin: 20px 0 4px; border-radius: 3px; background: linear-gradient(to right, #06b6d4, #4f46e5 45%, #c026d3 78%, #fb7185) no-repeat, #e8ebf1; background-size: calc(var(--at) * 100%) 100%; }
+.slider i { position: absolute; top: 50%; left: calc(var(--at) * 100%); width: 20px; height: 20px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.1), 0 4px 10px -2px rgba(11, 16, 32, 0.35); translate: -50% -50%; }
+:global([dir="rtl"]) .slider { background-image: linear-gradient(to left, #06b6d4, #4f46e5 45%, #c026d3 78%, #fb7185); background-position: right; }
+:global([dir="rtl"]) .slider i { left: auto; right: calc(var(--at) * 100%); translate: 50% -50%; }
+
 /* Tracking: the five milestones; the fourth is under way */
-.journey { width: 100%; margin: 4px 0 0; padding: 0 0 36px; list-style: none; background: none; }
+.journey { width: 100%; margin: 4px 0 36px; padding: 14px 24px; list-style: none; border-radius: 24px; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.4), 0 28px 56px -30px rgba(30, 30, 110, 0.55); }
 .journey li {
   position: relative;
   display: flex;
@@ -116,23 +161,33 @@
   box-shadow: 0 0 0 1px #4f46e5;
   animation: ring 2.4s ease-out infinite;
 }
-.journey li:nth-child(4) .node svg, .journey li:nth-child(5) .node svg { display: none; }
-.journey li:nth-child(5) { color: var(--color-text-tertiary); font-weight: 500; }
+.journey li:nth-child(4) .node svg, .journey li:nth-child(5) .node svg { opacity: 0; }
+.journey li:nth-child(5) { color: var(--color-text-tertiary); }
 .journey li:nth-child(5) .node { background: #ffffff; box-shadow: inset 0 0 0 2px #d5d9e1; }
 .journey li:nth-child(5)::before { background: #d5d9e1; }
+.node, .journey li, .journey li::before { transition: background-color 0.3s ease, box-shadow 0.3s ease, color 0.3s ease; }
+.node svg { transition: opacity 0.3s ease; }
+
+/* Looked at, the transfer arrives. */
+.journey[data-done] li:nth-child(4) .node { background: var(--color-midnight); box-shadow: inset 0 0 0 0 #4f46e5; }
+.journey[data-done] li:nth-child(4) .node::after { animation: none; opacity: 0; }
+.journey[data-done] li .node svg { opacity: 1; }
+.journey[data-done] li:nth-child(5) { color: var(--color-text-primary); }
+.journey[data-done] li:nth-child(5) .node { background: #10b981; box-shadow: inset 0 0 0 0 #10b981, 0 0 0 6px rgba(16, 185, 129, 0.18); transition-delay: 0.22s !important; }
+.journey[data-done] li:nth-child(5)::before { background: var(--color-midnight); }
 @keyframes ring { from { transform: scale(1); opacity: 0.8; } to { transform: scale(1.75); opacity: 0; } }
 
 /* The steps fill in one after another the first time they are seen. */
 @media (prefers-reduced-motion: no-preference) {
   .journey li .node { transform: scale(0.6); opacity: 0.25; }
   .journey li + li::before { transform: scaleY(0); transform-origin: top; }
-  .journey[data-seen] li .node { transform: none; opacity: 1; transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.4, 1), opacity 0.3s ease; transition-delay: calc(var(--i) * 0.22s); }
-  .journey[data-seen] li + li::before { transform: none; transition: transform 0.25s ease; transition-delay: calc(var(--i) * 0.22s - 0.12s); }
+  .journey[data-seen] li .node { transform: none; opacity: 1; transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) calc(var(--i) * 0.22s), opacity 0.3s ease calc(var(--i) * 0.22s), background-color 0.3s ease, box-shadow 0.3s ease; }
+  .journey[data-seen] li + li::before { transform: none; transition: transform 0.25s ease calc(var(--i) * 0.22s - 0.12s), background-color 0.3s ease; }
 }
 
 /* Support: a WhatsApp chat */
-.chat { display: flex; flex-direction: column; justify-content: center; gap: 22px; width: 100%; padding-bottom: 28px; font-family: var(--font-primary); }
-.chatHead { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--color-border-ghost); }
+.chat { display: flex; flex-direction: column; align-self: flex-start; gap: 16px; width: 100%; margin-bottom: 36px; padding: 22px 22px 24px; border-radius: 24px; background: #ffffff; box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.4), 0 28px 56px -30px rgba(120, 30, 60, 0.55); font-family: var(--font-primary); }
+.chatHead { display: flex; align-items: center; gap: 14px; }
 .chatHead img { width: 44px; height: 44px; border-radius: 50%; }
 .chatHead span { display: flex; flex-direction: column; line-height: 1.5; }
 .chatHead b { color: var(--color-text-primary); font-size: 16px; font-weight: 700; }
@@ -153,6 +208,17 @@
 :global([dir="ltr"]) .bubble { line-height: 1.55; }
 .bubble svg { position: absolute; bottom: 9px; inset-inline-end: 14px; width: 18px; height: 11px; fill: none; stroke: #53bdeb; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
+/* Read ticks turn blue and an answer is on its way. */
+.bubble svg { stroke: #9fb3a6; transition: stroke 0.3s ease; }
+.chat[data-reply] .bubble svg { stroke: #53bdeb; }
+.typing { display: flex; align-items: center; gap: 6px; align-self: flex-start; height: 40px; padding: 0 18px; border-radius: 20px; border-end-start-radius: 6px; background: #f0f2f5; opacity: 0.45; transition: opacity 0.3s ease; }
+.typing i { width: 8px; height: 8px; border-radius: 50%; background: #8a94a3; }
+.chat[data-reply] .typing { opacity: 1; }
+.chat[data-reply] .typing i { animation: typing 1.1s ease-in-out infinite; }
+.chat[data-reply] .typing i:nth-child(2) { animation-delay: 0.15s; }
+.chat[data-reply] .typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { transform: none; opacity: 0.55; } 30% { transform: translateY(-5px); opacity: 1; } }
+
 /* Identity: a document and its result */
 .identity { position: relative; display: grid; place-items: center; width: 100%; }
 .idCard {
@@ -171,6 +237,19 @@
 .idLines i:nth-child(1) { width: 82%; background: #b9c0cd; }
 .idLines i:nth-child(3) { width: 64%; }
 .idLines i:nth-child(4) { width: 90%; }
+/* The check runs across the document, line by line. */
+.idCard { position: relative; overflow: hidden; }
+.idCard::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 90px; background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.26), rgba(16, 185, 129, 0.6)); opacity: 0; transform: translateX(-90px); }
+.idLines i { transition: background-color 0.35s ease; }
+.identity[data-scan] .idLines i { background: #10b981; }
+.identity[data-scan] .idLines i:nth-child(2) { background: #7fdcbd; transition-delay: 0.15s; }
+.identity[data-scan] .idLines i:nth-child(3) { background: #7fdcbd; transition-delay: 0.3s; }
+.identity[data-scan] .idLines i:nth-child(4) { background: #7fdcbd; transition-delay: 0.45s; }
+@media (prefers-reduced-motion: no-preference) {
+  .identity[data-scan] .idCard::after { animation: scan 1.5s cubic-bezier(0.4, 0, 0.3, 1); }
+}
+@keyframes scan { 0% { opacity: 1; transform: translateX(-90px); } 90% { opacity: 1; } 100% { opacity: 0; transform: translateX(400px); } }
+
 .verified {
   position: absolute;
   bottom: 38px;
@@ -189,12 +268,14 @@
   white-space: nowrap;
   box-shadow: 0 20px 40px -16px rgba(20, 10, 50, 0.7);
 }
-.verified span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #10b981; }
+.verified span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); transition: box-shadow 0.4s ease 0.4s; }
+.identity[data-scan] .verified span { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0.35); }
 .verified svg { width: 15px; height: 15px; }
 
 @media (max-width: 1023px) {
   .tile, .rate, .privacy { grid-column: span 6; }
-  .copy { padding: 28px 26px 24px; }
+  .copy { padding: 28px 26px 24px; padding-inline-end: 84px; }
+  .corner { top: 20px; inset-inline-end: 20px; width: 44px; height: 44px; border-radius: 14px; }
   .tracking .picture, .support .picture { padding: 0 26px; }
   .total strong { font-size: 32px; }
 }
@@ -207,5 +288,6 @@
   .quote { margin-top: 36px; padding-inline: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .journey li:nth-child(4) .node::after { animation: none; }
+  .journey li:nth-child(4) .node::after,
+  .chat[data-reply] .typing i { animation: none; }
 }

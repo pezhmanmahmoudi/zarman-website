@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import React from "react";
+import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
 import styles from "./Button.module.css";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "soft";
@@ -16,6 +17,8 @@ type CommonProps = {
 
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  /** The chevron that turns into an arrow on hover. On for medium and large links without an icon of their own. */
+  arrow?: boolean;
 
   loading?: boolean;
   disabled?: boolean;
@@ -65,6 +68,7 @@ export default function Button(props: ButtonProps) {
     fullWidth,
     leftIcon,
     rightIcon,
+    arrow = "href" in props && size !== "sm" && !leftIcon && !rightIcon,
     loading = false,
     disabled = false,
     className,
@@ -101,6 +105,7 @@ export default function Button(props: ButtonProps) {
           {rightIcon}
         </span>
       ) : null}
+      {arrow && !loading ? <HoverArrow /> : null}
     </>
   );
 
@@ -112,6 +117,7 @@ export default function Button(props: ButtonProps) {
       <Link
         href={href}
         className={baseClass}
+        data-arrow-host={arrow || undefined}
         aria-disabled={isDisabled ? "true" : undefined}
         tabIndex={isDisabled ? -1 : undefined}
         onClick={(e) => {
@@ -135,7 +141,7 @@ export default function Button(props: ButtonProps) {
   const type = buttonProps.type ?? "button";
 
   return (
-    <button className={baseClass} disabled={isDisabled} type={type} {...buttonProps}>
+    <button className={baseClass} data-arrow-host={arrow || undefined} disabled={isDisabled} type={type} {...buttonProps}>
       {content}
     </button>
   );

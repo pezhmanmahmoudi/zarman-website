@@ -21,10 +21,10 @@ export default function FinalCTA() {
 
   return (
     <section id="contact" className={styles.section} aria-label={isEn ? "Final sign up" : "ثبت نام نهایی"}>
+      <Frame split="calc(100% - 24px - 448px - 36px)" />
       <div className={styles.wave} aria-hidden="true">
         <SilkWave mirror={!isEn} portraitStretch={0.75} maxPixelRatio={1.5} />
       </div>
-      <Frame split="calc(100% - 24px - 448px - 36px)" />
       <div className={`${shared.container} ${styles.layout}`}>
         <div className={styles.pane}>
           <h2 className={styles.title}>

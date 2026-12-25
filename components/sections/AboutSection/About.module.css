@@ -1,3 +1,4 @@
+.section { overflow-x: clip; }
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
@@ -5,6 +6,8 @@
   gap: 48px;
 }
 
+/* Text and its link stay above the glow of the globe's box. */
+.copy { position: relative; z-index: 1; }
 .body { max-width: 32em; margin-top: 28px; }
 .body a {
   color: var(--color-text-primary);
@@ -16,11 +19,16 @@
 .body a:hover { text-decoration-thickness: 2px; }
 .body a:focus-visible { outline: 2px solid #3848f5; outline-offset: 4px; border-radius: 4px; }
 
-/* The globe's box is a little larger than its column, so it sits tight to the frame. */
-.globe { position: relative; aspect-ratio: 1; margin: -48px -40px; }
+/* The globe's box is larger than its column: the outer part only holds its glow. */
+.globe { position: relative; aspect-ratio: 1; margin: -96px -84px; }
+
+.canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.canvas:active { cursor: grabbing; }
+/* Browsers that cannot draw the globe get the ball alone. */
+.plainGlobe { position: absolute; inset: 12%; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #ffffff 30%, #ece9ff 74%, #d6ddff); box-shadow: 0 50px 90px -40px rgba(79, 70, 229, 0.5); }
 
 @media (max-width: 1023px) {
   .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .body { max-width: 40em; margin-top: 16px; }
-  .globe { width: min(100% + 32px, 560px); margin: -8px auto -24px; margin-inline-start: max(-16px, calc(50% - 280px)); }
+  .globe { width: min(100% + 96px, 640px); margin: -36px auto -56px; margin-inline-start: max(-48px, calc(50% - 320px)); }
 }

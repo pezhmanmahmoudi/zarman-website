@@ -1,66 +1,140 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
-import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { useEffect, useRef, useState } from "react";
 import { LANDMASK_BASE64, LANDMASK_COLS, LANDMASK_ROWS } from "./landmask";
+import styles from "./About.module.css";
 
-const CITIES = [
-  { name: "Sydney", lat: -33.8688, lng: 151.2093 },
-  { name: "Tehran", lat: 35.6892, lng: 51.3890 },
-  { name: "Dubai", lat: 25.2048, lng: 55.2708 },
-  { name: "London", lat: 51.5074, lng: -0.1278 },
-  { name: "Ottawa", lat: 45.4215, lng: -75.6972 },
-  { name: "Washington D.C.", lat: 38.9072, lng: -77.0369 },
+/*
+ * The globe between the two countries, drawn straight in WebGL2: a ball lit by the
+ * brand silk, evenly spread land dots with Iran and Australia in full colour, and
+ * transfers travelling both ways between them. It has no 3D library behind it, never
+ * takes over vertical scrolling, and stops whenever nobody can see it.
+ */
+
+type Vec3 = [number, number, number];
+type Place = { lat: number; lng: number };
+
+const SYDNEY: Place = { lat: -33.87, lng: 151.21 };
+const TEHRAN: Place = { lat: 35.69, lng: 51.39 };
+const PERTH: Place = { lat: -31.95, lng: 115.86 };
+const MELBOURNE: Place = { lat: -37.81, lng: 144.96 };
+const BRISBANE: Place = { lat: -27.47, lng: 153.03 };
+const SHIRAZ: Place = { lat: 29.59, lng: 52.58 };
+const MASHHAD: Place = { lat: 36.3, lng: 59.6 };
+const TABRIZ: Place = { lat: 38.08, lng: 46.29 };
+
+const ROUTES: { from: Place; to: Place; lift: number; start: number; main?: boolean }[] = [
+  { from: SYDNEY, to: TEHRAN, lift: 0.3, start: 0, main: true },
+  { from: SHIRAZ, to: PERTH, lift: 0.19, start: 0.32 },
+  { from: MELBOURNE, to: TABRIZ, lift: 0.4, start: 0.58 },
+  { from: MASHHAD, to: BRISBANE, lift: 0.24, start: 0.8 },
+];
+const PINS = [SYDNEY, TEHRAN, PERTH, MELBOURNE, BRISBANE, SHIRAZ, MASHHAD, TABRIZ];
+
+/** A coarse outline of Iran (lng, lat), enough to tell which land dots are in it. */
+const IRAN: [number, number][] = [
+  [44.5, 39.6], [46, 38.9], [48, 39.5], [48.9, 38.4], [50, 37.4], [52, 36.7], [54, 37.2], [56, 38.1], [58, 37.7], [59.5, 37.3],
+  [61.1, 36.5], [60.6, 34.2], [60.9, 31.5], [61.8, 30.9], [60.9, 29.8], [63.2, 27.2], [61.6, 25.1], [58.5, 25.5], [56.9, 27],
+  [54.5, 26.5], [52.5, 27.4], [50.8, 29], [49.5, 30], [48.5, 30], [47.7, 31.2], [46, 33], [45.5, 34.2], [46, 35.5], [45, 36.8], [44.3, 38],
 ];
 
-function latLngToVec3(lat: number, lng: number, radius: number) {
-  const phi = (90 - lat) * (Math.PI / 180);
-  const theta = (lng + 180) * (Math.PI / 180);
-  return new THREE.Vector3(
-    -(radius * Math.sin(phi) * Math.cos(theta)),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta)
-  );
+function inIran(lng: number, lat: number) {
+  let inside = false;
+  for (let i = 0, j = IRAN.length - 1; i < IRAN.length; j = i++) {
+    const [xi, yi] = IRAN[i];
+    const [xj, yj] = IRAN[j];
+    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
+const inAustralia = (lng: number, lat: number) => lat < -10.6 && lat > -44.5 && lng > 112 && lng < 154.5;
 
-// One dot per land cell of the precomputed 1° mask (see ./landmask.ts)
-function buildLandmaskDots(radius: number): Float32Array {
+function toVec3({ lat, lng }: Place, radius = 1): Vec3 {
+  const phi = ((90 - lat) * Math.PI) / 180;
+  const theta = ((lng + 180) * Math.PI) / 180;
+  return [-radius * Math.sin(phi) * Math.cos(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.sin(theta)];
+}
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mix = (a: Vec3, b: Vec3, s: number, t: number): Vec3 => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
+const unit = (a: Vec3): Vec3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/** x, y, z and whether the dot belongs to one of the two countries. Dots are the same
+ *  distance apart everywhere, so the poles don't crowd. */
+function buildLand(): Float32Array {
+  const STEP = 1.32;
   const bits = Uint8Array.from(atob(LANDMASK_BASE64), (c) => c.charCodeAt(0));
-  const positions: number[] = [];
-
-  for (let row = 0; row < LANDMASK_ROWS; row++) {
-    for (let col = 0; col < LANDMASK_COLS; col++) {
+  const out: number[] = [];
+  const rows = Math.round(180 / STEP);
+  for (let r = 0; r < rows; r++) {
+    const lat = 90 - ((r + 0.5) * 180) / rows;
+    const count = Math.max(1, Math.round((360 * Math.cos((lat * Math.PI) / 180)) / STEP));
+    for (let c = 0; c < count; c++) {
+      const lng = ((c + (r % 2 ? 0.5 : 0)) / count) * 360 - 180;
+      const row = Math.min(LANDMASK_ROWS - 1, Math.round(90 - lat));
+      const col = (Math.round(lng + 180) + LANDMASK_COLS) % LANDMASK_COLS;
       const bit = row * LANDMASK_COLS + col;
       if (!(bits[bit >> 3] & (0x80 >> (bit & 7)))) continue;
-
-      const v = latLngToVec3(90 - row, col - 180, radius);
-      positions.push(v.x, v.y, v.z);
+      out.push(...toVec3({ lat, lng }, 1.002), inIran(lng, lat) || inAustralia(lng, lat) ? 1 : 0);
     }
   }
-
-  return new Float32Array(positions);
+  return new Float32Array(out);
 }
 
-const R = 180;
+const ARC_STEPS = 72;
 
-// Each dot takes its colour from where it stands on screen, so the silk's sweep of
-// colour stays still, like light, while the globe turns under it.
-const DOT_VERTEX = `
-uniform float uSize;
-varying vec2 vAt;
-varying float vFacing;
-void main() {
-  vec4 view = modelViewMatrix * vec4(position, 1.0);
-  vec4 centre = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  vAt = (view.xy - centre.xy) / ${R.toFixed(1)};
-  vFacing = dot(normalize(view.xyz - centre.xyz), normalize(-view.xyz));
-  gl_PointSize = uSize * smoothstep(-0.05, 0.5, vFacing);
-  gl_Position = projectionMatrix * view;
-}`;
-const DOT_FRAGMENT = `
-varying vec2 vAt;
-varying float vFacing;
+/** Ribbons along the great circles, lifted in the middle: this point, the next one,
+ *  which side of the line, how far along, when it starts, and whether it is the main one. */
+function buildArcs() {
+  const out: number[] = [];
+  for (const route of ROUTES) {
+    const a = toVec3(route.from);
+    const b = toVec3(route.to);
+    const angle = Math.acos(dot(a, b));
+    const at = (t: number): Vec3 => {
+      const p = mix(a, b, Math.sin((1 - t) * angle) / Math.sin(angle), Math.sin(t * angle) / Math.sin(angle));
+      const r = 1.006 + route.lift * Math.sin(Math.PI * t);
+      return [p[0] * r, p[1] * r, p[2] * r];
+    };
+    const row = (i: number, side: number) => {
+      const t = i / ARC_STEPS;
+      out.push(...at(t), ...at(t + 0.004), side, t, route.start, route.main ? 1 : 0);
+    };
+    for (let i = 0; i < ARC_STEPS; i++) {
+      row(i, -1); row(i, 1); row(i + 1, -1);
+      row(i + 1, -1); row(i, 1); row(i + 1, 1);
+    }
+  }
+  return new Float32Array(out);
+}
+
+/** Two triangles per mark: a city's pin faces the viewer, its pulse lies on the ground.
+ *  Centre, offset on the ground, corner of the mark, kind (1 = pulse), size or delay. */
+function buildPins() {
+  const out: number[] = [];
+  const corners = [[-1, -1], [1, -1], [-1, 1], [-1, 1], [1, -1], [1, 1]];
+  PINS.forEach((place, i) => {
+    const n = toVec3(place);
+    const east = unit(cross([0, 1, 0], n));
+    const north = cross(n, east);
+    const major = i < 2;
+    const pulse = 0.2;
+    if (major) for (const [x, y] of corners) out.push(...mix(n, mix(east, north, x * pulse, y * pulse), 1.004, 1), x, y, 1, i * 0.5);
+    for (const [x, y] of corners) out.push(...mix(n, n, 1.006, 0), x, y, 0, major ? 0.03 : 0.017);
+  });
+  return new Float32Array(out);
+}
+
+const CAMERA = 3.7; // in globe radii
+const FILL = 0.76; // the ball's share of the canvas; the rest is room for its glow
+const FOCAL = FILL * Math.sqrt(CAMERA * CAMERA - 1);
+
+const COMMON = `#version 300 es
+precision highp float;
+uniform mat3 uTurn;
+uniform vec2 uRes;
+uniform float uTime;
+const float CAM = ${CAMERA.toFixed(2)}, FOCAL = ${FOCAL.toFixed(5)}, FILL = ${FILL.toFixed(3)};
 vec3 silk(float t) {
   vec3 cyan = vec3(0.024, 0.714, 0.831), indigo = vec3(0.310, 0.275, 0.898);
   vec3 fuchsia = vec3(0.753, 0.149, 0.827), rose = vec3(0.984, 0.443, 0.522);
@@ -68,342 +142,308 @@ vec3 silk(float t) {
   if (t < 0.72) return mix(indigo, fuchsia, smoothstep(0.38, 0.72, t));
   return mix(fuchsia, rose, smoothstep(0.72, 1.0, t));
 }
-void main() {
-  if (vFacing < 0.0) discard;
-  vec2 d = gl_PointCoord - 0.5;
-  float disc = 1.0 - smoothstep(0.38, 0.5, length(d));
-  float t = clamp(0.5 + 0.42 * vAt.x - 0.34 * vAt.y, 0.0, 1.0);
-  gl_FragColor = vec4(silk(t), disc * smoothstep(0.0, 0.35, vFacing));
+// The sweep of colour belongs to the light, not to the ground: it stays while the globe turns.
+float sweep(vec2 at) { return clamp(0.5 + 0.42 * at.x - 0.34 * at.y, 0.0, 1.0); }
+vec4 project(vec3 v) { return vec4(v.xy * FOCAL, (CAM - v.z) * 0.5, CAM - v.z); }
+// 1 in plain sight, 0 behind the ball.
+float inSight(vec3 v) {
+  vec3 eye = vec3(0.0, 0.0, CAM), ray = v - eye;
+  float s = clamp(dot(-eye, ray) / dot(ray, ray), 0.0, 1.0);
+  return s >= 1.0 ? 1.0 : smoothstep(0.985, 1.0, length(eye + ray * s));
 }`;
 
-/** Points along the great circle from a to b, lifted off the surface in the middle. */
-function buildArc(a: THREE.Vector3, b: THREE.Vector3, lift: number, steps = 96) {
-  const from = a.clone().normalize();
-  const to = b.clone().normalize();
-  const angle = from.angleTo(to);
-  const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const p = from.clone().multiplyScalar(Math.sin((1 - t) * angle))
-      .add(to.clone().multiplyScalar(Math.sin(t * angle)))
-      .divideScalar(Math.sin(angle));
-    points.push(p.multiplyScalar(R + 1 + lift * Math.sin(Math.PI * t)));
+const BALL = [
+  `${COMMON}
+in vec2 aAt; out vec2 vAt;
+void main() { vAt = aAt; gl_Position = vec4(aAt, 0.0, 1.0); }`,
+  `${COMMON}
+in vec2 vAt; out vec4 colour;
+void main() {
+  vec2 p = vAt * uRes / min(uRes.x, uRes.y);
+  float r = length(p);
+  vec2 at = p / FILL;
+  vec3 light = silk(sweep(at));
+  // Glow around the ball, strongest at its foot
+  float reach = max(r - FILL, 0.0);
+  float glow = exp(-reach * 13.0) * (0.30 + 0.16 * smoothstep(0.4, -0.9, p.y)) * smoothstep(1.0, 0.9, r);
+  // The ball itself: white where it faces us, silk along the rim
+  vec3 ray = normalize(vec3(p / FOCAL, -1.0));
+  float b = CAM * ray.z, d = b * b - (CAM * CAM - 1.0);
+  vec3 n = vec3(0.0, 0.0, CAM) + ray * (-b - sqrt(max(d, 0.0)));
+  float facing = clamp(dot(n, -ray), 0.0, 1.0);
+  vec3 body = mix(vec3(1.0), mix(light, vec3(1.0), 0.72), pow(1.0 - facing, 1.6));
+  body = mix(body, mix(light, vec3(1.0), 0.35), pow(1.0 - facing, 5.0));
+  body += 0.05 * smoothstep(0.55, 1.0, dot(n, normalize(vec3(-0.45, 0.6, 0.66))));
+  float edge = clamp((FILL - r) * min(uRes.x, uRes.y) * 0.5 + 0.5, 0.0, 1.0);
+  colour = vec4(light * glow, glow) * (1.0 - edge) + vec4(min(body, 1.0), 1.0) * edge;
+}`,
+];
+const LAND = [
+  `${COMMON}
+in vec4 aDot; out vec4 vTint;
+void main() {
+  vec3 v = uTurn * aDot.xyz;
+  float facing = dot(v, normalize(vec3(0.0, 0.0, CAM) - v));
+  gl_Position = project(v);
+  float size = min(uRes.x, uRes.y) * mix(0.0056, 0.0068, aDot.w);
+  gl_PointSize = facing < 0.0 ? 0.0 : max(size, 1.5) * smoothstep(-0.05, 0.45, facing);
+  vTint = vec4(silk(sweep(v.xy)), smoothstep(0.0, 0.4, facing) * mix(0.58, 1.0, aDot.w));
+}`,
+  `${COMMON}
+in vec4 vTint; out vec4 colour;
+void main() {
+  float a = vTint.a * (1.0 - smoothstep(0.36, 0.5, length(gl_PointCoord - 0.5)));
+  colour = vec4(vTint.rgb * a, a);
+}`,
+];
+const ARC = [
+  `${COMMON}
+in vec3 aHere; in vec3 aNext; in vec4 aLine; out vec4 vLine; out float vSight;
+void main() {
+  vec3 v = uTurn * aHere;
+  vec4 a = project(v), b = project(uTurn * aNext);
+  vec2 along = normalize((b.xy / b.w - a.xy / a.w) * uRes);
+  float width = min(uRes.x, uRes.y) * mix(0.0036, 0.0056, aLine.w) + 1.0;
+  a.xy += vec2(-along.y, along.x) * aLine.x * width / uRes * a.w;
+  vLine = vec4(aLine.x * width, aLine.y, aLine.z, width);
+  vSight = inSight(v);
+  gl_Position = a;
+}`,
+  `${COMMON}
+in vec4 vLine; in float vSight; out vec4 colour;
+void main() {
+  float side = clamp(vLine.w - abs(vLine.x), 0.0, 1.0);
+  float t = vLine.y;
+  // A light runs along the line, then a short rest before the next one.
+  float head = fract(uTime / 5.6 + vLine.z) * 1.5;
+  float behind = head - t;
+  float tail = behind < 0.0 ? 0.0 : exp(-behind * 5.0);
+  float spark = exp(-behind * behind * 5000.0);
+  float drawn = smoothstep(0.0, 0.03, uTime / 1.6 - vLine.z * 0.6 - t);
+  vec3 line = mix(silk(mix(0.95, 0.12, t)), vec3(1.0), spark * 0.75);
+  float inside = smoothstep(1.0, 0.86, length(gl_FragCoord.xy / uRes * 2.0 - 1.0));
+  float a = side * vSight * drawn * inside * clamp(0.36 + 0.64 * tail + spark, 0.0, 1.0);
+  colour = vec4(line * a, a);
+}`,
+];
+const PIN = [
+  `${COMMON}
+in vec3 aSpot; in vec4 aPin; out vec4 vPin; out float vSight;
+void main() {
+  vec3 v = uTurn * aSpot;
+  vPin = aPin;
+  vSight = smoothstep(-0.02, 0.1, dot(normalize(v), normalize(vec3(0.0, 0.0, CAM) - v)));
+  gl_Position = project(v);
+  if (aPin.z < 0.5) gl_Position.xy += aPin.xy * aPin.w * FILL * min(uRes.x, uRes.y) / uRes * gl_Position.w;
+}`,
+  `${COMMON}
+in vec4 vPin; in float vSight; out vec4 colour;
+void main() {
+  float r = length(vPin.xy), soft = fwidth(r) * 1.2;
+  if (vPin.z > 0.5) {
+    float beat = fract(uTime / 2.8 + vPin.w), ring = abs(r - (0.12 + 0.82 * beat));
+    float a = (1.0 - smoothstep(0.02, 0.02 + soft + 0.05, ring)) * pow(1.0 - beat, 1.4) * 0.85 * vSight;
+    colour = vec4(vec3(0.31, 0.275, 0.898) * a, a);
+    return;
   }
-  return new THREE.CatmullRomCurve3(points);
+  float a = (1.0 - smoothstep(1.0 - soft, 1.0, r)) * vSight;
+  vec3 c = mix(vec3(0.043, 0.063, 0.125), vec3(1.0), smoothstep(0.62 - soft, 0.62, r));
+  colour = vec4(c * a, a);
+}`,
+];
+
+function program(gl: WebGL2RenderingContext, [vertex, fragment]: string[]) {
+  const pr = gl.createProgram()!;
+  for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(pr, shader);
+    gl.deleteShader(shader);
+  }
+  gl.linkProgram(pr);
+  return gl.getProgramParameter(pr, gl.LINK_STATUS) ? pr : null;
+}
+
+/** One draw call: a program, its vertices, and how they are laid out. */
+function layer(gl: WebGL2RenderingContext, source: string[], data: Float32Array, layout: [string, number][], mode: number) {
+  const pr = program(gl, source);
+  if (!pr) return null;
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  const stride = layout.reduce((sum, [, size]) => sum + size, 0);
+  let offset = 0;
+  for (const [name, size] of layout) {
+    const at = gl.getAttribLocation(pr, name);
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride * 4, offset * 4);
+    offset += size;
+  }
+  const uTurn = gl.getUniformLocation(pr, "uTurn");
+  const uRes = gl.getUniformLocation(pr, "uRes");
+  const uTime = gl.getUniformLocation(pr, "uTime");
+  const count = data.length / stride;
+  return (turn: Float32Array, w: number, h: number, time: number) => {
+    gl.useProgram(pr);
+    gl.bindVertexArray(vao);
+    gl.uniformMatrix3fv(uTurn, false, turn);
+    gl.uniform2f(uRes, w, h);
+    gl.uniform1f(uTime, time);
+    gl.drawArrays(mode, 0, count);
+  };
+}
+
+function buildScene(gl: WebGL2RenderingContext) {
+  const layers = [
+    layer(gl, BALL, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [["aAt", 2]], gl.TRIANGLE_STRIP),
+    layer(gl, LAND, buildLand(), [["aDot", 4]], gl.POINTS),
+    layer(gl, ARC, buildArcs(), [["aHere", 3], ["aNext", 3], ["aLine", 4]], gl.TRIANGLES),
+    layer(gl, PIN, buildPins(), [["aSpot", 3], ["aPin", 4]], gl.TRIANGLES),
+  ];
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.clearColor(0, 0, 0, 0);
+  return layers.every(Boolean) ? (layers as NonNullable<(typeof layers)[number]>[]) : null;
+}
+
+/** Looks at the middle of the route from slightly north of it: Tehran upper left, Sydney
+ *  lower right, and Asia's land in between for the lines to cross. */
+const VIEW = (() => {
+  const s = toVec3(SYDNEY);
+  const t = toVec3(TEHRAN);
+  let side = unit(cross(s, t));
+  if (side[1] < 0) side = [-side[0], -side[1], -side[2]];
+  const z = unit(mix(unit(mix(s, t, 1, 1.14)), side, 1, 0.1));
+  const x = unit(cross([0, 1, 0], z));
+  return { x, y: cross(z, x), z };
+})();
+
+/** Turns the globe by `yaw` about its own axis and leans it by `pitch`, as seen from VIEW. */
+function turnMatrix(yaw: number, pitch: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const spin = (v: Vec3): Vec3 => [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c];
+  const x = spin(VIEW.x), y0 = spin(VIEW.y), z0 = spin(VIEW.z);
+  const y = mix(y0, z0, cp, -sp), z = mix(y0, z0, sp, cp);
+  return new Float32Array([x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]]);
 }
 
 export default function AboutGlobe() {
-  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [plain, setPlain] = useState(false);
 
   useEffect(() => {
-    const container = wrapRef.current;
-    if (!container) return;
+    const canvas = ref.current;
+    if (!canvas) return;
+    const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, powerPreference: "low-power" });
+    let scene = gl && buildScene(gl);
+    if (!gl || !scene) {
+      setPlain(true); // eslint-disable-line react-hooks/set-state-in-effect -- only known once the canvas exists
+      return;
+    }
 
-    let renderer: THREE.WebGLRenderer | null = null;
-    let scene: THREE.Scene | null = null;
-    let camera: THREE.PerspectiveCamera | null = null;
-    let controls: OrbitControls | null = null;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    let frame = 0;
+    let time = 0; // seconds the globe has been on screen; it picks up where it left off
+    let last = 0;
+    let yaw = 0, pitch = 0, speed = 0;
+    let grabbed: { id: number; x: number; y: number } | null = null;
+    let released = -Infinity;
 
-    let sphere: THREE.Mesh | null = null;
-    let courier: THREE.Mesh | null = null;
-    let route: THREE.CatmullRomCurve3 | null = null;
-    let dots: THREE.Points | null = null;
-    let cityGroup: THREE.Group | null = null;
-
-    let pulseMeshes: THREE.Mesh[] = [];
-
-    let raf: number | null = null;
-    const runningRef = { current: false };
-    const readyRef = { current: false };
-
-    let io: IntersectionObserver | null = null;
-
-    const stopLoop = () => {
-      runningRef.current = false;
-      if (raf != null) {
-        cancelAnimationFrame(raf);
-        raf = null;
-      }
+    const draw = () => {
+      const w = canvas.width, h = canvas.height;
+      gl.viewport(0, 0, w, h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      // Sways around the route instead of spinning it out of view.
+      const sway = still.matches ? 0 : 0.13 * Math.sin(time / 7) - 0.04;
+      const turn = turnMatrix(yaw + sway, pitch);
+      const shown = still.matches ? 4.2 : time;
+      for (const paint of scene!) paint(turn, w, h, shown);
     };
-
-    const startLoop = () => {
-      if (!readyRef.current) return;
-      if (runningRef.current) return;
-      runningRef.current = true;
-
-      const tick = (now: number) => {
-        if (!runningRef.current) return;
-
-        // Sway gently around the Sydney–Tehran route instead of spinning it out of view.
-        if (controls) controls.autoRotateSpeed = 0.75 * Math.cos(now / 9000);
-        controls?.update();
-
-        if (courier && route) {
-          const t = (now / 5200) % 1.25; // a short pause after each arrival
-          courier.visible = t <= 1;
-          if (t <= 1) courier.position.copy(route.getPoint(t));
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      time += dt;
+      if (!grabbed) {
+        yaw += speed * dt;
+        speed *= Math.exp(-dt * 2.6);
+        // Two seconds after being let go, it finds its way back to the route.
+        if (now - released > 2000) {
+          const back = Math.exp(-dt * 1.1);
+          yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)) * back;
+          pitch *= back;
         }
-
-        for (const m of pulseMeshes) {
-          m.scale.addScalar(0.015);
-          const mat = m.material as THREE.MeshBasicMaterial;
-          mat.opacity -= 0.01;
-          if (mat.opacity <= 0) {
-            m.scale.set(1, 1, 1);
-            mat.opacity = 1;
-          }
-        }
-
-        renderer?.render(scene!, camera!);
-        raf = requestAnimationFrame(tick);
-      };
-
-      raf = requestAnimationFrame(tick);
-    };
-
-    // One dot is about 0.42% of the globe's box, at any size and pixel density.
-    const dotSize = () => Math.max(1.6, container.clientHeight * 0.0052) * Math.min(window.devicePixelRatio, 2);
-
-    // Resize (throttled via rAF)
-    let resizeRaf: number | null = null;
-    const onResize = () => {
-      if (!renderer || !camera) return;
-      if (resizeRaf != null) return;
-
-      resizeRaf = requestAnimationFrame(() => {
-        resizeRaf = null;
-        if (!renderer || !camera || !container) return;
-
-        const w = container.clientWidth || 1;
-        const h = container.clientHeight || 1;
-
-        renderer.setSize(w, h, false);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        if (dots) (dots.material as THREE.ShaderMaterial).uniforms.uSize.value = dotSize();
-      });
-    };
-
-    const init = () => {
-      container.innerHTML = "";
-
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.setSize(container.clientWidth, container.clientHeight, false);
-      // setSize(…, false) leaves the element's own size alone; without this it is drawn
-      // at its pixel size, twice too large on phones and Retina screens.
-      Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
-      container.appendChild(renderer.domElement);
-
-      scene = new THREE.Scene();
-
-      camera = new THREE.PerspectiveCamera(
-        40,
-        container.clientWidth / container.clientHeight,
-        1,
-        3000
-      );
-      // Look at the route from its southern side, so the arc shows its full curve with
-      // Sydney lower right and Tehran upper left.
-      const sydney = latLngToVec3(CITIES[0].lat, CITIES[0].lng, 1);
-      const tehran = latLngToVec3(CITIES[1].lat, CITIES[1].lng, 1);
-      const side = new THREE.Vector3().crossVectors(sydney, tehran).normalize();
-      if (side.y > 0) side.negate();
-      camera.position.copy(sydney.add(tehran).normalize().addScaledVector(side, 0.32).normalize().multiplyScalar(560));
-      camera.lookAt(0, 0, 0);
-
-      scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-      const dir = new THREE.DirectionalLight(0xffffff, 1.0);
-      dir.position.set(-3, 2, 5);
-      scene.add(dir);
-
-      controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.05;
-      controls.autoRotate = true;
-      controls.enableZoom = false;
-
-      const isLargeScreen = window.innerWidth > 900;
-      controls.enabled = isLargeScreen;
-
-      if (isLargeScreen) {
-        renderer.domElement.style.touchAction = "none";
       }
-
-      // White in the middle, a breath of blue at the rim: enough to read as a ball.
-      sphere = new THREE.Mesh(
-        new THREE.SphereGeometry(R - 0.5, 64, 64),
-        new THREE.ShaderMaterial({
-          vertexShader: `
-varying float vFacing;
-void main() {
-  vec4 view = modelViewMatrix * vec4(position, 1.0);
-  vFacing = dot(normalize(normalMatrix * normal), normalize(-view.xyz));
-  gl_Position = projectionMatrix * view;
-}`,
-          fragmentShader: `
-varying float vFacing;
-void main() {
-  float rim = pow(1.0 - clamp(vFacing, 0.0, 1.0), 2.2);
-  gl_FragColor = vec4(mix(vec3(1.0), vec3(0.90, 0.925, 0.985), rim), 1.0);
-}`,
-        })
-      );
-      scene.add(sphere);
-
-      const dotGeom = new THREE.BufferGeometry();
-      dotGeom.setAttribute("position", new THREE.BufferAttribute(buildLandmaskDots(R + 0.8), 3));
-      dots = new THREE.Points(
-        dotGeom,
-        new THREE.ShaderMaterial({
-          uniforms: { uSize: { value: dotSize() } },
-          vertexShader: DOT_VERTEX,
-          fragmentShader: DOT_FRAGMENT,
-          transparent: true,
-          depthWrite: false,
-        })
-      );
-      scene.add(dots);
-
-      cityGroup = new THREE.Group();
-      scene.add(cityGroup);
-
-      pulseMeshes = [];
-
-      CITIES.forEach((city, index) => {
-        const pos = latLngToVec3(city.lat, city.lng, R + 1.2);
-
-        const cityDot = new THREE.Mesh(
-          new THREE.SphereGeometry(index < 2 ? 3.6 : 2, 20, 20),
-          new THREE.MeshBasicMaterial({ color: 0x0b1020 })
-        );
-        cityDot.position.copy(pos);
-        cityGroup!.add(cityDot);
-
-        // Only the two ends of the route send out a pulse.
-        if (index > 1) return;
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(5, 7, 48),
-          new THREE.MeshBasicMaterial({
-            color: 0x4f46e5,
-            transparent: true,
-            side: THREE.DoubleSide,
-            opacity: 1,
-          })
-        );
-        ring.position.copy(pos);
-        ring.lookAt(0, 0, 0);
-        cityGroup!.add(ring);
-        pulseMeshes.push(ring);
-      });
-
-      route = buildArc(
-        latLngToVec3(CITIES[0].lat, CITIES[0].lng, R),
-        latLngToVec3(CITIES[1].lat, CITIES[1].lng, R),
-        46
-      );
-      const tube = new THREE.TubeGeometry(route, 128, 1.15, 10, false);
-      const stops = ["#c026d3", "#4f46e5", "#06b6d4"].map((c) => new THREE.Color(c));
-      const uv = tube.getAttribute("uv");
-      const colours = new Float32Array(uv.count * 3);
-      for (let i = 0; i < uv.count; i++) {
-        const t = uv.getX(i) * 2;
-        const c = stops[Math.min(1, Math.floor(t))].clone().lerp(stops[Math.min(2, Math.floor(t) + 1)], t - Math.floor(t));
-        colours.set([c.r, c.g, c.b], i * 3);
-      }
-      tube.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-      cityGroup.add(new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true })));
-
-      courier = new THREE.Mesh(
-        new THREE.SphereGeometry(3.2, 20, 20),
-        new THREE.MeshBasicMaterial({ color: 0x0b1020 })
-      );
-      cityGroup.add(courier);
-
-      readyRef.current = true;
-
-      // Start loop only if currently visible
-      const rect = container.getBoundingClientRect();
-      const inView =
-        rect.bottom > 0 &&
-        rect.right > 0 &&
-        rect.top < window.innerHeight &&
-        rect.left < window.innerWidth;
-
-      if (inView) startLoop();
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+    const run = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      if (!visible || !scene) return;
+      if (still.matches) { draw(); return; }
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
     };
 
-    // Pause/Resume based on viewport
-    io = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
+    const fit = new ResizeObserver(() => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      if (scene) draw();
+    });
+    fit.observe(canvas);
+    const seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; run(); }, { threshold: 0.08 });
+    seen.observe(canvas);
 
-        if (entry.isIntersecting) startLoop();
-        else stopLoop();
-      },
-      { threshold: 0.15 }
-    );
+    // Sideways drags turn the globe; up and down stays with the page on touch screens.
+    const down = (e: PointerEvent) => {
+      if (e.button || still.matches) return;
+      grabbed = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      speed = 0;
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const move = (e: PointerEvent) => {
+      if (!grabbed || e.pointerId !== grabbed.id) return;
+      const dx = ((e.clientX - grabbed.x) / canvas.clientWidth) * 2.6;
+      yaw += dx;
+      speed = speed * 0.7 + dx * 60 * 0.3;
+      if (e.pointerType === "mouse") pitch = Math.max(-0.5, Math.min(0.5, pitch - ((e.clientY - grabbed.y) / canvas.clientHeight) * 2));
+      grabbed = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const up = () => {
+      if (!grabbed) return;
+      grabbed = null;
+      speed = Math.max(-2.5, Math.min(2.5, speed));
+      released = performance.now();
+    };
+    const lost = (e: Event) => { e.preventDefault(); scene = null; run(); };
+    const restored = () => { scene = buildScene(gl); run(); };
 
-    io.observe(container);
-
-    window.addEventListener("resize", onResize, { passive: true });
-
-    init();
-
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerup", up);
+    canvas.addEventListener("pointercancel", up);
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", restored);
+    still.addEventListener("change", run);
     return () => {
-      stopLoop();
-
-      window.removeEventListener("resize", onResize);
-      if (resizeRaf != null) cancelAnimationFrame(resizeRaf);
-
-      io?.disconnect();
-      io = null;
-
-      controls?.dispose();
-      controls = null;
-
-      if (sphere) {
-        sphere.geometry.dispose();
-        (sphere.material as THREE.Material).dispose();
-        sphere = null;
-      }
-
-      if (dots) {
-        dots.geometry.dispose();
-        (dots.material as THREE.Material).dispose();
-        dots = null;
-      }
-
-      if (cityGroup) {
-        cityGroup.traverse((obj) => {
-          if (!(obj instanceof THREE.Mesh)) return;
-          obj.geometry.dispose();
-          const materials: THREE.Material[] = Array.isArray(obj.material) ? obj.material : [obj.material];
-          materials.forEach((m) => m.dispose());
-        });
-        scene?.remove(cityGroup);
-        cityGroup = null;
-      }
-
-      scene = null;
-
-      if (renderer) {
-        renderer.dispose();
-        renderer.domElement?.remove();
-        renderer = null;
-      }
-
-      camera = null;
-      pulseMeshes = [];
-      readyRef.current = false;
+      cancelAnimationFrame(frame);
+      fit.disconnect();
+      seen.disconnect();
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", up);
+      canvas.removeEventListener("pointercancel", up);
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", restored);
+      still.removeEventListener("change", run);
     };
   }, []);
 
-  return (
-    <div
-      ref={wrapRef}
-      style={{ width: "100%", height: "100%", cursor: "grab", pointerEvents: "auto" }}
-    />
-  );
+  if (plain) return <div className={styles.plainGlobe} aria-hidden="true" />;
+  return <canvas ref={ref} className={styles.canvas} aria-hidden="true" />;
 }

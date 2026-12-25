@@ -391,6 +391,11 @@
   }
 }
 
+/* Where the hero's guide lines are drawn, the banner is solid and passes over them. */
+@media (min-width: 1024px) {
+  .light .card { background: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 .light .icon {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 30%, transparent);
 }

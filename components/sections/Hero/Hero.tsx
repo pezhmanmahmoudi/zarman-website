@@ -116,11 +116,11 @@ export default function Hero() {
 
   return (
     <section id="hero" className={styles.hero} aria-label={isEn ? "Zarman Exchange" : "معرفی زرمان"}>
+      {/* The guides come first, so the silk and the message banner pass over them. */}
+      <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
       <div className={styles.wave} aria-hidden="true">
         <SilkWave mirror={!isEn} portraitStretch={0.75} />
       </div>
-
-      <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
 
       <div className={styles.container}>
         <div className={styles.layout}>

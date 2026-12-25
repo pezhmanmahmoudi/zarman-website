@@ -23,7 +23,7 @@ const AboutGlobe = dynamic(() => import("./AboutGlobe"), {
   ),
 });
 
-// three.js and the globe load only as the visitor approaches the section, not
+// The globe loads only as the visitor approaches the section, not
 // with the page; the placeholder keeps the same box so nothing shifts.
 function NearbyAboutGlobe() {
   const ref = useRef<HTMLDivElement>(null);
@@ -46,7 +46,7 @@ export default function About() {
   const isEn = locale === "en";
 
   return (
-    <section id="about" className={shared.section} aria-label={isEn ? "About Zarman" : "درباره زرمان"}>
+    <section id="about" className={`${shared.section} ${styles.section}`} aria-label={isEn ? "About Zarman" : "درباره زرمان"}>
       <Frame />
       <div className={`${shared.container} ${styles.layout}`}>
         <div className={styles.copy}>

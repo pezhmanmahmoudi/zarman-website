@@ -1,9 +1,13 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import Frame from "@/components/ui/Frame/Frame";
+import { Building2, GraduationCap, Landmark, Stethoscope, type LucideIcon } from "lucide-react";
+import Button from "@/components/ui/Button/Button";
+import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
+import { useLive } from "@/components/ui/Live/useLive";
+import NetworkGlobe from "./NetworkGlobe";
 import shared from "@/components/ui/Section/Section.module.css";
 import styles from "./ServiceSection.module.css";
 
@@ -59,16 +63,45 @@ const SERVICES_EN: ServiceItem[] = [
   },
 ];
 
-/** An index of the four services: large names on hairlines, each row one link. */
+/** Each service owns one of the silk's four colours. */
+const LOOKS: { Icon: LucideIcon; tone: [number, number, number] }[] = [
+  { Icon: GraduationCap, tone: [14, 165, 233] },
+  { Icon: Stethoscope, tone: [79, 70, 229] },
+  { Icon: Landmark, tone: [192, 38, 211] },
+  { Icon: Building2, tone: [244, 84, 120] },
+];
+
+function Service({ service, index, locale, onLive }: {
+  service: ServiceItem; index: number; locale: string; onLive: (index: number, live: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const live = useLive(ref);
+  const { Icon, tone } = LOOKS[index];
+  useEffect(() => { onLive(index, live); }, [index, live, onLive]);
+
+  return (
+    <article ref={ref} className={styles.service} data-live={live} style={{ "--hue": tone.join(",") } as React.CSSProperties}>
+      <span className={styles.icon} aria-hidden="true"><Icon size={26} strokeWidth={1.7} /></span>
+      <h3 className={styles.name}>
+        <Link href={`/${locale}/services/${service.slug}`} className={styles.link}>{service.title}</Link>
+      </h3>
+      <p className={styles.text}>{service.text}</p>
+      <span className={styles.go} data-arrow-host data-live={live} aria-hidden="true"><HoverArrow size={16} /></span>
+    </article>
+  );
+}
+
+/** Four services in orbit around the turning globe, which takes the colour of the one being looked at. */
 export default function Services() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
   const services = isEn ? SERVICES_EN : SERVICES_FA;
-  const Arrow = isEn ? ArrowRight : ArrowLeft;
+  const [active, setActive] = useState<number | null>(null);
+  const onLive = useCallback((index: number, live: boolean) =>
+    setActive((now) => (live ? index : now === index ? null : now)), []);
 
   return (
-    <section id="services" className={shared.section} aria-labelledby="services-title">
-      <Frame />
+    <section id="services" className={`${shared.section} ${styles.section}`} aria-labelledby="services-title">
       <div className={shared.container}>
         <div className={shared.head}>
           <h2 id="services-title" className={shared.title}>
@@ -81,21 +114,22 @@ export default function Services() {
           </p>
         </div>
 
-        <div className={styles.list}>
-          {services.map((service) => (
-            <article key={service.slug} className={styles.row}>
-              <h3 className={styles.name}>
-                <Link href={`/${locale}/services/${service.slug}`} className={styles.link}>{service.title}</Link>
-              </h3>
-              <p className={styles.text}>{service.text}</p>
-              <span className={styles.arrow} aria-hidden="true"><Arrow size={20} strokeWidth={2} /></span>
-            </article>
+        <div className={styles.stage} data-active={active ?? undefined}>
+          <div className={styles.orbit} aria-hidden="true">
+            <i className={styles.ring} /><i className={styles.ring} /><i className={styles.ring} />
+            <i className={styles.pulse} /><i className={styles.pulse} />
+            <div className={styles.orb}><NetworkGlobe tone={active === null ? null : LOOKS[active].tone} /></div>
+          </div>
+          {services.map((service, index) => (
+            <Service key={service.slug} service={service} index={index} locale={locale} onLive={onLive} />
           ))}
         </div>
 
-        <Link href={`/${locale}/services`} className={styles.all}>
-          {isEn ? "Explore all transfer services" : "مشاهده همه خدمات حواله زرمان"}
-        </Link>
+        <div className={styles.all}>
+          <Button href={`/${locale}/services`} variant="secondary" size="md">
+            {isEn ? "Explore all transfer services" : "مشاهده همه خدمات حواله زرمان"}
+          </Button>
+        </div>
       </div>
     </section>
   );

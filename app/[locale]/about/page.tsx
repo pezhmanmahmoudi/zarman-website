@@ -1,32 +1,18 @@
-import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  ExternalLink,
-  Globe2,
-  GraduationCap,
-  Landmark,
-  ShieldCheck,
-  Stethoscope,
-  type LucideIcon,
-} from "lucide-react";
-import styles from "@/styles/AboutEditorial.module.css";
+import { Building2, ExternalLink, Globe2, ShieldCheck } from "lucide-react";
 import Button from "@/components/ui/Button/Button";
+import Frame from "@/components/ui/Frame/Frame";
+import PageHero from "@/components/ui/PageHero/PageHero";
+import shared from "@/components/ui/Section/Section.module.css";
+import ServiceTile from "@/components/ui/ServiceTile/ServiceTile";
+import prose from "@/styles/Prose.module.css";
+import styles from "@/styles/AboutEditorial.module.css";
 import { services } from "@/data/services";
 
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, websiteId, serializeJsonLd } from "@/lib/seo";
-
-const SERVICE_ICONS: Record<string, LucideIcon> = {
-  "student-remittance": GraduationCap,
-  "healthcare-professional-payments": Stethoscope,
-  "capital-and-asset-transfer": Landmark,
-  "business-payment-infrastructure": Building2,
-};
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -47,32 +33,9 @@ export default async function AboutPage({
   const { locale } = await params;
   const isEn = locale === "en";
   const localeServices = services.filter((service) => service.locale === locale);
-  const ServiceArrow = isEn ? ArrowRight : ArrowLeft;
-  const serviceCards = localeServices.map((service, index) => {
-    const Icon = SERVICE_ICONS[service.slug] ?? Building2;
-    const number = formatLocalizedNumber(index + 1, isEn ? "en" : "fa", {
-      minimumIntegerDigits: 2,
-    });
-
-    return (
-      <article key={service.slug}>
-        <Link href={`/${locale}/services/${service.slug}`} className={styles.serviceItem}>
-          <span className={styles.serviceTopline} aria-hidden="true">
-            <span className={styles.serviceIcon}>
-              <Icon size={20} strokeWidth={1.8} />
-            </span>
-            <span className={styles.serviceNumber}>{number}</span>
-          </span>
-          <h3>{service.title}</h3>
-          <p>{service.description}</p>
-          <span className={styles.serviceAction}>
-            {isEn ? "Explore service" : "مشاهده جزئیات"}
-            <ServiceArrow size={15} strokeWidth={2.4} aria-hidden="true" />
-          </span>
-        </Link>
-      </article>
-    );
-  });
+  const serviceCards = localeServices.map((service) => (
+    <ServiceTile key={service.slug} service={service} locale={locale} heading="h3" />
+  ));
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -123,88 +86,80 @@ export default async function AboutPage({
       />
 
       <Header />
-      <div className={styles.pageWrapper}>
-        <div className={styles.backgroundGrid} aria-hidden="true" />
-        <div className={styles.shell}>
-
-          <header className={styles.hero}>
-
-            <div className={styles.heroGrid}>
+      <PageHero
+        id="about-heading"
+        isEn={isEn}
+        title={isEn ? "A clearer way to arrange cross-border payments" : "مسیر روشن‌تر برای حواله میان ایران و استرالیا"}
+        lead={isEn
+          ? "Zarman helps customers prepare and coordinate eligible transfers between Australia and Iran, with clear information about documents, quoted costs, verification and settlement steps."
+          : "زرمان به مشتریان کمک می‌کند حواله‌های قابل پشتیبانی میان استرالیا و ایران را با آگاهی از مدارک، نرخ اعلامی، احراز هویت و مراحل تسویه هماهنگ کنند."}
+        card={(
+          <aside className={styles.company} aria-label={isEn ? "Company details" : "اطلاعات شرکت"}>
+            <h2>{isEn ? "Company details" : "اطلاعات شرکت"}</h2>
+            <dl>
               <div>
-                <h1 className={`${styles.title} ${isEn ? styles.titleEn : ""}`}>
-                  {isEn ? "A clearer way to arrange cross-border payments" : "مسیر روشن‌تر برای حواله میان ایران و استرالیا"}
-                </h1>
+                <dt>{isEn ? "Company" : "شرکت"}</dt>
+                <dd>Zarman Exchange Pty Ltd</dd>
               </div>
-              <p className={`${styles.introduction} ${isEn ? styles.introductionEn : ""}`}>
-                {isEn
-                  ? "Zarman helps customers prepare and coordinate eligible transfers between Australia and Iran, with clear information about documents, quoted costs, verification and settlement steps."
-                  : "زرمان به مشتریان کمک می‌کند حواله‌های قابل پشتیبانی میان استرالیا و ایران را با آگاهی از مدارک، نرخ اعلامی، احراز هویت و مراحل تسویه هماهنگ کنند."}
-              </p>
+              <div>
+                <dt>ABN</dt>
+                <dd>70 692 742 957</dd>
+              </div>
+              <div>
+                <dt>{isEn ? "AUSTRAC registration" : "شماره ثبت AUSTRAC"}</dt>
+                <dd>100907570</dd>
+              </div>
+              <div>
+                <dt>{isEn ? "Country" : "کشور"}</dt>
+                <dd>{isEn ? "Australia" : "استرالیا"}</dd>
+              </div>
+            </dl>
+            <Button
+              href="https://online.apps.austrac.gov.au/rsr/"
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="secondary"
+              size="md"
+              rightIcon={<ExternalLink size={16} />}
+              fullWidth
+            >
+              {isEn ? "Verify registration" : "بررسی ثبت رسمی"}
+            </Button>
+          </aside>
+        )}
+      />
+
+      <div className={`${shared.section} ${styles.body}`}>
+        <Frame />
+        <div className={shared.container}>
+          <div className={styles.facts}>
+            <div>
+              <Building2 size={26} strokeWidth={1.7} aria-hidden="true" />
+              <span>
+                <small>{isEn ? "Legal entity" : "نام حقوقی"}</small>
+                <strong>Zarman Exchange Pty Ltd</strong>
+              </span>
             </div>
-
-            <div className={styles.factGrid}>
-              <div className={styles.factItem}>
-                <Building2 size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  <small>{isEn ? "Legal entity" : "نام حقوقی"}</small>
-                  <strong>Zarman Exchange Pty Ltd</strong>
-                </span>
-              </div>
-              <div className={styles.factItem}>
-                <ShieldCheck size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  <small>{isEn ? "Registration reference" : "مرجع ثبت"}</small>
-                  <strong>{isEn ? "AUSTRAC register" : "سامانه AUSTRAC"}</strong>
-                </span>
-              </div>
-              <div className={styles.factItem}>
-                <Globe2 size={19} strokeWidth={1.8} aria-hidden="true" />
-                <span>
-                  <small>{isEn ? "Transfer corridor" : "مسیر حواله"}</small>
-                  <strong>{isEn ? "Australia and Iran" : "استرالیا و ایران"}</strong>
-                </span>
-              </div>
+            <div>
+              <ShieldCheck size={26} strokeWidth={1.7} aria-hidden="true" />
+              <span>
+                <small>{isEn ? "Registration reference" : "مرجع ثبت"}</small>
+                <strong>{isEn ? "AUSTRAC register" : "سامانه AUSTRAC"}</strong>
+              </span>
             </div>
-          </header>
+            <div>
+              <Globe2 size={26} strokeWidth={1.7} aria-hidden="true" />
+              <span>
+                <small>{isEn ? "Transfer corridor" : "مسیر حواله"}</small>
+                <strong>{isEn ? "Australia and Iran" : "استرالیا و ایران"}</strong>
+              </span>
+            </div>
+          </div>
 
-          <div className={styles.bodyLayout}>
-            <aside className={styles.companyPanel} aria-label={isEn ? "Company details" : "اطلاعات شرکت"}>
-              <h2 className={styles.panelTitle}>{isEn ? "Company details" : "اطلاعات شرکت"}</h2>
-              <dl>
-                <div>
-                  <dt>{isEn ? "Company" : "شرکت"}</dt>
-                  <dd>Zarman Exchange Pty Ltd</dd>
-                </div>
-                <div>
-                  <dt>ABN</dt>
-                  <dd>70 692 742 957</dd>
-                </div>
-                <div>
-                  <dt>{isEn ? "AUSTRAC registration" : "شماره ثبت AUSTRAC"}</dt>
-                  <dd>100907570</dd>
-                </div>
-                <div>
-                  <dt>{isEn ? "Country" : "کشور"}</dt>
-                  <dd>{isEn ? "Australia" : "استرالیا"}</dd>
-                </div>
-              </dl>
-              <Button
-                href="https://online.apps.austrac.gov.au/rsr/"
-                target="_blank"
-                rel="noopener noreferrer"
-                variant="secondary"
-                size="md"
-                rightIcon={<ExternalLink size={16} />}
-                className={styles.verifyBtn}
-              >
-                {isEn ? "Verify registration" : "بررسی ثبت رسمی"}
-              </Button>
-            </aside>
-
-            <div className={`${styles.content} ${isEn ? styles.contentEn : ""}`}>
+          <div className={styles.content}>
               {isEn ? (
                 <>
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>Who We Are</h2>
                 <p>
                   <strong>Zarman Exchange Pty Ltd</strong> is an Australian-Iranian financial services company focused on coordinating remittances between Australia and Iran. We help individuals, families and businesses understand the information, documents and payment steps involved before they proceed.
@@ -214,35 +169,32 @@ export default async function AboutPage({
                 </p>
                 </section>
 
-                <section className={`${styles.contentSection} ${styles.missionSection}`}>
+                <section className={`${prose.prose} ${prose.split} ${styles.mission}`}>
                 <h2>Our Mission</h2>
                 <p>
                   Our mission is to make cross-border payments easier to understand and manage. We aim to provide clear quotes, practical guidance and responsive support from the initial enquiry through to settlement.
                 </p>
                 </section>
 
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>Regulatory Credentials &amp; Compliance</h2>
                 <p>
                   Use the legal name, ABN and registration reference shown on this page to check Zarman in the official <strong>AUSTRAC</strong> Remittance Sector Register. Registration does not endorse an individual rate or guarantee a transfer outcome. Availability remains subject to the parties, purpose, documents and requirements that apply to each request.
                 </p>
                 </section>
 
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>Support for Common Payment Needs</h2>
                 <p>
                   Our services cover common education, professional, personal and business payment needs. Choose a service to review its intended use, typical information requirements and next steps.
                 </p>
-                <div className={styles.serviceList}>
+                <div className={styles.services}>
                   {serviceCards}
                 </div>
-                <Link href="/en/services" className={styles.allServicesLink}>
-                  View all transfer services
-                  <ArrowRight size={16} strokeWidth={2.4} aria-hidden="true" />
-                </Link>
+                <div className={styles.all}><Button href="/en/services" variant="secondary" size="md">View all transfer services</Button></div>
                 </section>
 
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>Identity Verification (KYC)</h2>
                 <p>
                   Identity verification helps us understand who is making a transfer and why. Complete the checks requested during onboarding and provide updated or additional information when needed. Requirements can vary with the customer, recipient, source of funds, payment purpose and transaction history.
@@ -250,7 +202,7 @@ export default async function AboutPage({
                 <p><Link href="/en/legal/dvs-notice">Read our identity verification collection notice</Link> to understand how verification information is handled.</p>
                 </section>
 
-                <section className={`${styles.contentSection} ${styles.contactSection}`}>
+                <section className={`${prose.prose} ${prose.split} ${styles.contact}`}>
                 <h2>Contact Us</h2>
                 <p>
                   Tell us the amount, transfer direction, payment purpose and any relevant deadline. After an initial review, our team can explain whether the request can be supported, what information is required and what happens next.
@@ -261,7 +213,7 @@ export default async function AboutPage({
                 <p>
                   <Link href="/en/legal/privacy-policy">Privacy policy</Link> · <Link href="/en/legal/dvs-notice">Identity verification collection notice</Link> · <Link href="/en/legal/terms">Terms and conditions</Link>
                 </p>
-                <div className={styles.actionWrapper}>
+                <div className={styles.action}>
                   <Button href="/en/register" variant="primary" size="lg">
                     Create an account
                   </Button>
@@ -270,7 +222,7 @@ export default async function AboutPage({
               </>
             ) : (
               <>
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>زرمان در یک نگاه</h2>
                 <p>
                   <strong>شرکت زرمان اکسچنج (Zarman Exchange Pty Ltd)</strong> یک مجموعه مالی ایرانی–استرالیایی با تمرکز بر هماهنگی حواله میان استرالیا و ایران است. ما به اشخاص، خانواده‌ها و کسب‌وکارها کمک می‌کنیم پیش از اقدام، اطلاعات موردنیاز، مدارک و مراحل پرداخت را بشناسند.
@@ -280,35 +232,32 @@ export default async function AboutPage({
                 </p>
                 </section>
 
-                <section className={`${styles.contentSection} ${styles.missionSection}`}>
+                <section className={`${prose.prose} ${prose.split} ${styles.mission}`}>
                 <h2>مأموریت ما</h2>
                 <p>
                   مأموریت ما ساده‌تر و قابل‌فهم‌تر کردن پرداخت‌های برون‌مرزی است. تلاش می‌کنیم از نخستین استعلام تا تسویه، نرخ و هزینه‌ها را روشن اعلام کنیم، راهنمایی عملی ارائه دهیم و پاسخ‌گو بمانیم.
                 </p>
                 </section>
 
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>اطلاعات ثبت شرکت و الزامات حواله</h2>
                 <p>
                   با نام حقوقی، شماره ABN و شناسه ثبت درج‌شده در این صفحه می‌توانید وضعیت زرمان را در سامانه رسمی ارائه‌دهندگان حواله <strong>AUSTRAC</strong> بررسی کنید. ثبت در این سامانه به معنای تأیید یک نرخ مشخص یا تضمین نتیجه حواله نیست. امکان انجام هر درخواست به طرفین، هدف پرداخت، مدارک و الزامات قابل‌اعمال بستگی دارد.
                 </p>
                 </section>
 
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>پشتیبانی از پرداخت‌های رایج</h2>
                 <p>
                   خدمات زرمان نیازهای متداول تحصیلی، حرفه‌ای، شخصی و تجاری را پوشش می‌دهد. هر خدمت را انتخاب کنید تا کاربرد، اطلاعات معمول موردنیاز و مراحل بعدی آن را ببینید.
                 </p>
-                <div className={styles.serviceList}>
+                <div className={styles.services}>
                   {serviceCards}
                 </div>
-                <Link href="/fa/services" className={styles.allServicesLink}>
-                  مشاهده همه خدمات حواله
-                  <ArrowLeft size={16} strokeWidth={2.4} aria-hidden="true" />
-                </Link>
+                <div className={styles.all}><Button href="/fa/services" variant="secondary" size="md">مشاهده همه خدمات حواله</Button></div>
                 </section>
 
-                <section className={styles.contentSection}>
+                <section className={`${prose.prose} ${prose.split} ${styles.part}`}>
                 <h2>احراز هویت (KYC)</h2>
                 <p>
                   احراز هویت به ما کمک می‌کند هویت فرستنده و هدف پرداخت را بررسی کنیم. در مرحله ثبت‌نام، اطلاعات و مدارک درخواست‌شده را ارائه دهید. بسته به مشتری، گیرنده، منبع وجه، هدف پرداخت و سابقه تراکنش ممکن است اطلاعات تکمیلی یا به‌روز نیز لازم باشد.
@@ -316,7 +265,7 @@ export default async function AboutPage({
                 <p>برای آشنایی با نحوه استفاده از اطلاعات، <Link href="/en/legal/dvs-notice" hrefLang="en">اطلاعیه جمع‌آوری اطلاعات احراز هویت (انگلیسی)</Link> را بخوانید.</p>
                 </section>
 
-                <section className={`${styles.contentSection} ${styles.contactSection}`}>
+                <section className={`${prose.prose} ${prose.split} ${styles.contact}`}>
                 <h2>تماس با ما</h2>
                 <p>
                   مبلغ، مسیر انتقال، هدف پرداخت و مهلت موردنظر را با تیم ما در میان بگذارید. پس از بررسی اولیه، امکان انجام درخواست، اطلاعات لازم و مراحل بعدی به شما اعلام می‌شود.
@@ -327,7 +276,7 @@ export default async function AboutPage({
                 <p>
                   <Link href="/en/legal/privacy-policy" hrefLang="en">حریم خصوصی (انگلیسی)</Link> · <Link href="/en/legal/dvs-notice" hrefLang="en">اطلاعیه احراز هویت (انگلیسی)</Link> · <Link href="/en/legal/terms" hrefLang="en">شرایط استفاده (انگلیسی)</Link>
                 </p>
-                <div className={styles.actionWrapper}>
+                <div className={styles.action}>
                   <Button href="/fa/register" variant="primary" size="lg">
                     ایجاد حساب کاربری
                   </Button>
@@ -335,7 +284,6 @@ export default async function AboutPage({
                 </section>
               </>
             )}
-            </div>
           </div>
         </div>
       </div>
