@@ -1,21 +1,29 @@
+import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
-import Guides from "@/components/ui/Guides/Guides";
-import ServiceRoute from "@/components/ui/ServiceRoute/ServiceRoute";
-import SilkCorner from "@/components/ui/SilkCorner/SilkCorner";
 import { services } from "@/data/services";
 import {
   ArrowLeft,
   ArrowRight,
+  GraduationCap,
+  Stethoscope,
+  Landmark,
   Building2,
-  Route,
+  Globe2,
   ShieldCheck,
 } from "lucide-react";
 import styles from "@/styles/Services.module.css";
 
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, serializeJsonLd } from "@/lib/seo";
+
+const SERVICE_ICONS: Record<string, React.ReactNode> = {
+  "student-remittance": <GraduationCap size={22} strokeWidth={2} />,
+  "healthcare-professional-payments": <Stethoscope size={22} strokeWidth={2} />,
+  "capital-and-asset-transfer": <Landmark size={22} strokeWidth={2} />,
+  "business-payment-infrastructure": <Building2 size={22} strokeWidth={2} />,
+};
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
   const { locale } = await params;
@@ -90,8 +98,8 @@ export default async function ServicesPage({
 
       <Header />
       <section className={styles.section} aria-labelledby="services-heading">
-        <Guides />
-        <SilkCorner />
+        <div className={styles.bgGrid} aria-hidden="true" />
+        <div className={styles.bgGlow} aria-hidden="true" />
 
         <div className={styles.container}>
 
@@ -119,7 +127,7 @@ export default async function ServicesPage({
                 </span>
               </div>
               <div className={styles.factItem}>
-                <Route size={19} strokeWidth={1.8} aria-hidden="true" />
+                <Globe2 size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   <small>{isEn ? "Transfer corridor" : "مسیر حواله"}</small>
                   <strong>{isEn ? "Australia and Iran" : "استرالیا و ایران"}</strong>
@@ -139,13 +147,20 @@ export default async function ServicesPage({
             aria-label={isEn ? "Service listings" : "فهرست خدمات"}
             className={styles.grid}
           >
-            {localeServices.map((service) => (
+            {localeServices.map((service, index) => (
               <article key={service.slug}>
                 <Link
                   href={`/${locale}/services/${service.slug}`}
                   className={styles.card}
                 >
-                  <ServiceRoute slug={service.slug} locale={locale} />
+                  <div className={styles.cardTopline} aria-hidden="true">
+                    <span className={styles.cardIcon}>
+                      {SERVICE_ICONS[service.slug]}
+                    </span>
+                    <span className={styles.cardNumber}>
+                      {formatLocalizedNumber(index + 1, isEn ? "en" : "fa", { minimumIntegerDigits: 2 })}
+                    </span>
+                  </div>
                   <h2 className={styles.cardTitle}>{service.title}</h2>
                   <p className={styles.cardDescription}>{service.description}</p>
                   <span className={styles.cardLink}>

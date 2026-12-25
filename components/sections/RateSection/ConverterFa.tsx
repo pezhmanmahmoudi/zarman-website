@@ -207,7 +207,7 @@ export default function ConverterFa() {
 
         <div className={styles.exchangeIconWrapper}>
           <div className={styles.exchangeLine}></div>
-          <ArrowUpDown className={styles.exchangeIcon} size={24} strokeWidth={1.5} aria-hidden="true" />
+          <ArrowUpDown className={styles.exchangeIcon} strokeWidth={2} aria-hidden="true" />
           <div className={styles.exchangeLine}></div>
         </div>
 
@@ -223,7 +223,7 @@ export default function ConverterFa() {
               </span>
             )}
           </div>
-          <div className={`${styles.fieldGroup} ${styles.receiveField}`}>
+          <div className={styles.fieldGroup}>
             <input
               id="converter-receive-amount"
               type="text"
@@ -258,7 +258,7 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.notesContainer}>
-        <FeeChangeNotice locale={locale} />
+        <FeeChangeNotice locale={locale} tone="plain" />
         <div className={styles.noteItem}>
           <Info size={16} strokeWidth={2} />
           <span>{isEn ? "This is an estimate. Review your final rate, fees and recipient amount before confirming a request." : "این مبلغ برآورد است. نرخ نهایی، کارمزد و مبلغ دریافتی را پیش از تأیید درخواست بررسی کنید."}</span>

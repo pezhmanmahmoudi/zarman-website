@@ -43,15 +43,16 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  padding: 0 var(--space-6);
-  
+  padding: 0 14px;
+  padding-inline-start: 20px;
+
   /* Clear light glass, the same as the hero panel (--glass-* tokens in
      styles/tokens.css): --hdr-glass is the average white of --glass-fill, so at
      the top of the page the bar matches it exactly, and it densifies on scroll.
-     Colours are scoped here; the global dark tokens are untouched. */
-  --hdr-text: #1E2550;         /* same navy as the hero headline */
+     Colours are scoped here. */
+  --hdr-text: #0b1020;         /* the headline ink */
   --hdr-muted: #2e3852;       /* darker grey: the bar is clear glass */
-  --hdr-accent: #1e49e2;       /* brand cobalt */
+  --hdr-accent: #0b1020;
   --hdr-glass: 0.5;
   background: linear-gradient(160deg,
     rgba(255, 255, 255, calc(var(--hdr-glass) + 0.08)),
@@ -60,12 +61,12 @@
   -webkit-backdrop-filter: var(--glass-filter);
 
   border: 1px solid var(--glass-rim);
-  border-radius: var(--radius-lg);
+  border-radius: 999px; /* a pill, like every control on it */
 
   box-shadow:
     var(--glass-highlight),
-    0 10px 30px -12px rgba(30, 73, 226, 0.22), /* soft cobalt-tinted lift, not black */
-    0 1px 2px rgba(30, 37, 80, 0.06);
+    0 14px 34px -18px rgba(11, 16, 32, 0.28),
+    0 1px 2px rgba(11, 16, 32, 0.05);
 
   transition: background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
@@ -104,30 +105,20 @@
   border-color: rgba(255, 255, 255, 1);
   box-shadow:
     var(--glass-highlight),
-    0 16px 40px -12px rgba(30, 73, 226, 0.28),
-    0 1px 2px rgba(30, 37, 80, 0.06);
+    0 16px 38px -18px rgba(11, 16, 32, 0.32),
+    0 1px 2px rgba(11, 16, 32, 0.05);
 }
 
-/* Over a solid colour (set by useHeaderTone: the cobalt panel, the navy footer)
-   the glass closes to near-solid white, so the bar stays light everywhere. */
-html[data-header-tone="dark"] .h-inner {
-  background: rgba(255, 255, 255, 0.96);
-}
-
-/* Secondary button (Login / Logout) on the light glass. */
+/* Secondary button (Login / Logout) on the light glass */
 html .h-inner .h-btn-light {
   color: var(--hdr-text);
   background: #ffffff;
-  border: 1px solid rgba(30, 37, 80, 0.12);
-  box-shadow: 0 4px 12px -6px rgba(30, 37, 80, 0.18);
-  backdrop-filter: none;
+  border: 1px solid #dfe3ea;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 html .h-inner .h-btn-light:hover {
-  color: var(--hdr-accent);
-  background: #ffffff;
-  border-color: rgba(30, 73, 226, 0.35);
-  filter: none;
-  box-shadow: 0 8px 18px -8px rgba(30, 73, 226, 0.35);
+  border-color: #c9cfda;
+  box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.35);
 }
 
 /* Logo */
@@ -140,11 +131,10 @@ html .h-inner .h-btn-light:hover {
 }
 
 .h-logo-img {
-  height: 44px;
-  width: 44px;
+  height: 40px;
+  width: 40px;
   display: block;
   object-fit: contain;
-  filter: drop-shadow(0 4px 10px rgba(30, 73, 226, 0.22));
 }
 
 /* Auth title (dashboard) */
@@ -167,8 +157,8 @@ html .h-inner .h-btn-light:hover {
 /* Links */
 .h-link {
   font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  font-weight: var(--font-weight-bold);
+  font-size: 15.5px;
+  font-weight: var(--font-weight-semibold);
   color: var(--hdr-muted);
   text-decoration: none;
   position: relative;
@@ -185,13 +175,13 @@ html .h-inner .h-btn-light:hover {
   bottom: -2px; /* کمی فاصله بیشتر از متن */
   left: 50%;
   width: 0;
-  height: 2.5px; /* ضخامت استاندارد و مدرن */
-  background-color: var(--color-accent-primary);
+  height: 2px;
+  background-color: var(--hdr-accent);
   transform: translateX(-50%);
   border-radius: var(--radius-pill);
   
   /* انیمیشن نرم و رویایی با منحنی حرکتی کاستوم */
-  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s ease;
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .h-link:hover,
@@ -202,8 +192,6 @@ html .h-inner .h-btn-light:hover {
 .h-link:hover::after,
 .h-link[aria-current="page"]::after {
   width: 100%;
-  /* اضافه کردن یک هاله درخشان (Glow) ظریف به خط آبی */
-  box-shadow: 0 -2px 8px rgba(var(--accent-rgb, 79, 70, 229), 0.5); 
 }
 
 /* Auth wrapper */

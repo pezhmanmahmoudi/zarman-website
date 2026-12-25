@@ -6,27 +6,16 @@
 :root {
   /* =========================================
      1. COLOR SYSTEM (light, Dec 2026)
-     One light world for the public site, matching the hero, rate board and login:
-     white paper, navy ink, cobalt actions, and the sky blue of the wave's edge
-     for bands and tiles. The other colours belong to the silk wave alone, at
-     the top of the page and at its end.
+     The public site speaks the login page's language: white paper, near-black ink,
+     midnight actions, faint solid hairlines. Colour comes from the silk wave only.
      The admin panel and customer dashboard set their own values.
      ========================================= */
 
   /* Backgrounds */
   --color-bg-base: #FFFFFF;           /* Paper - page background */
   --color-bg-surface: #FFFFFF;        /* Cards, panels */
-  --color-bg-surface-hover: #F7F9FD;  /* Interactive row/card hover */
-  --color-bg-mist: #F4F6FB;           /* Alternate bands between sections */
-  --color-bg-footer: #0A1A45;         /* Brand navy, the one dark place (footer) */
-
-  /* Sky: the quiet second colour, for bands behind white cards and for tiles. */
-  --band-sky: #E6F1FD;
-  --tint-sky: #EAF3FE;
-
-  /* Column lines (components/ui/Guides) and every other dashed rule. */
-  --guide-solid: rgba(10, 26, 69, 0.08);
-  --guide-dash: rgba(10, 26, 69, 0.16);
+  --color-bg-surface-hover: #F7F8FA;  /* Interactive row/card hover */
+  --color-bg-mist: #F6F7F9;           /* Alternate bands between sections */
 
   /* Accents (brand cobalt, from the logo tile) */
   --color-accent-primary: #1E49E2;
@@ -45,13 +34,23 @@
   --danger-rgb: 239, 68, 68;
 
   /* Typography Colors */
-  --color-text-primary: #0A1A45;      /* Navy ink - headings, key values */
-  --color-text-secondary: #3B4763;    /* Slate - body text */
-  --color-text-tertiary: #5E6882;     /* Captions, placeholders */
+  --color-text-primary: #0B1020;      /* Ink - headings, key values (same as login) */
+  --color-text-secondary: #474F60;    /* Body text */
+  --color-text-tertiary: #6B7385;     /* Captions, placeholders */
 
   /* Borders & Dividers */
-  --color-border-ghost: rgba(10, 26, 69, 0.09);
-  --color-border-ghost-light: rgba(10, 26, 69, 0.16);
+  --color-border-ghost: rgba(11, 16, 32, 0.09);
+  --color-border-ghost-light: rgba(11, 16, 32, 0.16);
+  --color-guide: rgba(11, 16, 32, 0.075);     /* Page-wide hairline guides (ui/Frame) */
+  --color-guide-mark: rgba(11, 16, 32, 0.32); /* The small + where guides cross */
+
+  /* Actions: the login page's dark pill */
+  --color-midnight: #141A33;
+  --color-midnight-hover: #1F2750;
+
+  /* The login headline's silk ink, for one accent phrase at a time. The angle is
+     mirrored for right-to-left text so it starts cool where reading starts. */
+  --silk-ink: linear-gradient(92deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
 
   /* =========================================
      2. TYPOGRAPHY SYSTEM (Persian-First + English Inter)
@@ -72,6 +71,7 @@
   --text-display-xl: 4.5rem;      /* ~72px - Hero Main */
   --text-display-l: 3.5rem;       /* ~56px - Large impact */
   --text-section-title: 2.75rem;  /* ~44px - H2 Section Titles */
+  --text-headline: clamp(2.125rem, 4.7vw, 4.125rem); /* 34-66px - Home section headlines */
   --text-card-title: 1.75rem;     /* ~28px - H3 Card Titles */
   --text-body-lg: 1.25rem;        /* ~20px - Lead paragraphs / Subtitles */
   --text-body-md: 1.125rem;       /* ~18px - Standard body (پایه جدید متن فارسی) */
@@ -129,8 +129,9 @@
      5. ELEVATION & GLOWS 
      ========================================= */
   
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px 0 rgba(11, 16, 32, 0.06);
   --shadow-md: 0 1px 2px rgba(10, 26, 69, 0.04), 0 8px 24px -12px rgba(10, 26, 69, 0.12);
+  --shadow-float: 0 0 0 1px rgba(11, 16, 32, 0.04), 0 32px 64px -32px rgba(50, 50, 93, 0.38), 0 18px 36px -24px rgba(0, 0, 0, 0.22); /* the login card's lift */
   --highlight-top: none;
   --glow-indigo: none;
 
@@ -167,6 +168,10 @@
   --tracking-en-heading: -0.015em;   /* Slight squeeze for section titles */
   --tracking-en-body: 0em;           /* Natural flow for paragraphs */
   --tracking-en-caption: 0.02em;     /* Let tiny text breathe */
+}
+
+[dir="rtl"] {
+  --silk-ink: linear-gradient(268deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
 }
 
 /* =========================================

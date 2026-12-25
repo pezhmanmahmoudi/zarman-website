@@ -129,8 +129,8 @@ export default async function Home({
         <RateSection />
         <HomeAppPrompt />
         <AboutSection />
-        <TrustStrip locale={locale} />
-        <ServiceSection locale={locale} />
+        <TrustStrip />
+        <ServiceSection />
         <HowItWorks />
         <TestimonialSection locale={locale} />
         <FAQSection locale={locale} />

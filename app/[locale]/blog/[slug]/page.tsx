@@ -5,7 +5,6 @@ import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Building2, CalendarDays, Clock, ExternalLink } from "lucide-react";
-import SilkCorner from "@/components/ui/SilkCorner/SilkCorner";
 import articleStyles from "@/styles/BlogArticle.module.css";
 import { blogPosts, getBlogAlternatePaths } from "@/data/blog-posts";
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, serializeJsonLd } from "@/lib/seo";
@@ -142,7 +141,7 @@ export default async function BlogArticlePage({
 
       <Header />
       <div className={articleStyles.pageWrapper}>
-        <SilkCorner size="small" />
+        <div className={articleStyles.backgroundGrid} aria-hidden="true" />
         <div className={articleStyles.shell}>
 
           <article className={articleStyles.article}>

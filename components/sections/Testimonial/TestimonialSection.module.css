@@ -1,200 +1,44 @@
-/* TestimonialSection.module.css - Infinite Marquee Premium */
+.score { display: flex; flex-direction: column; gap: 10px; padding-bottom: 0.6em; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 16px; }
+.score strong { color: var(--color-text-primary); font-weight: 700; }
+.stars { display: inline-flex; gap: 3px; color: #f5a623; direction: ltr; }
+:global([dir="rtl"]) .stars { flex-direction: row-reverse; align-self: flex-start; }
 
-.section {
-  position: relative;
-  padding: var(--section-pad-major) 0;
-  background-color: var(--color-bg-base);
-  direction: inherit;
-  overflow: hidden;
-}
+.reviews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.reviews[data-count="1"] { grid-template-columns: minmax(0, 640px); }
+.reviews[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.column { display: grid; gap: 20px; }
 
-.container {
-  position: relative;
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-.header { position: relative; }
-
-/* =========================================
-   اسکرول بی‌نهایت و کاروسل
-   ========================================= */
-.carouselMask {
-  position: relative;
-  height: 650px; 
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
-}
-
-.columnsContainer {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
-  height: 100%;
-}
-
-.column {
+.review {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
-}
-
-.track {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.scrollUp { animation: marqueeUp 75s linear infinite; }
-.scrollDown { animation: marqueeDown 75s linear infinite; }
-
-@keyframes marqueeUp {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(calc(-100% - var(--space-6))); }
-}
-
-@keyframes marqueeDown {
-  0% { transform: translateY(calc(-100% - var(--space-6))); }
-  100% { transform: translateY(0); }
-}
-
-/* =========================================
-   طراحی کارت‌ها (Cards UI)
-   ========================================= */
-.card {
   margin: 0;
-  background-color: var(--tint-sky);
-  border-radius: 24px;
-  padding: var(--space-8) var(--space-6);
-  display: flex;
-  flex-direction: column;
-  height: fit-content; 
+  padding: 28px;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.08);
 }
+.quote { margin: 16px 0 26px; }
+.quote p { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 17px; line-height: 1.9; }
+:global([dir="ltr"]) .quote p { line-height: 1.6; }
 
-.cardHeaderFlex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center; 
-  margin-bottom: var(--space-6);
-}
+.author { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+.initial { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: #eceef3; color: var(--color-text-primary); font-family: var(--font-en-stack); font-size: 16px; font-weight: 700; }
+.name { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 15px; font-weight: 600; }
 
-.quoteSvg {
-  width: 28px;
-  height: 28px;
-  color: rgba(30, 73, 226, 0.28); 
-  margin: 0;
-}
-
-.cardRating {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.starFilled { color: #1e49e2; }
-.starEmpty { color: rgba(30, 73, 226, 0.3); }
-
-.textWrap {
-  margin: 0; 
-  flex-grow: 1; 
-  /* 👈 حذف هاردکد 24px */
-  margin-bottom: var(--space-6); 
-}
-
-.text {
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md);
-  line-height: var(--leading-relaxed);
-  margin: 0;
-  text-align: start; 
-}
-
-.authorBox {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  border-top: 1px dashed rgba(30, 73, 226, 0.28);
-  
-  /* 👈 خط جداکننده را به پایین‌ترین حالت ممکن در کارت هل می‌دهد */
-  margin-top: auto; 
-  
-  /* 👈 ایجاد فاصله استاندارد و امن بین آواتار/اسم و خط افقی بالای آن‌ها */
-  padding-top: 24px; 
-  
-  direction: ltr; 
-  justify-content: flex-start; 
-}
-
-.name {
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  font-weight: var(--font-weight-bold);
-  margin: 0;
-  
-  /* 👈 اطمینان از چپ‌چین بودن متن */
-  text-align: left; 
-}
-
-.avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #1e49e2;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-family: "Inter", var(--font-primary); 
-  /* 👈 حذف هاردکدهای وزن و سایز فونت */
-  font-weight: var(--font-weight-bold);
-  font-size: var(--text-body-lg);
-  flex-shrink: 0;
-  text-transform: uppercase;
-}
-
-.authorInfo {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  /* 👈 حذف هاردکد 4px */
-  gap: var(--space-1); 
-}
-
-
-/* ==================
-   Responsive
-   ================== */
-@media (max-width: 1024px) {
-  .columnsContainer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .column:nth-child(3) { display: none; }
-  .carouselMask { height: 600px; }
-}
-
-@media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  .columnsContainer { grid-template-columns: 1fr; }
-  .column:nth-child(2) { display: none; }
-  .carouselMask { height: 500px; }
-  .card { padding: var(--space-6) var(--space-5); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .track { animation: none !important; }
-  .carouselMask { overflow-y: auto; mask-image: none; height: auto; }
-}
-
-@media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  .columnsContainer { grid-template-columns: 1fr; }
-  .column:nth-child(2) { display: none; }
-  .carouselMask { height: 500px; }
-  
-  /* 👈 افزایش پدینگ داخلی کارت‌ها برای جلوگیری از چسبیدگی به لبه‌ها */
-  .card { 
-    /* می‌توانید از var(--space-6) هم استفاده کنید، اما 24px فضای امن‌تری در موبایل می‌دهد */
-    padding: 24px; 
+/* The same columns, side by side to swipe */
+@media (max-width: 1023px) {
+  .column { flex: 0 0 min(340px, 86%); align-content: start; gap: 12px; scroll-snap-align: start; }
+  .reviews {
+    display: flex;
+    gap: 12px;
+    margin: 0 calc(-1 * var(--container-padding));
+    padding: 2px var(--container-padding) 6px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--container-padding);
+    scrollbar-width: none;
   }
+  .reviews::-webkit-scrollbar { display: none; }
+  .review { padding: 24px; }
+  .quote p { font-size: 16px; }
 }

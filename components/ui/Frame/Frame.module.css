@@ -1,0 +1,24 @@
+.frame { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.rule { position: absolute; top: 0; left: 0; right: 0; height: 1px; background: var(--color-guide); }
+
+/* As wide as the page container, so the lines run just outside the content. */
+.cols {
+  position: absolute; top: 0; bottom: 0; left: 0; right: 0;
+  width: calc(100% - 16px); max-width: var(--container-max-width);
+  margin: 0 auto;
+}
+.cols > span { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--color-guide); }
+.start { inset-inline-start: 0; }
+.end { inset-inline-end: 0; }
+
+.cols[data-marks] > span::before {
+  content: "";
+  position: absolute; top: -5px; left: -5px; width: 11px; height: 11px;
+  background:
+    linear-gradient(var(--color-guide-mark), var(--color-guide-mark)) center / 11px 1px no-repeat,
+    linear-gradient(var(--color-guide-mark), var(--color-guide-mark)) center / 1px 11px no-repeat;
+}
+
+@media (max-width: 1023px) {
+  .frame { display: none; }
+}

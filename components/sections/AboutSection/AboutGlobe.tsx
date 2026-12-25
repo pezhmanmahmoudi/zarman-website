@@ -5,22 +5,14 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LANDMASK_BASE64, LANDMASK_COLS, LANDMASK_ROWS } from "./landmask";
 
-const TEHRAN = { lat: 35.6892, lng: 51.389 };
-const SYDNEY = { lat: -33.8688, lng: 151.2093 };
-
-/** Turn that brings the Indian Ocean, and with it both cities, to the front. */
-const VIEW_ROTATION = Math.PI * 0.915;
-const ROUTE_DASHES = 26;
-const TRIP_SECONDS = 5;
-
-/** Point on the arc between the two cities: along the globe, lifted in the middle. */
-function routePoint(from: THREE.Vector3, to: THREE.Vector3, t: number, radius: number) {
-  const angle = from.angleTo(to);
-  const point = from.clone().multiplyScalar(Math.sin((1 - t) * angle))
-    .add(to.clone().multiplyScalar(Math.sin(t * angle)))
-    .divideScalar(Math.sin(angle));
-  return point.setLength(radius * (1 + 0.2 * Math.sin(Math.PI * t)));
-}
+const CITIES = [
+  { name: "Sydney", lat: -33.8688, lng: 151.2093 },
+  { name: "Tehran", lat: 35.6892, lng: 51.3890 },
+  { name: "Dubai", lat: 25.2048, lng: 55.2708 },
+  { name: "London", lat: 51.5074, lng: -0.1278 },
+  { name: "Ottawa", lat: 45.4215, lng: -75.6972 },
+  { name: "Washington D.C.", lat: 38.9072, lng: -77.0369 },
+];
 
 function latLngToVec3(lat: number, lng: number, radius: number) {
   const phi = (90 - lat) * (Math.PI / 180);
@@ -50,6 +42,56 @@ function buildLandmaskDots(radius: number): Float32Array {
   return new Float32Array(positions);
 }
 
+const R = 180;
+
+// Each dot takes its colour from where it stands on screen, so the silk's sweep of
+// colour stays still, like light, while the globe turns under it.
+const DOT_VERTEX = `
+uniform float uSize;
+varying vec2 vAt;
+varying float vFacing;
+void main() {
+  vec4 view = modelViewMatrix * vec4(position, 1.0);
+  vec4 centre = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  vAt = (view.xy - centre.xy) / ${R.toFixed(1)};
+  vFacing = dot(normalize(view.xyz - centre.xyz), normalize(-view.xyz));
+  gl_PointSize = uSize * smoothstep(-0.05, 0.5, vFacing);
+  gl_Position = projectionMatrix * view;
+}`;
+const DOT_FRAGMENT = `
+varying vec2 vAt;
+varying float vFacing;
+vec3 silk(float t) {
+  vec3 cyan = vec3(0.024, 0.714, 0.831), indigo = vec3(0.310, 0.275, 0.898);
+  vec3 fuchsia = vec3(0.753, 0.149, 0.827), rose = vec3(0.984, 0.443, 0.522);
+  if (t < 0.38) return mix(cyan, indigo, smoothstep(0.0, 0.38, t));
+  if (t < 0.72) return mix(indigo, fuchsia, smoothstep(0.38, 0.72, t));
+  return mix(fuchsia, rose, smoothstep(0.72, 1.0, t));
+}
+void main() {
+  if (vFacing < 0.0) discard;
+  vec2 d = gl_PointCoord - 0.5;
+  float disc = 1.0 - smoothstep(0.38, 0.5, length(d));
+  float t = clamp(0.5 + 0.42 * vAt.x - 0.34 * vAt.y, 0.0, 1.0);
+  gl_FragColor = vec4(silk(t), disc * smoothstep(0.0, 0.35, vFacing));
+}`;
+
+/** Points along the great circle from a to b, lifted off the surface in the middle. */
+function buildArc(a: THREE.Vector3, b: THREE.Vector3, lift: number, steps = 96) {
+  const from = a.clone().normalize();
+  const to = b.clone().normalize();
+  const angle = from.angleTo(to);
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const p = from.clone().multiplyScalar(Math.sin((1 - t) * angle))
+      .add(to.clone().multiplyScalar(Math.sin(t * angle)))
+      .divideScalar(Math.sin(angle));
+    points.push(p.multiplyScalar(R + 1 + lift * Math.sin(Math.PI * t)));
+  }
+  return new THREE.CatmullRomCurve3(points);
+}
+
 export default function AboutGlobe() {
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
@@ -63,15 +105,12 @@ export default function AboutGlobe() {
     let controls: OrbitControls | null = null;
 
     let sphere: THREE.Mesh | null = null;
+    let courier: THREE.Mesh | null = null;
+    let route: THREE.CatmullRomCurve3 | null = null;
     let dots: THREE.Points | null = null;
     let cityGroup: THREE.Group | null = null;
 
     let pulseMeshes: THREE.Mesh[] = [];
-    let traveller: THREE.Mesh | null = null;
-    let routeAt: ((t: number) => THREE.Vector3) | null = null;
-    let elapsed = 0;
-    let lastFrame = 0;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let raf: number | null = null;
     const runningRef = { current: false };
@@ -92,26 +131,20 @@ export default function AboutGlobe() {
       if (runningRef.current) return;
       runningRef.current = true;
 
-      lastFrame = 0;
       const tick = (now: number) => {
         if (!runningRef.current) return;
 
+        // Sway gently around the Sydney–Tehran route instead of spinning it out of view.
+        if (controls) controls.autoRotateSpeed = 0.75 * Math.cos(now / 9000);
         controls?.update();
-        if (!still) elapsed += lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
-        lastFrame = now;
 
-        // The globe sways instead of spinning, so both countries stay in view.
-        const turn = VIEW_ROTATION + Math.sin(elapsed * 0.3) * 0.12;
-        for (const part of [sphere, dots, cityGroup]) if (part) part.rotation.y = turn;
-
-        // Out and back again: transfers go both ways.
-        if (traveller && routeAt) {
-          const trip = (elapsed / TRIP_SECONDS) % 2;
-          const t = trip < 1 ? trip : 2 - trip;
-          traveller.position.copy(routeAt(0.5 - 0.5 * Math.cos(Math.PI * t)));
+        if (courier && route) {
+          const t = (now / 5200) % 1.25; // a short pause after each arrival
+          courier.visible = t <= 1;
+          if (t <= 1) courier.position.copy(route.getPoint(t));
         }
 
-        for (const m of still ? [] : pulseMeshes) {
+        for (const m of pulseMeshes) {
           m.scale.addScalar(0.015);
           const mat = m.material as THREE.MeshBasicMaterial;
           mat.opacity -= 0.01;
@@ -127,6 +160,9 @@ export default function AboutGlobe() {
 
       raf = requestAnimationFrame(tick);
     };
+
+    // One dot is about 0.42% of the globe's box, at any size and pixel density.
+    const dotSize = () => Math.max(1.6, container.clientHeight * 0.0052) * Math.min(window.devicePixelRatio, 2);
 
     // Resize (throttled via rAF)
     let resizeRaf: number | null = null;
@@ -144,6 +180,7 @@ export default function AboutGlobe() {
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+        if (dots) (dots.material as THREE.ShaderMaterial).uniforms.uSize.value = dotSize();
       });
     };
 
@@ -153,9 +190,8 @@ export default function AboutGlobe() {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(container.clientWidth, container.clientHeight, false);
-      renderer.sortObjects = false;
-      // The canvas holds 2x pixels on sharp screens; pin its box to the wrapper,
-      // or the globe shows at twice its size there.
+      // setSize(…, false) leaves the element's own size alone; without this it is drawn
+      // at its pixel size, twice too large on phones and Retina screens.
       Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
       container.appendChild(renderer.domElement);
 
@@ -167,7 +203,13 @@ export default function AboutGlobe() {
         1,
         3000
       );
-      camera.position.set(20, 100, 540);
+      // Look at the route from its southern side, so the arc shows its full curve with
+      // Sydney lower right and Tehran upper left.
+      const sydney = latLngToVec3(CITIES[0].lat, CITIES[0].lng, 1);
+      const tehran = latLngToVec3(CITIES[1].lat, CITIES[1].lng, 1);
+      const side = new THREE.Vector3().crossVectors(sydney, tehran).normalize();
+      if (side.y > 0) side.negate();
+      camera.position.copy(sydney.add(tehran).normalize().addScaledVector(side, 0.32).normalize().multiplyScalar(560));
       camera.lookAt(0, 0, 0);
 
       scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -178,6 +220,7 @@ export default function AboutGlobe() {
       controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.05;
+      controls.autoRotate = true;
       controls.enableZoom = false;
 
       const isLargeScreen = window.innerWidth > 900;
@@ -187,53 +230,62 @@ export default function AboutGlobe() {
         renderer.domElement.style.touchAction = "none";
       }
 
-      const R = 180;
-
+      // White in the middle, a breath of blue at the rim: enough to read as a ball.
       sphere = new THREE.Mesh(
         new THREE.SphereGeometry(R - 0.5, 64, 64),
-        new THREE.MeshBasicMaterial({ color: 0x173bc4, transparent: true, opacity: 0.96 })
-      );
-      sphere.renderOrder = 1;
-      scene.add(sphere);
-
-      const dotPositions = buildLandmaskDots(R + 0.8);
-
-      const dotGeom = new THREE.BufferGeometry();
-      dotGeom.setAttribute("position", new THREE.BufferAttribute(dotPositions, 3));
-
-      dots = new THREE.Points(
-        dotGeom,
-        new THREE.PointsMaterial({
-          color: 0xa9c4ff,
-          size: 2.0,
-          transparent: true,
-          opacity: 0.95,
-          depthTest: false,
+        new THREE.ShaderMaterial({
+          vertexShader: `
+varying float vFacing;
+void main() {
+  vec4 view = modelViewMatrix * vec4(position, 1.0);
+  vFacing = dot(normalize(normalMatrix * normal), normalize(-view.xyz));
+  gl_Position = projectionMatrix * view;
+}`,
+          fragmentShader: `
+varying float vFacing;
+void main() {
+  float rim = pow(1.0 - clamp(vFacing, 0.0, 1.0), 2.2);
+  gl_FragColor = vec4(mix(vec3(1.0), vec3(0.90, 0.925, 0.985), rim), 1.0);
+}`,
         })
       );
-      dots.renderOrder = 0;
+      scene.add(sphere);
+
+      const dotGeom = new THREE.BufferGeometry();
+      dotGeom.setAttribute("position", new THREE.BufferAttribute(buildLandmaskDots(R + 0.8), 3));
+      dots = new THREE.Points(
+        dotGeom,
+        new THREE.ShaderMaterial({
+          uniforms: { uSize: { value: dotSize() } },
+          vertexShader: DOT_VERTEX,
+          fragmentShader: DOT_FRAGMENT,
+          transparent: true,
+          depthWrite: false,
+        })
+      );
       scene.add(dots);
 
       cityGroup = new THREE.Group();
-      cityGroup.renderOrder = 2;
       scene.add(cityGroup);
 
       pulseMeshes = [];
 
-      [TEHRAN, SYDNEY].forEach((city) => {
+      CITIES.forEach((city, index) => {
         const pos = latLngToVec3(city.lat, city.lng, R + 1.2);
 
         const cityDot = new THREE.Mesh(
-          new THREE.SphereGeometry(5, 20, 20),
-          new THREE.MeshBasicMaterial({ color: 0xffffff })
+          new THREE.SphereGeometry(index < 2 ? 3.6 : 2, 20, 20),
+          new THREE.MeshBasicMaterial({ color: 0x0b1020 })
         );
         cityDot.position.copy(pos);
         cityGroup!.add(cityDot);
 
+        // Only the two ends of the route send out a pulse.
+        if (index > 1) return;
         const ring = new THREE.Mesh(
-          new THREE.RingGeometry(5, 12, 40),
+          new THREE.RingGeometry(5, 7, 48),
           new THREE.MeshBasicMaterial({
-            color: 0x8fdcf5,
+            color: 0x4f46e5,
             transparent: true,
             side: THREE.DoubleSide,
             opacity: 1,
@@ -245,26 +297,28 @@ export default function AboutGlobe() {
         pulseMeshes.push(ring);
       });
 
-      // The route itself, as a row of short dashes.
-      const from = latLngToVec3(TEHRAN.lat, TEHRAN.lng, R);
-      const to = latLngToVec3(SYDNEY.lat, SYDNEY.lng, R);
-      routeAt = (t) => routePoint(from, to, t, R + 1.2);
-      const dashMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      for (let i = 0; i < ROUTE_DASHES; i++) {
-        const start = (i + 0.22) / ROUTE_DASHES;
-        const points = [0, 0.5, 1].map((part) => routeAt!(start + (part * 0.56) / ROUTE_DASHES));
-        cityGroup.add(new THREE.Mesh(
-          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 4, 1.3, 6, false),
-          dashMaterial
-        ));
-      }
-
-      traveller = new THREE.Mesh(
-        new THREE.SphereGeometry(5, 20, 20),
-        new THREE.MeshBasicMaterial({ color: 0x8fdcf5 })
+      route = buildArc(
+        latLngToVec3(CITIES[0].lat, CITIES[0].lng, R),
+        latLngToVec3(CITIES[1].lat, CITIES[1].lng, R),
+        46
       );
-      traveller.position.copy(routeAt(0));
-      cityGroup.add(traveller);
+      const tube = new THREE.TubeGeometry(route, 128, 1.15, 10, false);
+      const stops = ["#c026d3", "#4f46e5", "#06b6d4"].map((c) => new THREE.Color(c));
+      const uv = tube.getAttribute("uv");
+      const colours = new Float32Array(uv.count * 3);
+      for (let i = 0; i < uv.count; i++) {
+        const t = uv.getX(i) * 2;
+        const c = stops[Math.min(1, Math.floor(t))].clone().lerp(stops[Math.min(2, Math.floor(t) + 1)], t - Math.floor(t));
+        colours.set([c.r, c.g, c.b], i * 3);
+      }
+      tube.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+      cityGroup.add(new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ vertexColors: true })));
+
+      courier = new THREE.Mesh(
+        new THREE.SphereGeometry(3.2, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0x0b1020 })
+      );
+      cityGroup.add(courier);
 
       readyRef.current = true;
 

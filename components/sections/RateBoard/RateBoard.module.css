@@ -140,10 +140,21 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  /* One colour for up and down: which one is good depends on whether the
-     visitor is buying or selling, so the arrow says it and the colour does not judge. */
-  background: rgba(30, 73, 226, 0.1);
-  color: #1a3fc6;
+}
+
+.change[data-dir="up"] {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.change[data-dir="down"] {
+  background: rgba(244, 63, 94, 0.12);
+  color: #be123c;
+}
+
+.change[data-dir="flat"] {
+  background: rgba(100, 116, 139, 0.12);
+  color: #475569;
 }
 
 .hint {

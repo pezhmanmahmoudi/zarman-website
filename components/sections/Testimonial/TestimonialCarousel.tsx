@@ -1,17 +1,8 @@
-"use client";
-
-import { formatLocalizedNumber } from "@/lib/numbers";
-
-import { useRef } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Star } from "lucide-react";
-import Guides from "@/components/ui/Guides/Guides";
-import SectionHeading from "@/components/ui/SectionHeading/SectionHeading";
+import Frame from "@/components/ui/Frame/Frame";
+import shared from "@/components/ui/Section/Section.module.css";
+import { formatLocalizedNumber } from "@/lib/numbers";
 import styles from "./TestimonialSection.module.css";
-
-if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
 export interface Review {
   name: string;
@@ -19,85 +10,66 @@ export interface Review {
   rating: number;
 }
 
-const QuoteIcon = () => (
-  <svg className={styles.quoteSvg} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <path d="M10 11C10 13.2091 8.20914 15 6 15C3.79086 15 2 13.2091 2 11V7H6C8.20914 7 10 8.79086 10 11ZM22 11C22 13.2091 20.2091 15 18 15C15.7909 15 14 13.2091 14 11V7H18C20.2091 7 22 8.79086 22 11Z" fill="currentColor" />
-  </svg>
+const Stars = ({ value, size }: { value: number; size: number }) => (
+  <span className={styles.stars}>
+    {[1, 2, 3, 4, 5].map((star) => (
+      <Star key={star} size={size} strokeWidth={1.5} fill={star <= value ? "currentColor" : "none"} aria-hidden="true" />
+    ))}
+  </span>
 );
 
-const ReviewCard = ({ review }: { review: Review }) => (
-  <figure className={styles.card}>
-    <div className={styles.cardHeaderFlex}>
-      <div className={styles.cardRating}>
-        {[1, 2, 3, 4, 5].map((star) => (
-          <Star key={star} size={16} fill={star <= review.rating ? "currentColor" : "none"} className={star <= review.rating ? styles.starFilled : styles.starEmpty} />
-        ))}
-      </div>
-      <QuoteIcon />
-    </div>
+const COLUMNS = 3;
 
-    <blockquote className={styles.textWrap}>
-        <p className={styles.text} dir="auto">{review.text}</p>
-    </blockquote>
+/** Shares the reviews out so the columns end at about the same height, newest first in each. */
+function toColumns(reviews: Review[]) {
+  const items = reviews.map((review, order) => ({ review, order, height: 5 + Math.ceil(review.text.length / 38) }));
+  const columns = Array.from({ length: Math.min(COLUMNS, items.length) }, () => ({ height: 0, items: [] as typeof items }));
+  for (const item of [...items].sort((a, b) => b.height - a.height)) {
+    const shortest = columns.reduce((min, column) => (column.height < min.height ? column : min));
+    shortest.items.push(item);
+    shortest.height += item.height;
+  }
+  for (const column of columns) column.items.sort((a, b) => a.order - b.order);
+  return columns.map((column) => column.items).sort((a, b) => a[0].order - b[0].order);
+}
 
-    <figcaption className={styles.authorBox}>
-      <div className={styles.avatar} aria-hidden="true">
-        {review.name.charAt(0).toUpperCase()}
-      </div>
-
-      <div className={styles.authorInfo}>
-        <h4 className={styles.name} dir="auto">{review.name}</h4>
-      </div>
-    </figcaption>
-  </figure>
-);
-
+/** Every approved review, once: columns side by side, which phones swipe through. */
 export default function TestimonialCarousel({ locale, reviews }: { locale: string; reviews: Review[] }) {
-  const sectionRef = useRef<HTMLElement | null>(null);
   const isEn = locale === "en";
-  const stats = {
-    avg: reviews.length ? Number((reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)) : 0,
-    total: reviews.length,
-  };
-  const rotate = (arr: Review[], by: number) => [...arr.slice(by), ...arr.slice(0, by)];
-  const offset = Math.max(1, Math.floor(reviews.length / 3));
-  const col1 = reviews;
-  const col2 = rotate(reviews, offset);
-  const col3 = rotate(reviews, offset * 2);
-
-  useGSAP(() => {
-    const el = sectionRef.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.8 }, scrollTrigger: { trigger: el, start: "top 75%" } });
-    tl.fromTo(`.${styles.header}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 })
-      .fromTo(`.${styles.carouselMask}`, { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 1.2 }, "-=0.4");
-  }, { scope: sectionRef });
+  const total = reviews.length;
+  const avg = total ? Number((reviews.reduce((sum, review) => sum + review.rating, 0) / total).toFixed(1)) : 0;
 
   return (
-    <section className={styles.section} ref={sectionRef} aria-labelledby="test-title">
-      <Guides />
-      <div className={styles.container}>
-        <SectionHeading id="test-title" className={styles.header} title={isEn ? "Trust we've built." : "اعتمادی که ساخته‌ایم."}>
-          {isEn
-            ? `${stats.avg.toLocaleString("en-AU")} out of 5, based on ${stats.total.toLocaleString("en-AU")} customer reviews.`
-            : `${formatLocalizedNumber(stats.avg, "fa")} از ۵، بر اساس ${formatLocalizedNumber(stats.total, "fa")} نظر ثبت‌شدهٔ مشتریان.`}
-        </SectionHeading>
-
-        <div className={styles.carouselMask}>
-          <div className={styles.columnsContainer}>
-            <div className={styles.column}>
-              <div className={`${styles.track} ${styles.scrollUp}`}>{col1.map((r, i) => <ReviewCard key={`c1-a-${i}`} review={r} />)}</div>
-              <div className={`${styles.track} ${styles.scrollUp}`} aria-hidden="true">{col1.map((r, i) => <ReviewCard key={`c1-b-${i}`} review={r} />)}</div>
-            </div>
-            <div className={styles.column} aria-hidden="true">
-              <div className={`${styles.track} ${styles.scrollDown}`}>{col2.map((r, i) => <ReviewCard key={`c2-a-${i}`} review={r} />)}</div>
-              <div className={`${styles.track} ${styles.scrollDown}`} aria-hidden="true">{col2.map((r, i) => <ReviewCard key={`c2-b-${i}`} review={r} />)}</div>
-            </div>
-            <div className={styles.column} aria-hidden="true">
-              <div className={`${styles.track} ${styles.scrollUp}`}>{col3.map((r, i) => <ReviewCard key={`c3-a-${i}`} review={r} />)}</div>
-              <div className={`${styles.track} ${styles.scrollUp}`} aria-hidden="true">{col3.map((r, i) => <ReviewCard key={`c3-b-${i}`} review={r} />)}</div>
-            </div>
+    <section className={shared.section} aria-labelledby="test-title">
+      <Frame />
+      <div className={shared.container}>
+        <div className={shared.head}>
+          <h2 id="test-title" className={shared.title}>{isEn ? "Trust We've Built" : "اعتمادی که ساخته‌ایم"}</h2>
+          <div className={styles.score}>
+            <Stars value={Math.round(avg)} size={22} />
+            <span>
+              {isEn
+                ? <><strong>{avg.toLocaleString("en-AU")} out of 5</strong> (based on {total.toLocaleString("en-AU")} reviews)</>
+                : <><strong>{formatLocalizedNumber(avg, "fa")} از ۵</strong> (بر اساس {formatLocalizedNumber(total, "fa")} نظر ثبت شده)</>}
+            </span>
           </div>
+        </div>
+
+        <div className={styles.reviews} data-count={Math.min(total, COLUMNS)}>
+          {toColumns(reviews).map((column) => (
+            <div key={column[0].order} className={styles.column}>
+              {column.map(({ review, order }) => (
+                <figure key={order} className={styles.review}>
+                  <Stars value={review.rating} size={16} />
+                  <blockquote className={styles.quote}><p dir="auto">{review.text}</p></blockquote>
+                  <figcaption className={styles.author}>
+                    <span className={styles.initial} aria-hidden="true">{review.name.charAt(0).toUpperCase()}</span>
+                    <h4 className={styles.name} dir="auto">{review.name}</h4>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          ))}
         </div>
       </div>
     </section>

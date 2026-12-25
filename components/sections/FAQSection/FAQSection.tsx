@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, type MouseEvent } from "react";
 import Link from "next/link";
-import Guides from "@/components/ui/Guides/Guides";
 import { getFaqItems } from "@/data/faq";
+import Frame from "@/components/ui/Frame/Frame";
+import shared from "@/components/ui/Section/Section.module.css";
 import styles from "./FAQSection.module.css";
 
 type DisclosureMotion = { animation: Animation; expanded: boolean; finish: () => void };
@@ -14,16 +15,9 @@ export default function FAQSection({ locale }: { locale: string }) {
   const sectionRef = useRef<HTMLElement>(null);
   const disclosureMotions = useRef(new Map<HTMLDetailsElement, DisclosureMotion>());
 
-  // Someone who asks for less motion halfway gets the end state at once.
   useEffect(() => {
     const disclosures = disclosureMotions.current;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const finishDisclosures = () => disclosures.forEach((motion) => motion.finish());
-    reducedMotion.addEventListener("change", finishDisclosures);
-    return () => {
-      reducedMotion.removeEventListener("change", finishDisclosures);
-      finishDisclosures();
-    };
+    return () => disclosures.forEach((motion) => motion.finish());
   }, []);
 
   function setExpanded(details: HTMLDetailsElement, expanded: boolean) {
@@ -68,12 +62,12 @@ export default function FAQSection({ locale }: { locale: string }) {
   }
 
   return (
-    <section ref={sectionRef} id="faq" className={styles.section} aria-labelledby="faq-title">
-      <Guides />
-      <div className={styles.container}>
+    <section ref={sectionRef} id="faq" className={`${shared.section} ${shared.mist}`} aria-labelledby="faq-title">
+      <Frame />
+      <div className={`${shared.container} ${styles.layout}`}>
         <div className={styles.header}>
-          <h2 id="faq-title" className={styles.title}>
-            {isEn ? "Frequently asked questions" : "سوالات متداول"}
+          <h2 id="faq-title" className={shared.title}>
+            {isEn ? "Frequently Asked Questions" : "سوالات متداول"}
           </h2>
         </div>
 

@@ -8,17 +8,6 @@
   overflow: hidden;
   isolation: isolate;
   min-height: clamp(680px, 90dvh, 880px);
-  /* The hero is a light section on an otherwise dark site: re-point the
-     semantic tokens so every child picks up light-theme colours. */
-  --color-bg-base: #ffffff;
-  --color-bg-surface: #ffffff;
-  --color-bg-surface-hover: #f8fafc;
-  --color-text-primary: #0a1a45; /* brand navy, cobalt hue */
-  --color-text-secondary: #475569;
-  --color-text-tertiary: #64748b;
-  --color-border-ghost: rgba(15, 23, 42, 0.08);
-  --color-border-ghost-light: rgba(15, 23, 42, 0.14);
-  --color-accent-secondary: #1e49e2; /* brand cobalt, the logo tile */
   color-scheme: light;
   background-color: #ffffff;
   color: var(--color-text-primary);
@@ -119,7 +108,7 @@
 /* Content Styles */
 .content {
   text-align: start;
-  max-width: 640px;
+  max-width: 700px;
   order: 1; /* تعیین جایگاه اول در دسکتاپ */
 }
 
@@ -136,18 +125,24 @@
 .title {
   margin: 0 0 var(--space-4);
   font-family: var(--font-primary);
-  font-size: var(--text-display-xl);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
+  font-size: clamp(2.5rem, 5.1vw, 4.75rem);
+  line-height: 1.32;
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
   position: relative;
   z-index: 20;
 }
+:global([dir="ltr"]) .title { font-weight: 750; line-height: 1.02; letter-spacing: -0.045em; }
 
+/* The login headline's silk ink */
 .titleAccent {
-  color: var(--color-accent-secondary);
+  display: inline-block;
+  background: var(--silk-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
+:global([dir="ltr"]) .titleAccent { padding: 0 0.04em 0.12em 0; }
 
 .titleAccentEn {
   font-size: 0.82em;
@@ -171,8 +166,7 @@
 }
 
 .infoIcon {
-  color: #547feb;
-  opacity: 0.95;
+  color: #6b7385;
   width: 11px !important;
   height: 11px !important;
   max-width: 11px !important;
@@ -278,12 +272,12 @@
   margin: 0 0 var(--space-8);
   font-family: var(--font-primary);
   color: var(--color-text-secondary);
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-  max-width: 90%;
+  font-size: 18px;
+  line-height: 1.95;
+  max-width: 30em;
   position: relative;
   z-index: 10;
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
 }
 
 .actions {
@@ -299,20 +293,6 @@
   font-family: var(--font-primary) !important;
 }
 
-/* The shared secondary button is styled for dark surfaces; give it a light outline here. */
-.hero .btnSecondary {
-  color: #1e49e2;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(30, 73, 226, 0.28);
-  box-shadow: 0 8px 20px -14px rgba(30, 41, 99, 0.35);
-}
-
-.hero .btnSecondary:hover {
-  color: #1233b1;
-  background: #ffffff;
-  border-color: rgba(30, 73, 226, 0.5);
-  box-shadow: 0 16px 32px -18px rgba(30, 41, 99, 0.45);
-}
 
 .meta {
   display: flex;
@@ -681,15 +661,6 @@
   }
 }
 
-/* Solid brand colours, no blend modes: the text keeps its own colour over the
-   wave instead of mixing with it (Dec 2026). */
-.hero .titleAccent {
-  color: #1e49e2;
-}
-
-.hero .subtitle {
-  color: #3b4763;
-}
 
 /* Single-column layouts put the copy over the silk. The copy sits on clear,
    Apple-style frosted glass: light enough to see the wave move behind it, with a
@@ -713,6 +684,12 @@
 
   .hero .subtitle {
     color: #2e3852;
+  }
+
+  /* Over the moving silk a gradient would melt into it: one solid colour here. */
+  .hero .titleAccent {
+    background: none;
+    color: #1e49e2;
   }
 
 }

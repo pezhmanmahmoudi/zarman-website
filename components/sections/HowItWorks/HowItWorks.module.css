@@ -1,125 +1,44 @@
-/* HowItWorks.module.css: four stops on one dashed line, drawn once as it comes into view. */
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--color-border-ghost); }
 
-.section {
-  position: relative;
-  padding: var(--section-pad-major) 0;
-  background-color: var(--band-sky);
-}
+.step { display: flex; flex-direction: column; padding: 40px 28px 8px; border-inline-start: 1px solid var(--color-border-ghost); }
+.step:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.step:last-child { padding-inline-end: 0; }
 
-.container {
-  position: relative;
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step {
-  position: relative;
-  padding-inline: 20px 28px;
-  font-family: var(--font-primary);
-}
-
-/* The line from this stop to the next one. */
-.step:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  top: 27px;
-  inset-inline: 90px -6px;
-  height: 2px;
-  background: repeating-linear-gradient(to left, #1e49e2 0 7px, transparent 7px 14px);
-  clip-path: inset(0 0 0 0);
-}
-
-:global([dir="ltr"]) .step:not(:last-child)::before {
-  background: repeating-linear-gradient(to right, #1e49e2 0 7px, transparent 7px 14px);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .step:not(:last-child)::before {
-    transition: clip-path 0.7s cubic-bezier(0.45, 0, 0.25, 1);
-  }
-  .step:nth-child(2)::before { transition-delay: 0.6s; }
-  .step:nth-child(3)::before { transition-delay: 1.2s; }
-
-  .steps:not([data-drawn]) .step::before { clip-path: inset(0 0 0 100%); }
-  :global([dir="ltr"]) .steps:not([data-drawn]) .step::before { clip-path: inset(0 100% 0 0); }
-}
-
+/* The clock face of the login page: huge tabular digits, the quiet part in grey. */
 .number {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: var(--space-6);
-  border-radius: 18px;
-  background: #ffffff;
-  box-shadow: 0 10px 24px -14px rgba(10, 26, 69, 0.4);
-  color: #1e49e2;
-  font-size: 1.5rem;
-  font-weight: var(--font-weight-bold);
-  line-height: 1;
-}
-
-/* The last stop is the arrival. */
-.step:last-child .number { background: #1e49e2; color: #ffffff; }
-
-.stepTitle {
-  margin: 0 0 var(--space-3);
   color: var(--color-text-primary);
-  font-size: var(--text-body-md);
-  font-weight: var(--font-weight-bold);
-  line-height: 1.6;
+  font-family: var(--font-en-stack);
+  font-size: clamp(56px, 6vw, 88px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  align-self: flex-start;
+}
+.number i { color: #b4bac6; font-style: normal; }
+
+.name { margin: 56px 0 12px; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 21px; font-weight: 700; line-height: 1.5; }
+:global([dir="ltr"]) .name { line-height: 1.25; letter-spacing: -0.025em; }
+.text { margin: 0; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 15px; line-height: 1.95; }
+:global([dir="ltr"]) .text { line-height: 1.65; }
+
+@media (max-width: 1023px) {
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step { padding: 32px 28px 40px; }
+  .step:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; }
+  .step:nth-child(even) { padding-inline-end: 0; }
+  .step:nth-child(n + 3) { border-top: 1px solid var(--color-border-ghost); }
+  .name { margin-top: 32px; }
 }
 
-.stepText {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-medium);
-  line-height: 1.95;
-}
-
-@media (max-width: 1024px) {
-  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-12); }
-  .step:nth-child(2)::before { display: none; }
-  .stepText { font-size: var(--text-body-sm); }
-}
-
-/* Phones: the same line, running down beside the words. */
 @media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  .steps { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
-  .step { padding: 8px 0 40px; padding-inline-start: 68px; }
-  .step:last-child { padding-bottom: 0; }
-  .number {
-    position: absolute;
-    top: 0;
-    inset-inline-start: 0;
-    width: 48px;
-    height: 48px;
-    margin: 0;
-    border-radius: 16px;
-    font-size: 1.25rem;
-  }
-  .step:not(:last-child)::before,
-  :global([dir="ltr"]) .step:not(:last-child)::before {
-    display: block;
-    top: 56px;
-    bottom: 8px;
-    inset-inline: 23px auto;
-    width: 2px;
-    height: auto;
-    background: repeating-linear-gradient(to bottom, #1e49e2 0 7px, transparent 7px 14px);
-  }
-  .steps:not([data-drawn]) .step::before,
-  :global([dir="ltr"]) .steps:not([data-drawn]) .step::before { clip-path: none; }
+  /* Phones: the number stands beside its step. */
+  .steps { grid-template-columns: minmax(0, 1fr); }
+  .step,
+  .step:nth-child(n) { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px 12px; padding: 28px 0; border-inline-start: 0; border-top: 0; border-bottom: 1px solid var(--color-border-ghost); }
+  .step:last-child { border-bottom: 0; padding-bottom: 0; }
+  .number { grid-row: 1 / span 2; font-size: 48px; line-height: 1; }
+  .name { margin: 4px 0 0; font-size: 19px; }
 }

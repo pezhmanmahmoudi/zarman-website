@@ -14,7 +14,7 @@ export default function HeaderAuth({ className = "" }: { className?: string }) {
   const { signOut, signingOut, signOutError } = useSignOut();
 
   return (
-    <header className={`h-header ${className}`} role="banner" data-site-header="">
+    <header className={`h-header ${className}`} role="banner">
       <a className="h-skip" href="#main-content">
         {t.nav.skipToContent}
       </a>

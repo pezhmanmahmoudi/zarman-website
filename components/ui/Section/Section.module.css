@@ -1,14 +1,60 @@
+/* Shared rhythm of the home page's sections: one container, one headline scale. */
+
 .section {
-  width: 100%;
   position: relative;
+  padding: var(--section-pad-major) 0;
+  background: var(--color-bg-base);
+  direction: inherit;
+}
+.mist { background: var(--color-bg-mist); }
+
+.container {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: var(--container-max-width);
+  margin: 0 auto;
+  padding: 0 var(--container-padding);
 }
 
-.major {
-  padding-top: var(--section-pad-major);
-  padding-bottom: var(--section-pad-major);
+.title {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-primary);
+  font-size: var(--text-headline);
+  font-weight: 700;
+  line-height: 1.28;
+  text-wrap: balance;
 }
+/* Latin letters carry the login headline's tight, heavy setting. */
+:global([dir="ltr"]) .title { font-weight: 750; line-height: 1.02; letter-spacing: -0.045em; }
 
-.compact {
-  padding-top: var(--section-pad-compact);
-  padding-bottom: var(--section-pad-compact);
+.lead {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-primary);
+  font-size: var(--text-body-md);
+  font-weight: 400;
+  line-height: 1.95;
+  text-wrap: pretty;
+}
+:global([dir="ltr"]) .lead { line-height: 1.6; }
+
+/* Headline at the start, its supporting text at the end, on one baseline. */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 24px 64px;
+  margin-bottom: 64px;
+}
+.head .lead { padding-bottom: 0.5em; }
+.head .title:only-child { grid-column: 1 / -1; max-width: 18em; }
+
+@media (max-width: 1023px) {
+  .head { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 40px; }
+  .head .lead { padding-bottom: 0; }
+}
+@media (max-width: 768px) {
+  .head { margin-bottom: 32px; }
 }

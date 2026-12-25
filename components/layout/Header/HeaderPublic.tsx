@@ -22,7 +22,7 @@ export default function HeaderPublic({
   const navItems = getCrawlablePublicNavItems(locale);
 
   return (
-    <header className={className} role="banner" data-site-header="">
+    <header className={className} role="banner">
       <a className="h-skip" href="#main-content">
         {t.nav.skipToContent}
       </a>

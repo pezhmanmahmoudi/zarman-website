@@ -15,6 +15,7 @@ import {
   WHATSAPP_MESSAGE_TRANSFER_HELP,
 } from "@/lib/constants/contact";
 import MessageStrip from "@/components/sections/MessageStrip/MessageStrip";
+import Frame from "@/components/ui/Frame/Frame";
 import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import WorldClocks from "./WorldClocks";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
@@ -119,6 +120,8 @@ export default function Hero() {
         <SilkWave mirror={!isEn} portraitStretch={0.75} />
       </div>
 
+      <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
+
       <div className={styles.container}>
         <div className={styles.layout}>
 
@@ -175,7 +178,7 @@ export default function Hero() {
               <Button href={`/${locale}/register`} variant="primary" size="md" className={styles.btn}>
                 {isEn ? "Get Started" : "شروع ثبت‌نام"}
               </Button>
-              <Button href={whatsappUrl} variant="secondary" size="md" className={`${styles.btn} ${styles.btnSecondary}`} target="_blank" rel="noopener noreferrer">
+              <Button href={whatsappUrl} variant="secondary" size="md" className={styles.btn} target="_blank" rel="noopener noreferrer">
                 {isEn ? "Contact Us" : "تماس با ما"}
               </Button>
             </div>

@@ -161,7 +161,7 @@ export default function MobHeader({
 
   const header = (
     <>
-      <div ref={rootRef} data-site-header="" className={`${styles.headerPill} ${open ? styles.headerPillActive : ""}`}>
+      <div ref={rootRef} className={`${styles.headerPill} ${open ? styles.headerPillActive : ""}`}>
         <a className="h-skip" href="#main-content">{t.nav.skipToContent}</a>
         <div className={`${styles.headerContent} ${isEn ? styles.headerContentLtr : styles.headerContentRtl}`}>
           <button

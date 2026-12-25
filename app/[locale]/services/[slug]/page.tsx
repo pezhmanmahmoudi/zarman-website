@@ -4,9 +4,6 @@ import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import Guides from "@/components/ui/Guides/Guides";
-import ServiceRoute from "@/components/ui/ServiceRoute/ServiceRoute";
-import SilkCorner from "@/components/ui/SilkCorner/SilkCorner";
 import { services } from "@/data/services";
 import styles from "@/styles/Services.module.css";
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, serializeJsonLd } from "@/lib/seo";
@@ -100,8 +97,8 @@ export default async function ServicePage({
       />
       <Header />
       <section className={styles.section} aria-labelledby="service-heading">
-        <Guides intro />
-        <SilkCorner />
+        <div className={styles.bgGrid} aria-hidden="true" />
+        <div className={styles.bgGlow} aria-hidden="true" />
 
         <div className={styles.articleContainer}>
 
@@ -113,9 +110,6 @@ export default async function ServicePage({
                   <h1 id="service-heading" className={styles.articleTitle}>{service.h1}</h1>
                 </div>
                 <p className={styles.articleSubtitle}>{service.description}</p>
-              </div>
-              <div className={styles.articleRoute}>
-                <ServiceRoute slug={slug} locale={locale} />
               </div>
             </header>
 

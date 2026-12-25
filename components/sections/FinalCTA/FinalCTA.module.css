@@ -1,74 +1,80 @@
-/* FinalCTA.module.css - Zarman Premium Standard */
+.section { position: relative; overflow: hidden; isolation: isolate; background: #ffffff; direction: inherit; }
+.wave { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 
-.section {
-  padding: var(--section-pad-major) 0;
-  background-color: var(--color-bg-base);
-  direction: inherit;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 448px;
+  align-items: center;
+  gap: 72px;
+  min-height: 760px;
+  padding-block: 120px;
 }
 
-.container {
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-/* The wave closes the page the way it opens it: silk on one side, the words on
-   the clear side next to it. */
-.card {
-  position: relative;
-  border-radius: 32px;
-  overflow: hidden;
-  padding: var(--space-16) clamp(var(--space-8), 5vw, 72px);
-  background: #ffffff url("/images/silk/landscape-rtl.webp") left top / 74% auto no-repeat;
-  box-shadow: 0 30px 70px -44px rgba(10, 26, 69, 0.4), 0 0 0 1px rgba(10, 26, 69, 0.08);
-}
-
-:global([dir="ltr"]) .card {
-  background-image: url("/images/silk/landscape.webp");
-  background-position: right top;
-}
-
-.header { max-width: 500px; }
+/* Headline and card stand apart on a large screen, together on one pane on a phone. */
+.pane { display: contents; }
 
 .title {
+  margin: 0;
   color: var(--color-text-primary);
   font-family: var(--font-primary);
-  /* 👈 هاردکد Clamp کاملاً پاک شد و توکن جایگزین گردید */
-  font-size: var(--text-section-title);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--space-4) 0;
+  font-size: clamp(2.5rem, 5.6vw, 5rem);
+  font-weight: 700;
+  line-height: 1.32;
 }
-
-.subtitle {
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  /* 👈 سایز متعادل شد */
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-  margin: 0 0 var(--space-8) 0;
-   font-weight: var(--font-weight-semibold);
+:global([dir="ltr"]) .title { font-weight: 750; line-height: 1; letter-spacing: -0.045em; }
+.ink {
+  display: block;
+  background: var(--silk-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
+:global([dir="ltr"]) .ink { padding-bottom: 0.12em; }
+.ink > span { white-space: nowrap; }
 
-.actions {
+.card {
   display: flex;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 28px;
+  padding: 34px;
+  border-radius: 28px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(22px) saturate(160%) brightness(1.08);
+  backdrop-filter: blur(22px) saturate(160%) brightness(1.08);
+  box-shadow: var(--glass-highlight), var(--shadow-float);
 }
+.text { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 18px; font-weight: 500; line-height: 2; }
+:global([dir="ltr"]) .text { line-height: 1.6; }
+.actions { display: flex; flex-direction: column; gap: 12px; }
 
-/* Phones: the silk covers the top of the card and the words sit under it. */
-@media (max-width: 900px) {
-  .card,
-  :global([dir="ltr"]) .card {
-    padding: 236px var(--space-6) var(--space-8);
-    background-size: min(118%, 640px) auto;
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; }
+}
+@media (max-width: 1023px) {
+  /* Like login on a phone: everything on one pane of glass over the full silk. */
+  .layout { display: flex; flex-direction: column; justify-content: center; min-height: 620px; padding-block: 72px; }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
+    padding: 34px 28px 24px;
+    border-radius: 28px;
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(22px) saturate(150%) brightness(1.08);
+    backdrop-filter: blur(22px) saturate(150%) brightness(1.08);
+    box-shadow: var(--glass-highlight), var(--shadow-float);
   }
-  .header { max-width: none; }
+  .card { padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .ink { background: none; color: inherit; }
 }
-
 @media (max-width: 768px) {
-  .actions { flex-direction: column; width: 100%; }
-  .actions > * { width: 100%; }
+  .layout { min-height: 560px; padding-block: 56px; padding-inline: 16px; }
+  .pane { padding: 28px 16px 16px; border-radius: 26px; }
+  .title,
+  .text { padding-inline: 8px; }
+  .title { font-size: 2.375rem; }
+  .text { font-size: 16px; }
 }

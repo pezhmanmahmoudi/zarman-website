@@ -1,3 +1,4 @@
+import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
@@ -7,17 +8,15 @@ import {
   ArrowRight,
   Building2,
   ExternalLink,
+  Globe2,
   GraduationCap,
   Landmark,
-  Route,
   ShieldCheck,
   Stethoscope,
   type LucideIcon,
 } from "lucide-react";
 import styles from "@/styles/AboutEditorial.module.css";
 import Button from "@/components/ui/Button/Button";
-import Guides from "@/components/ui/Guides/Guides";
-import SilkCorner from "@/components/ui/SilkCorner/SilkCorner";
 import { services } from "@/data/services";
 
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, websiteId, serializeJsonLd } from "@/lib/seo";
@@ -49,14 +48,20 @@ export default async function AboutPage({
   const isEn = locale === "en";
   const localeServices = services.filter((service) => service.locale === locale);
   const ServiceArrow = isEn ? ArrowRight : ArrowLeft;
-  const serviceCards = localeServices.map((service) => {
+  const serviceCards = localeServices.map((service, index) => {
     const Icon = SERVICE_ICONS[service.slug] ?? Building2;
+    const number = formatLocalizedNumber(index + 1, isEn ? "en" : "fa", {
+      minimumIntegerDigits: 2,
+    });
 
     return (
       <article key={service.slug}>
         <Link href={`/${locale}/services/${service.slug}`} className={styles.serviceItem}>
-          <span className={styles.serviceIcon} aria-hidden="true">
-            <Icon size={24} strokeWidth={1.6} />
+          <span className={styles.serviceTopline} aria-hidden="true">
+            <span className={styles.serviceIcon}>
+              <Icon size={20} strokeWidth={1.8} />
+            </span>
+            <span className={styles.serviceNumber}>{number}</span>
           </span>
           <h3>{service.title}</h3>
           <p>{service.description}</p>
@@ -119,8 +124,7 @@ export default async function AboutPage({
 
       <Header />
       <div className={styles.pageWrapper}>
-        <Guides intro />
-        <SilkCorner />
+        <div className={styles.backgroundGrid} aria-hidden="true" />
         <div className={styles.shell}>
 
           <header className={styles.hero}>
@@ -154,7 +158,7 @@ export default async function AboutPage({
                 </span>
               </div>
               <div className={styles.factItem}>
-                <Route size={19} strokeWidth={1.8} aria-hidden="true" />
+                <Globe2 size={19} strokeWidth={1.8} aria-hidden="true" />
                 <span>
                   <small>{isEn ? "Transfer corridor" : "مسیر حواله"}</small>
                   <strong>{isEn ? "Australia and Iran" : "استرالیا و ایران"}</strong>

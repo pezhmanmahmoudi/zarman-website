@@ -14,14 +14,15 @@ export default function Footer() {
     <footer className={styles.footer} aria-label={isEn ? "Website footer" : "پاورقی سایت"}>
       <div className={styles.container}>
         
-        {/* بخش بالایی: برند و معرفی (وسط‌چین) */}
+        <div className={styles.top}>
+        {/* برند و معرفی */}
         <div className={styles.brandSection}>
           <Link href={`/${locale}`} aria-label={isEn ? "Zarman Exchange home" : "صفحه اصلی صرافی زرمان"} className={styles.logoLink}>
             <Image
               src="/images/brand/zarman-mark.svg"
               alt=""
-              width={72}
-              height={72}
+              width={44}
+              height={44}
               className={styles.logoImg}
             />
             <span className={styles.logoName}>{isEn ? "Zarman Exchange" : "صرافی زرمان"}</span>
@@ -37,7 +38,7 @@ export default function Footer() {
           </p>
         </div>
 
-        {/* بخش میانی: لینک‌ها (سه ستون وسط‌چین) */}
+        {/* لینک‌ها (سه ستون) */}
         <div className={styles.linksGrid}>
           
           {/* ستون اول: دسترسی سریع */}
@@ -89,6 +90,7 @@ export default function Footer() {
             </ul>
           </div>
 
+        </div>
         </div>
 
         {/* بخش اطلاعات حقوقی و سلب مسئولیت (جدید) */}
