@@ -107,7 +107,8 @@ out vec4 colour;
 void main() {
   vec4 mirror = textureLod(uBridge, vec2(vAcross, vUp.x), vFar) * 0.42 + textureLod(uBridge, vec2(vAcross, vUp.y), vFar) * 0.33 + textureLod(uBridge, vec2(vAcross, vUp.z), vFar) * 0.24;
   vec2 off = (vAcross - uLights.xy) * uWide;
-  float sheen = vTint.w + 0.3 * dot(uLights.zw, 1.0 / (1.0 + 16.0 * off * off));
+  off = 1.0 / (1.0 + 9.0 * off * off);
+  float sheen = vTint.w * (1.0 + 2.2 * dot(uLights.zw, off * off));
   colour = (mirror + vec4(vTint.rgb * sheen, sheen) * (1.0 - mirror.a)) * vShown;
 }`,
 ];
@@ -246,7 +247,7 @@ function wake(spot: HTMLCanvasElement, picture: HTMLCanvasElement, view: View, [
   pen.globalCompositeOperation = "copy";
   pen.drawImage(picture, left, top, size, size, 0, 0, size, size);
   const soft = pen.createRadialGradient(r, r, 0, r, r, r);
-  for (const [at, a] of [[0, 0.7], [0.35, 0.5], [0.7, 0.14], [1, 0]]) soft.addColorStop(at, `rgb(0 0 0 / ${a})`);
+  for (const [at, a] of [[0, 1], [0.4, 0.72], [0.75, 0.18], [1, 0]]) soft.addColorStop(at, `rgb(0 0 0 / ${a * (light ? 0.7 : 1)})`);
   pen.globalCompositeOperation = "destination-in";
   pen.fillStyle = soft;
   pen.fillRect(0, 0, size, size);
