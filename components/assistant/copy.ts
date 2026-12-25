@@ -91,6 +91,12 @@ const RATES: Pair[] = [
   ["نرخ شخصی‌سازی‌شده چیست؟", "What is a personalised rate?"],
 ];
 
+const DASHBOARD: Pair[] = [
+  ["انجام یک انتقال معمولاً چقدر طول می‌کشد؟", "How long does a transfer usually take?"],
+  ["پس از تأیید نرخ، چه مدت برای پرداخت فرصت دارم؟", "After I accept a quote, how long do I have to pay?"],
+  ["برای ثبت درخواست تازه چه مدارکی لازم است؟", "What do I need for a new request?"],
+];
+
 const ABOUT: Pair[] = [
   ["زرمان در کجا ثبت شده است؟", "Where is Zarman registered?"],
   ["احراز هویت چگونه انجام می‌شود؟", "How does identity verification work?"],
@@ -132,6 +138,7 @@ export function suggestionsFor(pathname: string, locale: string): string[] {
   let pairs = GENERAL;
   if (section === "rates") pairs = RATES;
   else if (section === "about") pairs = ABOUT;
+  else if (section === "dashboard") pairs = DASHBOARD;
   else if (section === "services" && slug) pairs = SERVICE[slug] ?? OTHER_SERVICE;
   return pairs.map(([faText, enText]) => (locale === "en" ? enText : faText));
 }

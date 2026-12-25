@@ -37,10 +37,15 @@ export function assistantEffort(): Effort {
   return value === "medium" || value === "high" ? value : "low";
 }
 
-/** Pages where the corner button stays away: the account area and the sign-in pages keep their own design. */
-const HIDDEN_SECTIONS = ["dashboard", "login", "register", "forgot-password", "reset-password", "auth", "lottie-preview"];
+/** Sign-in pages keep their own design: no assistant there at all. */
+const OFF_SECTIONS = ["login", "register", "forgot-password", "reset-password", "auth", "lottie-preview"];
+/** The account area opens the assistant from its own button (the dashboard footer), not from the corner. */
+const INLINE_SECTIONS = ["dashboard"];
 
-export function assistantHiddenOn(pathname: string): boolean {
+export type AssistantPlacement = "corner" | "inline" | "off";
+
+export function assistantPlacement(pathname: string): AssistantPlacement {
   const section = pathname.split("/")[2] ?? "";
-  return HIDDEN_SECTIONS.includes(section);
+  if (OFF_SECTIONS.includes(section)) return "off";
+  return INLINE_SECTIONS.includes(section) ? "inline" : "corner";
 }

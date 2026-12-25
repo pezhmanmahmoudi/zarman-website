@@ -41,6 +41,7 @@ export function pageTitle(path: string): string | undefined {
   const names: Record<string, [string, string]> = {
     "": ["صفحهٔ اصلی", "Home page"], rates: ["نرخ دلار استرالیا", "AUD rate"], services: ["خدمات", "Services"],
     about: ["دربارهٔ زرمان", "About Zarman"], blog: ["راهنماها", "Guides"], legal: ["صفحه‌های حقوقی", "Legal pages"],
+    dashboard: ["داشبورد حساب کاربری", "Account dashboard"],
   };
   const name = names[section ?? ""];
   return name ? name[locale === "fa" ? 0 : 1] : undefined;

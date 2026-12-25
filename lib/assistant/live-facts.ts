@@ -132,6 +132,9 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
     );
   }
 
+  if (/^\/(fa|en)\/dashboard(\/|$)/.test(page.path)) {
+    lines.push("- The visitor is signed in and using their dashboard. You still cannot see their account, requests, balances or documents: for the status or details of one of their requests, tell them to open that request in their dashboard or message support.");
+  }
   lines.push(`- The visitor is reading this page: ${page.path}${page.title ? ` («${page.title}»)` : ""}. Use it to understand short questions such as "how much does this cost?"`);
   return lines.join("\n");
 }

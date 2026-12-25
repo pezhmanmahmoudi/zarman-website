@@ -184,6 +184,7 @@ for (const locale of ["en", "fa"]) {
     const { DashboardShell } = shell.load("components/dashboard/DashboardShell.tsx");
     const { DashboardReveal } = shell.load("components/dashboard/dashboard-ui.tsx");
     const { DashboardMotionProvider } = shell.load("components/dashboard/DashboardMotion.tsx");
+    const DashboardAssistantButton = shell.load("components/assistant/DashboardAssistantButton.tsx").default;
     const child = React.createElement(DashboardReveal, null, React.createElement("span", { "data-private-value": true }, "1,234 AUD"));
     const renderShell = () => shell.render(DashboardShell, { children: child });
     const headerProps = () => elements(renderShell(), node => node.type === HeaderMarker)[0].props;
@@ -213,9 +214,12 @@ for (const locale of ["en", "fa"]) {
     assert.match(html, locale === "fa" ? /زرمان؛ راهکاری هوشمند برای تبادل ارز/ : /Zarman; The smart way to exchange currency/);
     assert.match(html, locale === "fa" ? /دستیار هوشمند زرمان \(به‌زودی\)/ : /Zarman Assistant \(Coming soon\)/);
     const footer = elements(renderShell(), node => node.type === "footer")[0];
-    const assistant = elements(footer, node => node.type === "button")[0];
-    assert.equal(assistant.props.disabled, true);
-    assert.match(assistant.props.className, /w-full.*sm:w-auto/);
+    // With the assistant off (no API key), the footer keeps the disabled "coming soon" button.
+    const assistant = elements(footer, node => node.type === DashboardAssistantButton)[0];
+    assert.equal(assistant.props.locale, locale);
+    const assistantHtml = renderToStaticMarkup(assistant);
+    assert.match(assistantHtml, /<button[^>]*disabled=""/);
+    assert.match(assistantHtml, /w-full.*sm:w-auto/);
     assert.match(footer.props.children.props.className, /flex-col.*sm:flex-row/);
     assert.match(html, /1,234 AUD/);
     assert.match(html, /data-private-value="true"/);

@@ -9,7 +9,8 @@
   position: fixed;
   z-index: 9000;
   bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px));
-  inset-inline-end: 24px;
+  /* Persian: bottom right; English: bottom left (the side a reader starts from). */
+  inset-inline-start: 24px;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -34,9 +35,13 @@
 .launcher:focus-visible { outline: 2px solid #3848f5; outline-offset: 3px; }
 .launcherOrb,
 .avatar,
-.askOrb { flex-shrink: 0; border-radius: 50%; background: url("/images/silk/orb-small.webp") 50% 50% / cover no-repeat; }
+.askOrb,
+.dashboardOrb { flex-shrink: 0; border-radius: 50%; background: url("/images/silk/orb-small.webp") 50% 50% / cover no-repeat; }
 .launcherOrb { width: 40px; height: 40px; }
 .launcherText { padding-bottom: 1px; }
+.dashboardOrb { width: 22px; height: 22px; }
+.dashboardButton { transition: color 0.2s ease, border-color 0.2s ease; }
+.dashboardButton:focus-visible { outline: 2px solid #3848f5; outline-offset: 2px; }
 /* Past the top of the page: the orb alone, in a midnight circle. */
 .launcher[data-compact="true"] { padding-inline: 8px; }
 .launcher[data-compact="true"] .launcherText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -47,7 +52,7 @@
   position: fixed;
   z-index: 9500;
   bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px));
-  inset-inline-end: 24px;
+  inset-inline-start: 24px;
   display: flex;
   flex-direction: column;
   width: min(424px, calc(100vw - 32px));
@@ -58,10 +63,10 @@
   font-family: var(--font-primary);
   box-shadow: 0 50px 100px -30px rgba(20, 26, 51, 0.55), 0 0 0 1px rgba(11, 16, 32, 0.06);
   overflow: hidden;
-  transform-origin: bottom right;
+  transform-origin: bottom left;
   animation: rise 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-.panel[dir="rtl"] { transform-origin: bottom left; }
+.panel[dir="rtl"] { transform-origin: bottom right; }
 .panel[hidden] { display: none; }
 
 .head {
@@ -292,13 +297,14 @@
   .retry:hover { border-color: rgba(67, 56, 224, 0.35); background: var(--color-tint); color: var(--color-action-hover); }
   .support a:hover { background: var(--color-tint); color: var(--color-action-hover); }
   .link:hover { color: var(--color-action-hover); text-decoration-color: currentColor; }
+  .dashboardButton:hover { border-color: rgba(67, 56, 224, 0.4); color: #4338e0; }
 }
 
 /* Phones: the window fills the screen and follows the keyboard. */
 @media (max-width: 640px) {
   /* On phones the button is always the orb alone, so it never covers the page's words. */
   .launcher,
-  .launcher[data-compact="true"] { inset-inline-end: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px)); height: 52px; padding-inline: 6px; }
+  .launcher[data-compact="true"] { inset-inline-start: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px)); height: 52px; padding-inline: 6px; }
   .launcherText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .panel {
     z-index: 10005;

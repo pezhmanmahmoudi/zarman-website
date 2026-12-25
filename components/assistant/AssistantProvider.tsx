@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { assistantHiddenOn } from "@/lib/assistant/config";
+import { assistantPlacement } from "@/lib/assistant/config";
 import { assistantCopy } from "./copy";
 import styles from "./Assistant.module.css";
 
@@ -41,7 +41,8 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   const [mounted, setMounted] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const [ready, setReady] = useState(false);
-  const hidden = assistantHiddenOn(pathname);
+  const placement = assistantPlacement(pathname);
+  const hidden = placement === "off";
 
   // The corner button waits until the page is idle, so it never competes with the first paint.
   useEffect(() => {
@@ -77,7 +78,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
     };
   }, [enabled, ready]);
 
-  // Leaving for the account area or the sign-in pages closes the window.
+  // Leaving for the sign-in pages closes the window.
   const [wasHidden, setWasHidden] = useState(hidden);
   if (hidden !== wasHidden) {
     setWasHidden(hidden);
@@ -98,7 +99,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   return (
     <AssistantContext.Provider value={value}>
       {children}
-      {enabled && !hidden && ready && !open && (
+      {enabled && placement === "corner" && ready && !open && (
         <button
           type="button"
           className={styles.launcher}
