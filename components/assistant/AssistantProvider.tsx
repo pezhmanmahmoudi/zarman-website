@@ -2,9 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { assistantPlacement } from "@/lib/assistant/config";
 import { assistantCopy } from "./copy";
+import { isPhone } from "./phone";
 import styles from "./Assistant.module.css";
 
 const loadPanel = () => import("./AssistantPanel");
@@ -41,6 +42,11 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   const [mounted, setMounted] = useState(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const [ready, setReady] = useState(false);
+  /** An answer arrived while the window was closed. */
+  const [unread, setUnread] = useState(false);
+  const openNow = useRef(false);
+  const launcher = useRef<HTMLButtonElement>(null);
+  const opener = useRef<Element | null>(null);
   const placement = assistantPlacement(pathname);
   const hidden = placement === "off";
 
@@ -78,20 +84,35 @@ export default function AssistantProvider({ locale, enabled, children }: { local
     };
   }, [enabled, ready]);
 
-  // Leaving for the sign-in pages closes the window.
-  const [wasHidden, setWasHidden] = useState(hidden);
-  if (hidden !== wasHidden) {
-    setWasHidden(hidden);
-    if (hidden) setOpen(false);
+  // Leaving for the sign-in pages closes the window, and so does any other page on a phone, where the window covers it.
+  const [shownPath, setShownPath] = useState(pathname);
+  if (pathname !== shownPath) {
+    setShownPath(pathname);
+    if (open && (hidden || isPhone())) setOpen(false);
   }
 
   const ask = useCallback((text?: string) => {
     if (!enabled) return;
+    if (!openNow.current) opener.current = document.activeElement;
     setMounted(true);
     setOpen(true);
+    setUnread(false);
     const trimmed = text?.trim();
     if (trimmed) setQuestion({ text: trimmed, id: Date.now() });
   }, [enabled]);
+
+  const close = useCallback(() => setOpen(false), []);
+  const onAnswer = useCallback(() => { if (!openNow.current) setUnread(true); }, []);
+
+  // Closing the window hands the keyboard back to where it was, or to the corner button.
+  useEffect(() => {
+    if (open) { openNow.current = true; return; }
+    if (!openNow.current) return;
+    openNow.current = false;
+    const from = opener.current;
+    const back = from instanceof HTMLButtonElement && from.isConnected ? from : launcher.current;
+    back?.focus({ preventScroll: true });
+  }, [open]);
 
   const value = useMemo(() => ({ enabled, locale, ask, prefetch }), [enabled, locale, ask]);
   const copy = assistantCopy(locale);
@@ -101,30 +122,34 @@ export default function AssistantProvider({ locale, enabled, children }: { local
       {children}
       {enabled && !hidden && ready && !open && (
         <button
+          ref={launcher}
           type="button"
           className={styles.launcher}
           onClick={() => ask()}
           onPointerEnter={prefetch}
           onFocus={prefetch}
           onTouchStart={prefetch}
-          aria-label={copy.launcherLabel}
+          aria-label={unread ? `${copy.launcherLabel} (${copy.launcherReady})` : copy.launcherLabel}
           aria-haspopup="dialog"
           data-compact={compact ? "true" : "false"}
           data-placement={placement}
-          title={compact ? copy.launcher : undefined}
+          data-unread={unread || undefined}
+          title={compact ? (unread ? copy.launcherReady : copy.launcher) : undefined}
           data-analytics="assistant-open"
         >
           <span className={styles.launcherOrb} aria-hidden="true" />
-          <span className={styles.launcherText}>{copy.launcher}</span>
+          <span className={styles.launcherText}>{unread ? copy.launcherReady : copy.launcher}</span>
         </button>
       )}
       {enabled && mounted && (
         <AssistantPanel
+          key={locale}
           locale={locale}
           pathname={pathname}
           open={open && !hidden}
           question={question}
-          onClose={() => setOpen(false)}
+          onClose={close}
+          onAnswer={onAnswer}
         />
       )}
     </AssistantContext.Provider>

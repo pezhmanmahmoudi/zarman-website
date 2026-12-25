@@ -14,10 +14,10 @@ export const DEFAULT_ASSISTANT_MODEL = "claude-opus-5-6";
 export const ASSISTANT_LIMITS = {
   /** Characters in one visitor message (the input box stops at this length too). */
   messageChars: 1000,
-  /** Visitor messages in one conversation before the window asks for a fresh one. */
-  userTurns: 12,
-  /** Characters of the whole history the browser may send back. */
-  historyChars: 24_000,
+  /** Earlier questions, each with its answer, that go along with a new one. Older ones stay in the window only. */
+  historyTurns: 8,
+  /** Characters of those earlier turns; the oldest drop out first. */
+  historyChars: 16_000,
   /** Characters of one earlier answer kept in the history. */
   answerChars: 4_000,
 } as const;

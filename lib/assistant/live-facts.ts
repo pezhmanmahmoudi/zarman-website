@@ -65,8 +65,31 @@ function sydneyNow(now: Date) {
   return { weekday: get("weekday"), date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")), minute: get("minute") };
 }
 
-function tehranTime(now: Date): string {
-  return new Intl.DateTimeFormat("en-AU", { timeZone: "Asia/Tehran", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+/** Weekday, Iranian and Gregorian date, and time in Tehran: visitors name dates in either calendar. */
+function tehranNow(now: Date): string {
+  const time = new Intl.DateTimeFormat("en-AU", { timeZone: "Asia/Tehran", weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  const date = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "Asia/Tehran", day: "numeric", month: "long", year: "numeric" }).format(now);
+  return `${time} (${date})`;
+}
+
+/** When the published rates last changed, in the words a visitor can use. */
+function rateTime(lastUpdated: string | null): string {
+  const time = lastUpdated ? new Date(lastUpdated) : null;
+  if (!time || Number.isNaN(time.getTime())) return "at an unknown time";
+  const syd = sydneyNow(time);
+  return `${syd.weekday} ${syd.date}, ${String(syd.hour).padStart(2, "0")}:${syd.minute} Sydney time`;
+}
+
+/** The next day the team works after today, looking two weeks ahead. */
+function nextOpening(service: PublicRequestSettings, today: string): string | null {
+  for (let ahead = 1; ahead <= 14; ahead += 1) {
+    const day = new Date(Date.parse(`${today}T12:00:00Z`) + ahead * 86_400_000);
+    const date = day.toISOString().slice(0, 10);
+    if (service.business_days.includes(day.getUTCDay()) && !service.holidays.includes(date)) {
+      return `${DAYS[day.getUTCDay()]} ${date} at ${service.opening_hour}:00 Sydney time`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -80,11 +103,11 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
   const syd = sydneyNow(now);
   const lines: string[] = ["# Live facts (from Zarman's admin settings at the time of this question; they override any number in the knowledge base)"];
 
-  lines.push(`- Now in Sydney: ${syd.weekday} ${syd.date}, ${String(syd.hour).padStart(2, "0")}:${syd.minute}. Now in Tehran: ${tehranTime(now)}.`);
+  lines.push(`- Now in Sydney: ${syd.weekday} ${syd.date}, ${String(syd.hour).padStart(2, "0")}:${syd.minute}. Now in Tehran: ${tehranNow(now)}.`);
 
   if (rates.buyAUD && rates.sellAUD) {
     lines.push(
-      `- Published rates, last updated ${rates.lastUpdated ?? "unknown"} (UTC):`,
+      `- Published rates, last updated ${rateTime(rates.lastUpdated)}:`,
       `  - Australia to Iran (customer pays AUD, recipient gets toman): 1 AUD = ${money(rates.buyAUD)} toman. On the rate board this is «خرید دلار استرالیا» / "Buy AUD" (Zarman buys the dollars).`,
       `  - Iran to Australia (customer pays toman, recipient gets AUD): 1 AUD = ${money(rates.sellAUD)} toman. On the rate board this is «فروش دلار استرالیا» / "Sell AUD" (Zarman sells the dollars).`,
       "  - These are the public rates. The final rate is fixed in the dashboard quote before the customer confirms; rates can change during the day.",
@@ -119,11 +142,13 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
     const days = service.business_days.map((day) => DAYS[day]).join(", ");
     const today = new Date(`${syd.date}T12:00:00Z`).getUTCDay();
     const holiday = service.holidays.includes(syd.date);
-    const open = !holiday && service.business_days.includes(today) && syd.hour >= service.opening_hour && syd.hour < service.closing_hour;
+    const workday = !holiday && service.business_days.includes(today);
+    const open = workday && syd.hour >= service.opening_hour && syd.hour < service.closing_hour;
+    const opens = open ? null : workday && syd.hour < service.opening_hour ? `today at ${service.opening_hour}:00 Sydney time` : nextOpening(service, syd.date);
     const coming = service.holidays.filter((day) => day >= syd.date).slice(0, 5);
     lines.push(
       `- Online requests: ${service.enabled ? "open" : "paused right now"}.`,
-      `- Business hours (Sydney time): ${days}, ${service.opening_hour}:00 to ${service.closing_hour}:00.${coming.length ? ` Closed on: ${coming.join(", ")}.` : ""} Right now Zarman is ${open ? "within" : "outside"} business hours. Requests can be submitted online at any time; processing times count business hours.`,
+      `- Business hours (Sydney time): ${days}, ${service.opening_hour}:00 to ${service.closing_hour}:00.${coming.length ? ` Closed on: ${coming.join(", ")}.` : ""} Right now Zarman is ${open ? "within" : "outside"} business hours${opens ? `; it opens again ${opens}` : ""}. Requests can be submitted online at any time; processing times count business hours.`,
       `- Estimated processing time shown to customers: about ${hours(service.standard_minutes)} of business hours. Not a guarantee.`,
       `- A quote (پیش‌فاکتور) stays valid for ${hours(service.quote_minutes)}. After approval the customer has ${hours(service.funding_minutes)} to pay. Processing starts only once the money has actually arrived in Zarman's account (a bank receipt alone is not proof of cleared funds). Payments from an Australian account are usually quick, but a first payment or a bank's security check can take ${hours(service.australian_clearance_minutes)} or more. Toman payments, in and out, follow the Iranian banks' Paya and Satna cycles, banking hours and holidays.`,
       service.priority_enabled

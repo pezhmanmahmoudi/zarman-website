@@ -8,7 +8,7 @@ import {
 } from "./attribution";
 
 /** The custom events the site sends to Vercel Web Analytics (Analytics > Events). */
-export type SiteEvent = "Signup" | "Transfer request" | "Contact click" | "Assistant question";
+export type SiteEvent = "Signup" | "Transfer request" | "Contact click" | "Assistant question" | "Assistant feedback";
 type EventProps = Record<string, string | number | boolean | null>;
 
 function cookies(): string {

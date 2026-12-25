@@ -1,7 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
+import { ASSISTANT_LIMITS } from "@/lib/assistant/config";
 import { useAssistant } from "./AssistantProvider";
 import { assistantCopy, suggestionsFor } from "./copy";
 import styles from "./Assistant.module.css";
@@ -20,6 +21,7 @@ export default function AskAssistant({ variant, className }: Props) {
   const { enabled, locale, ask, prefetch } = useAssistant();
   const pathname = usePathname() ?? `/${locale}`;
   const [value, setValue] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const id = useId();
   if (!enabled) return null;
 
@@ -30,7 +32,7 @@ export default function AskAssistant({ variant, className }: Props) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!value.trim()) return;
+    if (!value.trim()) { input.current?.focus(); return; }
     ask(value);
     setValue("");
   };
@@ -42,21 +44,23 @@ export default function AskAssistant({ variant, className }: Props) {
       <form className={styles.askForm} onSubmit={submit} aria-labelledby={`${id}-title`}>
         <span className={styles.askOrb} aria-hidden="true" />
         <input
+          ref={input}
           className={styles.askInput}
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder={copy.ask.placeholder}
           aria-label={copy.ask.placeholder}
-          maxLength={1000}
+          maxLength={ASSISTANT_LIMITS.messageChars}
           enterKeyHint="send"
-          dir="auto"
+          // An empty box follows the page, so the hint starts where typing will.
+          dir={value ? "auto" : undefined}
         />
         <button type="submit" className={styles.askButton}>{copy.ask.button}</button>
       </form>
       {chips.length > 0 && (
         <ul className={styles.askChips} aria-label={copy.ask.suggestions}>
           {chips.map((chip) => (
-            <li key={chip}><button type="button" className={styles.chip} onClick={() => ask(chip)}>{chip}</button></li>
+            <li key={chip}><button type="button" className={styles.pill} onClick={() => ask(chip)}>{chip}</button></li>
           ))}
         </ul>
       )}

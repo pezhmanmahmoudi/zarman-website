@@ -13,6 +13,7 @@
     "start": "next start",
     "lint": "eslint",
     "test:select": "node --test scripts/test-select-box.cjs",
+    "test:assistant": "node --test scripts/test-assistant.cjs",
     "test:analytics": "node --test scripts/test-site-analytics.mjs",
     "test:seo": "node scripts/validate-seo.mjs",
     "test:converter": "node scripts/test-public-converter.cjs",
