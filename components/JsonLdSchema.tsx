@@ -34,6 +34,8 @@ export function JsonLdSchema({ locale }: { locale: string }) {
           "https://www.instagram.com/zarmanex",
           "https://www.facebook.com/ZarmanEx",
           "https://t.me/ZarmanEx",
+          // The verified Google Business Profile (Search and Maps).
+          "https://www.google.com/maps?cid=8478442636378560590",
         ],
         email: "info@zarman.com.au",
         telephone: "+61497851631",
