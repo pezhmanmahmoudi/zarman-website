@@ -21,7 +21,7 @@ export default function PageHero({ id, isEn, title, lead, children, card }: Prop
     <header className={styles.hero} data-card={card ? "" : undefined}>
       <Frame top={false} />
       <div className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} portraitStretch={0.62} />
+        <SilkWave mirror={!isEn} />
       </div>
       <div className={`${shared.container} ${styles.layout}`}>
         <div className={styles.copy}>

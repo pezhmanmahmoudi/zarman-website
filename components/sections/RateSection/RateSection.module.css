@@ -23,7 +23,7 @@
   background: var(--glass-fill);
   -webkit-backdrop-filter: blur(28px) saturate(140%) brightness(1.1);
   backdrop-filter: blur(28px) saturate(140%) brightness(1.1);
-  box-shadow: var(--glass-highlight), var(--shadow-float);
+  box-shadow: var(--shadow-float);
 }
 
 .chartCol { grid-area: chart; min-width: 0; padding: 14px; padding-inline-start: 0; }

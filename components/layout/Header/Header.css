@@ -46,31 +46,19 @@
   padding: 0 14px;
   padding-inline-start: 20px;
 
-  /* Clear light glass, the same as the hero panel (--glass-* tokens in
-     styles/tokens.css): --hdr-glass is the average white of --glass-fill, so at
-     the top of the page the bar matches it exactly, and it densifies on scroll.
-     Colours are scoped here. */
+  /* One soft pane of frosted glass with no rim, like the phone header
+     (--glass-bar tokens in styles/tokens.css). --hdr-glass is how white it is: it
+     starts at --glass-bar and densifies on scroll. Colours are scoped here. */
   --hdr-text: #0b1020;         /* the headline ink */
   --hdr-muted: #2e3852;       /* darker grey: the bar is clear glass */
   --hdr-accent: #0b1020;
-  --hdr-glass: 0.5;
-  background: linear-gradient(160deg,
-    rgba(255, 255, 255, calc(var(--hdr-glass) + 0.08)),
-    rgba(255, 255, 255, calc(var(--hdr-glass) - 0.08)));
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
+  --hdr-glass: var(--glass-bar);
+  background: rgba(255, 255, 255, var(--hdr-glass));
+  backdrop-filter: var(--glass-bar-filter);
+  -webkit-backdrop-filter: var(--glass-bar-filter);
 
-  border: 1px solid var(--glass-rim);
   border-radius: 999px; /* a pill, like every control on it */
-
-  box-shadow:
-    var(--glass-highlight),
-    0 14px 34px -18px rgba(11, 16, 32, 0.28),
-    0 1px 2px rgba(11, 16, 32, 0.05);
-
-  transition: background 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-              box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--glass-bar-shadow);
   overflow: hidden;
   will-change: backdrop-filter;
 }
@@ -86,12 +74,12 @@
 @property --hdr-glass {
   syntax: "<number>";
   inherits: true;
-  initial-value: 0.5;
+  initial-value: 0.64;
 }
 
 @supports (animation-timeline: scroll()) {
   @keyframes h-glass-densify {
-    from { --hdr-glass: 0.5; }
+    from { --hdr-glass: 0.64; }
     to { --hdr-glass: 0.92; }
   }
   .h-inner {
@@ -99,14 +87,6 @@
     animation-timeline: scroll(root);
     animation-range: 0 480px;
   }
-}
-
-.h-inner:hover {
-  border-color: rgba(255, 255, 255, 1);
-  box-shadow:
-    var(--glass-highlight),
-    0 16px 38px -18px rgba(11, 16, 32, 0.32),
-    0 1px 2px rgba(11, 16, 32, 0.05);
 }
 
 /* Secondary button (Login / Logout) on the light glass */

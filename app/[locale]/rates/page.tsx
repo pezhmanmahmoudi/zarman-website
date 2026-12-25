@@ -172,7 +172,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
       <section className={styles.hero} aria-labelledby="rates-title">
         <Frame top={false} />
         <div className={styles.wave} aria-hidden="true">
-          <SilkWave mirror={!isEn} portraitStretch={0.62} />
+          <SilkWave mirror={!isEn} />
         </div>
         <div className={`${shared.container} ${styles.heroInner}`}>
           <div className={styles.heroContent}>

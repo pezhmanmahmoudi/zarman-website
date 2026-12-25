@@ -69,18 +69,14 @@
   pointer-events: none;
 }
 
-/* Single-column layouts: the wave covers the first screen with no white wash.
-   On portrait screens SilkWave tilts it (portraitStretch) so it runs diagonally
-   behind the frosted copy panel and leaves through the side edge near the bottom
-   corner, like the desktop sweep (Dec 2026). The last few pixels fade only as a
-   safety net, in case a ripple carries the band that far down. */
+/* Single-column layouts: the silk fills the top of the screen and leaves through the
+   side edge just above the headline, so every word stands on clean white and nothing
+   needs a panel behind it. It is less than half the size of the full-screen wave it
+   replaced, so it is also lighter to draw (Dec 2026). */
 @media (max-width: 1024px) {
   .wave {
     bottom: auto;
-    height: 100vh;
-    height: 100svh;
-    -webkit-mask-image: linear-gradient(to bottom, #000 95%, transparent);
-    mask-image: linear-gradient(to bottom, #000 95%, transparent);
+    height: var(--silk-top);
   }
 }
 
@@ -554,7 +550,7 @@
     min-height: auto;
   }
   .container {
-    padding-top: 130px;
+    padding-top: calc(var(--silk-top) * 0.78);
   }
 
   .layout {
@@ -562,10 +558,16 @@
     gap: var(--space-12);
   }
   .content {
-    text-align: center;
     max-width: 100%;
     order: 1;
   }
+  /* As large as the longest line allows in each language. */
+  .title {
+    --title-size: clamp(1.875rem, 9.7vw, 4rem);
+    margin-bottom: 14px;
+    font-size: var(--title-size);
+  }
+  :global([dir="ltr"]) .title { --title-size: clamp(2.125rem, 11.4vw, 4.5rem); }
 
   .stripContainer {
     order: 2; /* در تبلت و موبایل این کانتینر در ردیف دوم قرار می‌گیرد */
@@ -576,15 +578,22 @@
     justify-content: center;
     order: 3; /* انتقال بورد قیمت به زیر نوار پیام */
   }
+  /* As wide as the words above it, not a small card floating in the middle. */
+  .boardStack { max-width: none; }
 
-  .actions, .meta {
-    justify-content: center;
+  /* The note hangs from the headline, not from the word, so it always starts at the
+     text's edge and never runs off a narrow screen. */
+  .tooltipWrapper { position: static; }
+  .title .tooltipText {
+    inset-inline: 0 auto;
+    top: calc(var(--title-size) * 1.32 + 10px);
+    width: min(320px, 100%);
   }
-
-  .tooltipText {
-    width: min(320px, calc(100vw - 40px));
-    top: calc(100% + 12px);
+  :global([dir="ltr"]) .title .tooltipText { top: calc(var(--title-size) * 1.02 + 10px); }
+  .title .tooltipText::after {
+    inset-inline: calc(var(--title-size) * 2.1) auto;
   }
+  :global([dir="ltr"]) .title .tooltipText::after { inset-inline: calc(var(--title-size) * 3.3) auto; }
 
   .infoIcon {
     transform: translateY(-0.22em);
@@ -596,18 +605,27 @@
   .layout {
     gap: var(--space-6); /* این مقدار قبلا از رزولوشن بالاتر --space-12 به ارث می‌رسید */
   }
+  /* Two equal buttons on one row, as wide as the text. */
   .actions {
-    margin-bottom: 0; /* در حالت دسکتاپ --space-6 بود، در موبایل صفرش می‌کنیم */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 460px;
+    margin-bottom: 0;
   }
+  .btn { width: 100%; }
   .hero {
     min-height: auto;
   }
   .container {
    margin: 0 0 var(--space-4) 0;
   }
-  .title {
-    font-size: var(--text-display-l);
+  .subtitle {
+    margin-bottom: 26px;
+    font-size: 17px;
+    line-height: 1.9;
   }
+  :global([dir="ltr"]) .subtitle { line-height: 1.6; }
   .boardBand { height: 92px; }
   .boardBody { padding: 0 18px 18px; }
   .boardLogo { width: 56px; height: 56px; margin-top: -28px; border-radius: 14px; }
@@ -618,37 +636,6 @@
   .value { font-size: 28px; }
   .lastUpdated { margin-top: 18px; padding-top: 14px; }
 
-  .tooltipText {
-    width: min(290px, calc(100vw - 28px));
-    top: calc(100% + 10px);
-  }
-
-:global([dir="ltr"]) .tooltipText {
-    right: 0 !important;
-    left: auto !important;
-    transform: none !important;
-  }
-
-  :global([dir="rtl"]) .tooltipText {
-    right: 0 !important;
-    left: auto !important;
-    transform: none !important;
-  }
-
-  :global([dir="ltr"]) .tooltipText::after {
-    right: 16px !important;
-    left: auto !important;
-  }
-
-  :global([dir="rtl"]) .tooltipText::after {
-    right: 16px !important;
-    left: auto !important;
-  }
-
-  .infoIcon {
-    transform: translateY(-0.22em);
-  }
-
   /* حذف کلمات متا در موبایل و تنظیم فاصله جایگزین (Message Strip) */
   .meta {
     display: none;
@@ -657,49 +644,14 @@
 
 
   .stripContainer {
-    margin: var(--space-4) 0 var(--space-8) 0;
+    margin: var(--space-3) 0 var(--space-6) 0;
   }
 }
 
-
-/* Single-column layouts put the copy over the silk. The copy sits on clear,
-   Apple-style frosted glass: light enough to see the wave move behind it, with a
-   white rim and top highlight so the panel reads as glass. The text keeps solid
-   brand colours; the subtitle is a touch darker here so it stays legible over
-   the colour showing through. */
-@media (max-width: 1024px) {
-  .content {
-    background: var(--glass-fill);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-    border: 1px solid var(--glass-rim);
-    border-radius: 28px;
-    box-shadow:
-      var(--glass-highlight),
-      0 0 0 1px rgba(11, 16, 32, 0.04),
-      0 24px 48px -24px rgba(50, 50, 93, 0.35),
-      0 12px 24px -18px rgba(0, 0, 0, 0.18);
-    padding: 28px 22px 24px;
-  }
-
-  .hero .subtitle {
-    color: #2e3852;
-  }
-
-  /* Over the moving silk a gradient would melt into it: one solid colour here. */
-  .hero .titleAccent {
-    background: none;
-    color: #1e49e2;
-  }
-
+@media (max-width: 359px) {
+  .actions { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 480px) {
-  .content {
-    border-radius: 24px;
-    padding: 24px 16px 20px;
-  }
-}
 
 /* Every rate says whether its route is taking transfers; a paused rate also steps back. */
 .rateCol[data-route-closed] .value { color: #8a93ab; }

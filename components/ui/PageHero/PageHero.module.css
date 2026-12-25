@@ -42,25 +42,15 @@
   .hero[data-card] .layout { grid-template-columns: minmax(0, 1fr) 380px; gap: 36px; }
 }
 @media (max-width: 1023px) {
-  /* One column: the words on a pane of glass over the silk, like the home page. */
+  /* One column: a shorter sweep of silk above, the words on clean white below, like the
+     home page. */
+  .wave { bottom: auto; height: calc(var(--silk-top) * 0.76); }
   .hero .layout,
-  .hero[data-card] .layout { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: 0; padding-block: 124px 40px; }
-  .copy {
-    max-width: none;
-    padding: 30px 28px;
-    border: 1px solid var(--glass-rim);
-    border-radius: 28px;
-    background: var(--glass-fill);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-    box-shadow: var(--glass-highlight), var(--shadow-float);
-  }
+  .hero[data-card] .layout { grid-template-columns: minmax(0, 1fr); gap: 28px; min-height: 0; padding-block: calc(var(--silk-top) * 0.66) 40px; }
   .title { margin-bottom: 14px; }
-  .lead { max-width: none; color: #2e3852; }
 }
 @media (max-width: 768px) {
-  .copy { padding: 24px 20px; border-radius: 26px; }
   .title { font-size: 2.125rem; }
-  .lead { font-size: 16.5px; }
+  .lead { font-size: 17px; line-height: 1.9; }
   .card { padding: 22px 20px; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.3), var(--shadow-float); }
 }

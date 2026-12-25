@@ -48,22 +48,22 @@
 .closing { margin-top: 88px; }
 
 @media (max-width: 1023px) {
-  /* One column: the words on glass, the board right after them, then the shortcuts. */
-  .heroInner { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 124px 40px; }
+  /* One column: a sweep of silk, the words on clean white, the board right after them,
+     then the shortcuts. */
+  .wave { bottom: auto; height: calc(var(--silk-top) * 0.76); }
+  .heroInner { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: calc(var(--silk-top) * 0.66) 40px; }
   .heroContent { display: contents; }
-  .intro { order: 1; padding: 30px 28px; border: 1px solid var(--glass-rim); border-radius: 28px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight), var(--shadow-float); }
+  .intro { order: 1; }
   .boardSlot { order: 2; }
   .quick { order: 3; margin-top: 4px; }
   .actions { order: 4; margin-top: 0; }
   .title { margin-bottom: 14px; }
-  .summary { color: #2e3852; }
   .tables { padding-block: 32px 80px; }
   .tableGrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 768px) {
   .title { font-size: 2.125rem; }
-  .summary { font-size: 16.5px; }
-  .intro { padding: 24px 20px; border-radius: 26px; }
+  .summary { font-size: 17px; line-height: 1.9; }
   .actions { display: grid; }
   .tables { padding-block: 16px 64px; }
   .tableGrid { gap: 12px; }

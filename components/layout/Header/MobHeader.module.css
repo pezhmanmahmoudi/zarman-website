@@ -8,23 +8,20 @@
   height: 60px; /* ارتفاع ثابت برای هدر ساختاری مجاز است */
   z-index: 10000;
   
-  /* Clear light glass, the same as the hero panel and the desktop header
-     (--glass-* tokens in styles/tokens.css). */
-  background: var(--glass-fill);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
+  /* One soft pane of frosted glass with no rim, like the desktop header
+     (--glass-bar tokens in styles/tokens.css). */
+  background: rgba(255, 255, 255, var(--glass-bar));
+  backdrop-filter: var(--glass-bar-filter);
+  -webkit-backdrop-filter: var(--glass-bar-filter);
 
   border-radius: 999px;
-  border: 1px solid var(--glass-rim);
-  box-shadow: var(--glass-highlight), 0 14px 34px -18px rgba(11, 16, 32, 0.28), 0 1px 2px rgba(11, 16, 32, 0.05);
+  box-shadow: var(--glass-bar-shadow);
   
   transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .headerPillActive {
   background: transparent !important;
-  border: none !important;                  /* حذف قطعی بوردرِ مدیاکویری در حالت فعال */
-  border-color: transparent !important;
   box-shadow: 0 0 0 transparent !important; /* حل قطعی باگ رندرینگ سایه در آیفون و آیپد */
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -175,7 +172,6 @@
 
 .menuDrawerRtl {
   right: 0;
-  border-left: 1px solid var(--color-border-ghost);
   border-radius: 24px 0 0 24px;
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.4);
   transform: translateX(100%);
@@ -183,7 +179,6 @@
 
 .menuDrawerLtr {
   left: 0;
-  border-right: 1px solid var(--color-border-ghost);
   border-radius: 0 24px 24px 0;
   box-shadow: 20px 0 60px rgba(0, 0, 0, 0.4);
   transform: translateX(-100%);
@@ -304,6 +299,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding-inline: var(--space-2); /* the same edges as the links and the lines */
 }
 
 /* 👈 Force larger text size specifically for drawer buttons */
@@ -348,7 +344,6 @@
     left: var(--space-4);
     right: var(--space-4);
     border-radius: 999px;
-    border: 1px solid var(--glass-rim);
   }
 }
 

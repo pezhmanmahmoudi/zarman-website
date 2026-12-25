@@ -366,20 +366,18 @@
 }
 
 .light .card {
-  /* Clear light glass, the same as the hero panel (--glass-* tokens). */
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  border-color: var(--glass-rim);
+  /* Solid white, so it passes over the hero's guide lines. */
+  background: #ffffff;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: transparent;
   box-shadow:
-    var(--glass-highlight),
     0 0 0 1px rgba(11, 16, 32, 0.04),
     0 1px 2px rgba(15, 23, 42, 0.05),
     0 18px 40px -22px rgba(30, 41, 99, 0.28);
 }
 
-/* Plain glass, exactly like the hero panel: no tinted glow behind the icon and
-   no coloured line on the top edge. */
+/* No tinted glow behind the icon and no coloured line on the top edge. */
 .light .card::before,
 .light .card::after {
   content: none;
@@ -391,9 +389,12 @@
   }
 }
 
-/* Where the hero's guide lines are drawn, the banner is solid and passes over them. */
-@media (min-width: 1024px) {
-  .light .card { background: #ffffff; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Phones and tablets: a quiet tinted field on the white page, with no outline or shadow. */
+@media (max-width: 1024px) {
+  .light .card { border: 0; background: var(--color-bg-mist); box-shadow: none; }
+}
+@media (max-width: 640px) {
+  .light .card { padding: 16px 16px 6px; border-radius: 22px; }
 }
 
 .light .icon {

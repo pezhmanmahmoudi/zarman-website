@@ -41,7 +41,7 @@
   background: var(--glass-fill);
   -webkit-backdrop-filter: blur(22px) saturate(160%) brightness(1.08);
   backdrop-filter: blur(22px) saturate(160%) brightness(1.08);
-  box-shadow: var(--glass-highlight), var(--shadow-float);
+  box-shadow: var(--shadow-float);
 }
 .text { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 18px; font-weight: 500; line-height: 2; }
 :global([dir="ltr"]) .text { line-height: 1.6; }
@@ -65,7 +65,7 @@
     background: var(--glass-fill);
     -webkit-backdrop-filter: blur(22px) saturate(150%) brightness(1.08);
     backdrop-filter: blur(22px) saturate(150%) brightness(1.08);
-    box-shadow: var(--glass-highlight), var(--shadow-float);
+    box-shadow: var(--shadow-float);
   }
   .card { padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
   .ink { background: none; color: inherit; }

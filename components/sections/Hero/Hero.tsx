@@ -119,7 +119,7 @@ export default function Hero() {
       {/* The guides come first, so the silk and the message banner pass over them. */}
       <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
       <div className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} portraitStretch={0.75} />
+        <SilkWave mirror={!isEn} />
       </div>
 
       <div className={styles.container}>
