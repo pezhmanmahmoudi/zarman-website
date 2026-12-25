@@ -1,4 +1,5 @@
 .refund{border:1px solid #e4ddef;border-radius:16px;background:#fff;color:#302346;transition:background-color .15s,border-color .15s}
+p+.refund{margin-top:20px}
 .refund[data-selected="true"]{border-color:#8970b6;background:#faf8fd}
 .choice{position:relative;display:flex;align-items:flex-start;gap:12px;padding:16px 18px;cursor:pointer}
 .choice input{position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden}
