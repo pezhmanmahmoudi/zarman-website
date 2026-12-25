@@ -10,7 +10,7 @@ import AnswerText from "./AnswerText";
 import { assistantCopy, suggestionsFor } from "./copy";
 import styles from "./Assistant.module.css";
 
-type ErrorCode = "failed" | "busy" | "unavailable" | "refusal";
+type ErrorCode = "failed" | "busy" | "limited" | "unavailable" | "refusal";
 type Turn = { id: string; role: "user" | "assistant"; content: string; state: "done" | "streaming" | "error"; error?: ErrorCode };
 type Props = {
   locale: "fa" | "en";
@@ -28,10 +28,24 @@ const isPhone = () => window.matchMedia("(max-width: 640px)").matches;
 function loadTurns(locale: string): Turn[] {
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey(locale)) ?? "[]");
-    return Array.isArray(saved) ? saved.filter((turn: Turn) => turn && turn.state === "done" && typeof turn.content === "string") : [];
+    return Array.isArray(saved) ? answered(saved.filter((turn: Turn) => turn && turn.state === "done" && typeof turn.content === "string")) : [];
   } catch {
     return [];
   }
+}
+
+/** Questions with their finished answers; a question whose answer failed or was stopped drops out. */
+function answered(list: Turn[]): Turn[] {
+  const kept: Turn[] = [];
+  for (let index = 0; index < list.length - 1; index += 1) {
+    const turn = list[index];
+    const next = list[index + 1];
+    if (turn.role === "user" && next.role === "assistant" && next.state === "done") {
+      kept.push(turn, next);
+      index += 1;
+    }
+  }
+  return kept;
 }
 
 /** The chat window. Conversations stay in this tab only (sessionStorage) and are never stored on the server. */
@@ -58,7 +72,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
 
   useEffect(() => {
     try {
-      const done = turns.filter((turn) => turn.state === "done");
+      const done = answered(turns);
       if (done.length) sessionStorage.setItem(storageKey(locale), JSON.stringify(done));
       else sessionStorage.removeItem(storageKey(locale));
     } catch { /* private mode: the conversation simply isn't kept */ }
@@ -70,7 +84,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
   const send = useCallback(async (text: string, entry: string, base?: Turn[]) => {
     const question = text.trim().slice(0, ASSISTANT_LIMITS.messageChars);
     if (!question || abortRef.current) return;
-    const history = (base ?? turns).filter((turn) => turn.state === "done");
+    const history = answered(base ?? turns);
     if (history.filter((turn) => turn.role === "user").length >= ASSISTANT_LIMITS.userTurns) return;
     const user: Turn = { id: newId(), role: "user", content: question, state: "done" };
     const answer: Turn = { id: newId(), role: "assistant", content: "", state: "streaming" };
@@ -93,7 +107,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
         signal: controller.signal,
       });
       if (!response.ok || !response.body) {
-        ended = response.status === 429 ? "busy" : response.status === 503 ? "unavailable" : "failed";
+        ended = response.status === 429 ? "limited" : response.status === 503 ? "unavailable" : "failed";
       } else {
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
@@ -275,7 +289,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
             {turn.state === "error" && turn.error && (
               <div className={styles.problem}>
                 <p>{copy.errors[turn.error]}</p>
-                {(turn.error === "failed" || turn.error === "busy") && (
+                {(turn.error === "failed" || turn.error === "busy" || turn.error === "limited") && (
                   <button type="button" className={styles.retry} onClick={() => retry(turn)}>{copy.retry}</button>
                 )}
               </div>

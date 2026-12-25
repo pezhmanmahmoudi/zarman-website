@@ -38,6 +38,8 @@ export function parseEstimateInput(value: unknown): EstimateInput | null {
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+/** Groups digits (367,000,000) so the model never miscounts zeros when it rewrites the number. */
+const group = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 /** Returns a JSON string for the tool result: the estimate, or why there is none. */
 export function runEstimate(input: EstimateInput, data: LiveData): string {
@@ -53,22 +55,22 @@ export function runEstimate(input: EstimateInput, data: LiveData): string {
       "Estimate at the published rate. The final rate, fee and amount appear in the dashboard quote before the customer confirms; a loyalty rate can be better.",
     ];
     if (route && !route.active) notes.push("This route is paused for new requests right now.");
-    if (route && quote.rawAmountAud > route.max_aud) notes.push(`Above the ${route.max_aud} AUD per-transfer maximum: the visitor should contact support before submitting.`);
-    if (route && route.min_aud > 0 && quote.rawAmountAud < route.min_aud) notes.push(`Below the ${route.min_aud} AUD per-transfer minimum.`);
+    if (route && quote.rawAmountAud > route.max_aud) notes.push(`Above the ${group(route.max_aud)} AUD per-transfer maximum: the visitor should contact support before submitting.`);
+    if (route && route.min_aud > 0 && quote.rawAmountAud < route.min_aud) notes.push(`Below the ${group(route.min_aud)} AUD per-transfer minimum.`);
     const result = txType === "sell_aud"
       ? {
           direction: "Australia to Iran",
-          customer_pays: `${quote.fundingTotal} AUD`,
-          transfer_fee: `${quote.baseFeeAud} AUD, taken from the amount before conversion`,
-          recipient_gets: `${quote.equivalentToman} toman`,
+          customer_pays: `${group(quote.fundingTotal)} AUD`,
+          transfer_fee: `${group(quote.baseFeeAud)} AUD, taken from the amount before conversion`,
+          recipient_gets: `${group(quote.equivalentToman)} toman`,
         }
       : {
           direction: "Iran to Australia",
-          customer_pays: `${quote.fundingTotal} toman`,
-          transfer_fee: `${quote.baseFeeAud} AUD, included in the toman total`,
-          recipient_gets: `${quote.recipientAmount} AUD`,
+          customer_pays: `${group(quote.fundingTotal)} toman`,
+          transfer_fee: `${group(quote.baseFeeAud)} AUD, included in the toman total`,
+          recipient_gets: `${group(quote.recipientAmount)} AUD`,
         };
-    return JSON.stringify({ ...result, rate: `1 AUD = ${rate} toman`, rate_updated_utc: data.rates.lastUpdated, notes });
+    return JSON.stringify({ ...result, rate: `1 AUD = ${group(rate)} toman`, rate_updated_utc: data.rates.lastUpdated, notes });
   } catch (error) {
     return JSON.stringify({ error: error instanceof Error ? error.message : "The amount could not be estimated." });
   }

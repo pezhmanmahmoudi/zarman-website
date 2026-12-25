@@ -37,6 +37,9 @@
 .askOrb { flex-shrink: 0; border-radius: 50%; background: url("/images/silk/orb-small.webp") 50% 50% / cover no-repeat; }
 .launcherOrb { width: 40px; height: 40px; }
 .launcherText { padding-bottom: 1px; }
+/* Past the top of the page: the orb alone, in a midnight circle. */
+.launcher[data-compact="true"] { padding-inline: 8px; }
+.launcher[data-compact="true"] .launcherText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── Chat window ── */
 .panel {
@@ -115,7 +118,11 @@
 .message p { margin: 0 0 8px; }
 .message ul,
 .message ol { margin: 4px 0 8px; padding-inline-start: 20px; }
+.message ul { list-style: disc; }
+.message ol { list-style: decimal; }
+.panel[lang="fa"] .message ol { list-style: persian; }
 .message li { margin: 3px 0; padding-inline-start: 2px; }
+.message li::marker { color: var(--color-text-secondary); font-weight: 600; }
 .message strong { font-weight: 700; }
 .fromAssistant { align-self: flex-start; padding: 12px 16px; border-radius: 20px; border-start-start-radius: 6px; background: var(--color-bg-mist); color: var(--ink); }
 .fromVisitor { align-self: flex-end; padding: 10px 16px; border-radius: 20px; border-start-end-radius: 6px; background: var(--color-midnight); color: #ffffff; white-space: pre-wrap; }
@@ -253,7 +260,7 @@
   font-family: var(--font-primary);
   font-size: 16px;
 }
-.askInput::placeholder { color: var(--color-text-tertiary); }
+.askInput::placeholder { color: var(--color-text-tertiary); text-overflow: ellipsis; }
 .askButton {
   flex-shrink: 0;
   height: 44px;
@@ -270,6 +277,7 @@
 }
 .askChips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; padding: 0; list-style: none; }
 /* Inside a page's long text, keep the text's own list dots and spacing off the suggestions. */
+.ask .askChips { margin: 14px 0 0; padding: 0; }
 .ask .askChips > li { margin: 0; padding: 0; min-height: 0; }
 .ask .askChips > li::before { content: none; }
 .askService { max-width: none; margin-top: 30px; padding-top: 28px; border-top: 1px solid var(--color-border-ghost); }
@@ -288,7 +296,10 @@
 
 /* Phones: the window fills the screen and follows the keyboard. */
 @media (max-width: 640px) {
-  .launcher { inset-inline-end: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px)); height: 52px; padding-inline: 6px 18px; font-size: 15px; }
+  /* On phones the button is always the orb alone, so it never covers the page's words. */
+  .launcher,
+  .launcher[data-compact="true"] { inset-inline-end: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px)); height: 52px; padding-inline: 6px; }
+  .launcherText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .panel {
     z-index: 10005;
     top: var(--vv-top, 0px);

@@ -57,6 +57,26 @@ export default function AssistantProvider({ locale, enabled, children }: { local
     };
   }, [enabled]);
 
+  // Past the top of the page the corner button shrinks to the orb alone, so it never sits over the page's own buttons.
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    if (!enabled || !ready) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setCompact(window.scrollY > 320);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [enabled, ready]);
+
   // Leaving for the account area or the sign-in pages closes the window.
   const [wasHidden, setWasHidden] = useState(hidden);
   if (hidden !== wasHidden) {
@@ -88,6 +108,8 @@ export default function AssistantProvider({ locale, enabled, children }: { local
           onTouchStart={prefetch}
           aria-label={copy.launcherLabel}
           aria-haspopup="dialog"
+          data-compact={compact ? "true" : "false"}
+          title={compact ? copy.launcher : undefined}
           data-analytics="assistant-open"
         >
           <span className={styles.launcherOrb} aria-hidden="true" />
