@@ -79,7 +79,8 @@ export function RequestPaymentInstructions({ request, locale, legs: paymentLegs,
     <dt>{fa ? "کد تراکنش / شرح واریز" : "Transaction code / transfer reference"}</dt>
     <dd><bdi className={compact.bankNumber} dir="ltr">{request.reference_code}</bdi>{copyButton("reference", fa ? "کد تراکنش" : "transaction code", request.reference_code)}</dd>
   </div> : null;
-  if (!journey.approved) return null;
+  // An institution refund is paid to us by the institution; the customer is never given an account to pay.
+  if (!journey.approved || journey.institutionRefund) return null;
   const archived = journey.receiptSubmitted || journey.fundsReceived || journey.closed || !journey.canPay;
   const content = <>
     {journey.closed && <div className="mb-4 flex items-center gap-3"><DashboardLottieScene name="warning" size={42}/><p className={`${styles.warning} m-0! flex-1`}>{fa ? "درخواست بسته شده؛ وجه جدید واریز نکنید." : "Request closed. Do not send further payment."}</p></div>}

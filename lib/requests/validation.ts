@@ -1,3 +1,4 @@
+import { isServiceKind, TRAVEL_INSTITUTION_ID } from "@/lib/service-fees";
 import type { FundingBankDetails, PublicRequestSettings, QuoteInput, RequestMessageInput, RequestMutationInput, RequestRoutes, RequestSettings, TransferRoute } from "./types";
 
 export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
@@ -112,6 +113,13 @@ export function quoteInputError(input: QuoteInput, settings: RequestSettings): s
   if (input.serviceTier === "priority" && (!settings.priority_enabled || settings.priority_fee_aud <= 0 || settings.priority_capacity < 1)) return "Priority service is currently unavailable. Choose Standard.";
   if (!boundedText(input.sourceOfFunds, 200) || !boundedText(input.reasonForTransfer, 200)) return "Confirm your source of funds and reason for transfer.";
   if (input.promoCode != null && (typeof input.promoCode !== "string" || !/^[a-zA-Z0-9_-]{0,50}$/.test(input.promoCode.trim()))) return "Enter a valid promotion code.";
+  if (input.serviceKind != null && !isServiceKind(input.serviceKind)) return "Choose a supported service.";
+  if (input.serviceKind === "travel" ? input.recipientId !== "__edu_exam__" : input.institutionId === TRAVEL_INSTITUTION_ID) return "Invalid request details.";
+  if (input.serviceKind === "refund") {
+    if (input.txType !== "sell_aud" || input.recipientId === "__edu_exam__") return "A refund is paid out in Toman to one of your saved recipients.";
+    if (!boundedText(input.refundFrom, 200)) return "Enter the institution that is returning the money.";
+    if (input.refundReference != null && input.refundReference !== "" && !boundedText(input.refundReference, 80)) return "Enter a valid transaction code for the earlier payment.";
+  }
   if (input.recipientId === "__edu_exam__") {
     if (!boundedText(input.institutionName, 200)) return "Enter the institution name.";
     if (input.invoiceReference != null && input.invoiceReference !== "" && !boundedText(input.invoiceReference, 200)) return "Invalid invoice reference.";

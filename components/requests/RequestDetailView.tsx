@@ -9,7 +9,7 @@ import { approveRequestWithMatch, deleteAdminRequest, getAdminRequest, getMyRequ
 import { activeMatchFor, matchApprovalBlocked, MatchApprovalNotice, MatchCard, MatchChooser, MatchFundingRows, MatchRecipientAmount, MatchLoadNotice, MatchPayout, matchPaymentChecks, matchPayoutAmount, MatchPayoutBadge, matchPayoutBlocked, receiptAccounts, useRequestMatch, editedMatchOption, matchFundingEdit, matchRestEdit, type MatchAmounts } from "./RequestMatchPanels";
 import type { ExchangeRequest, RequestCommand, RequestDetail, RequestMutationInput } from "@/lib/requests/types";
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
-import { requestDate, requestLabel, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
+import { feeLabel, requestDate, requestLabel, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
 import { customerPhone } from "@/lib/requests/customer-phone";
 import { canRetryRequestEmail, getRequestJourney, requestActivityLabel, requestEmailStatus, requestEventSteps, requestMilestones, requestStageLabel, REQUEST_STEP_BY_MILESTONE } from "@/lib/requests/journey";
 import { isExchangeRate, isMoney } from "@/lib/requests/validation";
@@ -503,6 +503,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       <fieldset disabled={busy} className={workspace.fieldset}>
         <div className={workspace.actionHeading}>{admin && <span className={workspace.kicker}>Next step</span>}<h2>{actionTitle}</h2></div>
         {currentAction === "reopen" && <p className={workspace.actionNote}>{fa ? "درخواست با همان مبالغ، نرخ و رسیدها به مرحلهٔ بررسی برمی‌گردد. سپس می‌توانید تأیید درخواست و بررسی پرداخت را ادامه دهید." : "Return this request to review with its existing amounts, rate and receipts. You can then continue approval and payment verification."}</p>}
+        {currentAction === "await_funds" && admin && request.quote.service_kind === "refund" && <p className={workspace.actionNote}>The institution pays this refund to us, not the customer. Approve it when the money has reached our account, then verify the payment. The customer is not asked to pay.</p>}
         {currentAction === "await_funds" && admin && <MatchLoadNotice loading={matchLoading} error={matchError} onRetry={() => void reloadMatch()} />}
         {currentAction === "await_funds" && admin && <MatchChooser context={matchContext} request={request} value={selectedMatch} onChange={value => { if (value !== selectedMatch) setMatchAmounts({}); setMatchChoice(value); setConfirmed(false); }}
           amounts={matchAmounts} onAmounts={value => { setMatchAmounts(value); setConfirmed(false); }} disabled={busy} />}
@@ -518,7 +519,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           </div>
         </>}
         {currentAction === "finalize_funds" && !matchedFunding && <>
-          <div className={workspace.paymentDirection}><div><span>Incoming from customer</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>
+          <div className={workspace.paymentDirection}><div><span>{request.quote.service_kind === "refund" ? "Incoming from the institution" : "Incoming from customer"}</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>
           {(detail?.receipts.length || 0) > 0 && <div className={workspace.evidenceReview}><RequestReceiptUpload request={request} receipts={detail?.receipts || []} admin locale={locale} onUploaded={refresh} /></div>}
           <div className={styles.fields}>
             <label className={styles.field}>{fa ? "مبلغ دریافتی" : "Received amount"} ({currencyLabel(expectedCurrency)}) *<input id="request-final-funding" type="text" inputMode={expectedCurrency === "IRT" ? "numeric" : "decimal"} dir="ltr" required value={localiseAmountDraft(finalFundingValue, locale)} onChange={event => { setReceivedAmount(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("final-funding")} /><span className={workspace.fieldHint}>{fa ? "مبلغ ثبت‌شده از قبل پر شده است. در صورت نیاز آن را اصلاح کنید." : "Prefilled with the expected amount. Edit it if the bank shows a different figure."}</span></label>
@@ -615,6 +616,8 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           <ul className={workspace.summaryMeta}>
             <li data-tone={request.funding_status === "confirmed" ? "good" : request.funding_status === "partial" ? "warn" : undefined}>{request.funding_status === "confirmed" ? <><Check size={14} aria-hidden="true" />Funds received</> : request.funding_status === "partial" ? <><Clock3 size={14} aria-hidden="true" /><bdi>{requestMoney(request.funding_received, request.quote.funding_currency, locale)}</bdi>&nbsp;of&nbsp;<bdi>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}</bdi>&nbsp;received</> : <><Clock3 size={14} aria-hidden="true" />{request.funding_status === "unpaid" ? "Awaiting payment" : requestLabel(request.funding_status, locale)}</>}</li>
             {request.handling_due_at && <li>Due <time dir="ltr" dateTime={request.handling_due_at}>{requestDate(request.handling_due_at, locale)}</time>&nbsp;(Sydney)</li>}
+            {request.quote.service_kind === "refund" && <li>Refund from&nbsp;<bdi>{request.quote.refund_from}</bdi>{request.quote.refund_reference && <>&nbsp;· earlier code&nbsp;<bdi dir="ltr">{request.quote.refund_reference}</bdi></>}</li>}
+            {request.quote.service_kind === "travel" && <li>Hotel or flight booking</li>}
             {request.service_tier === "priority" && <li>Express fee <bdi>{requestMoney(request.quote.priority_fee_amount, request.quote.funding_currency, locale)}</bdi>&nbsp;· {requestLabel(request.priority_fee_status, locale)}</li>}
           </ul>
         </section>
@@ -638,7 +641,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         <div className={`${workspace.column} ${workspace.sideColumn}`}>
           <MatchCard context={matchContext} request={request} onChanged={() => { void reloadMatch(); void refresh(); }} />
           <section className={`${styles.card} ${workspace.payoutCard}`} aria-labelledby="request-payout-title">
-            <div className={workspace.cardHeading}><h2 id="request-payout-title">Payout details</h2><span className={styles.badge}>{request.quote.institution_name ? "Institution payment" : request.quote.recipient_currency === "AUD" ? "AUD bank transfer" : "Toman bank transfer"}</span></div>
+            <div className={workspace.cardHeading}><h2 id="request-payout-title">Payout details</h2><span className={styles.badge}>{request.quote.service_kind === "travel" ? "Hotel or flight booking" : request.quote.institution_name ? "Institution payment" : request.quote.recipient_currency === "AUD" ? "AUD bank transfer" : "Toman bank transfer"}</span></div>
             <MatchPayoutBadge context={matchContext} request={request} />
             {directPayout
               ? <div className={workspace.payoutAmount}><div><span>{directPayout.toSend > 0 ? "We send only the rest" : "Nothing for us to send"}</span><strong><bdi>{requestMoney(directPayout.toSend, request.quote.recipient_currency, locale)}</bdi></strong></div>{directPayout.toSend > 0 && <AdminCopyButton value={request.quote.recipient_currency === "AUD" ? directPayout.toSend.toFixed(2) : String(Math.round(directPayout.toSend))} label="amount to send" />}</div>
@@ -671,7 +674,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
             {detail.telegramUnavailable && <TelegramUnavailableNote />}
           </div></details>
           <details className={`${styles.card} ${workspace.disclosure}`}><summary>Accepted quote<ChevronDown size={16} /></summary><div className={workspace.disclosureBody}><dl className={styles.facts}>
-            <div className={styles.fact}><dt>Transfer fee</dt><dd><bdi>{requestMoney(request.quote.base_fee_aud, "AUD", locale)}</bdi></dd></div>
+            <div className={styles.fact}><dt>{feeLabel(request.quote.service_kind, "en", "Transfer fee")}</dt><dd><bdi>{requestMoney(request.quote.base_fee_aud, "AUD", locale)}</bdi></dd></div>
             {Number(request.quote.discount_amount) > 0 && <div className={styles.fact}><dt>Promo discount{request.quote.promo_code ? ` (${request.quote.promo_code})` : ""}</dt><dd><bdi>{requestMoney(request.quote.discount_amount, "AUD", locale)}</bdi></dd></div>}
             {Number(request.quote.loyalty_discount) > 0 && <div className={styles.fact}><dt>Loyalty discount</dt><dd><bdi>{requestMoney(request.quote.loyalty_discount, "IRT", locale)}</bdi></dd></div>}
             <div className={styles.fact}><dt>Source of funds</dt><dd dir="auto">{request.quote.source_of_funds}</dd></div>

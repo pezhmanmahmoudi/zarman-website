@@ -1,4 +1,5 @@
 import type { CustomerTelegramDelivery } from "@/lib/notifications/customer-telegram-types";
+import type { ServiceKind } from "@/lib/service-fees";
 import type { MatchSide } from "./matching";
 
 export type RequestLocale = "en" | "fa";
@@ -63,6 +64,11 @@ export type QuoteInput = {
   institutionName?: string;
   institutionId?: string;
   invoiceReference?: string;
+  /** A hotel or flight payment, or money an institution returns for a payment we made. */
+  serviceKind?: ServiceKind;
+  refundFrom?: string;
+  /** Code of the earlier Zarman transaction this refund belongs to, if the customer has it. */
+  refundReference?: string;
   serviceTier: ServiceTier;
   locale: RequestLocale;
 };
@@ -103,6 +109,9 @@ export type QuoteSnapshot = {
   loyalty_rate_discount?: number;
   promo_rate_discount?: number;
   admin_adjusted?: boolean;
+  service_kind?: ServiceKind | null;
+  refund_from?: string | null;
+  refund_reference?: string | null;
 };
 export type RequestQuote = { id: string; user_id: string; snapshot: QuoteSnapshot; expires_at: string; created_at: string };
 export type ExchangeRequest = {

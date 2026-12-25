@@ -37,7 +37,7 @@ test("recipient rows are bilingual, destination-scoped, masked and explicitly si
       assert.deepEqual(cards.map(n => n.props["data-tone"]), ["sky", "violet"]);
       assert.doesNotMatch(html, /999991234|123456789|IR123456780000005678/);
       const radios = elements(tree, n => n.type === "input" && n.props.type === "radio");
-      assert.equal(radios.length, 3); assert.equal(radios.filter(n => n.props.checked).length, 0);
+      assert.equal(radios.length, 4); assert.equal(radios.filter(n => n.props.checked).length, 0);
       assert.equal(new Set(radios.map(n => n.props.name)).size, 1);
       radios[0].props.onChange();
       assert.deepEqual(p.events, ["new"]);
@@ -163,6 +163,71 @@ test("add-recipient uses the primary button below search; institution form uses 
       for (const link of ["http://example.com/pay", "https://user:secret@example.com/pay", "https://example.com/?password=secret", "https://example.com/#pwd=secret", "not a URL"]) assert.equal(isInstitutionPaymentLink(link), false);
     } finally { h.cleanup(); }
   }
+});
+
+test("hotel and flight name the seller instead of choosing from the list, and refunds only go to a saved account", () => {
+  for (const locale of ["en", "fa"]) {
+    const h = dashboardHarness({ locale });
+    try {
+      const { InstitutionPaymentFields } = h.load("components/dashboard/InstitutionPaymentFields.tsx");
+      const tree = h.render(InstitutionPaymentFields, { locale, travel: true, institutionId: "", paymentLink: "", companyName: "", username: "", password: "", disabled: false,
+        onInstitutionChange() {}, onPaymentLinkChange() {}, onCompanyNameChange() {}, onUsernameChange() {}, onPasswordChange() {} });
+      assert.equal(elements(tree, n => n.type === "input" && n.props.type === "radio").length, 0);
+      assert.equal(elements(tree, n => n.props.id === "request-institution")[0].type, "input");
+      assert.ok(renderToStaticMarkup(tree).includes(locale === "fa" ? "نام هتل، شرکت هواپیمایی یا سایت رزرو" : "Hotel, airline or booking site"));
+    } finally { h.cleanup(); }
+    const p = picker(locale, { accountsOnly: true });
+    try { assert.deepEqual(elements(p.render(), n => n.type === "input" && n.props.type === "radio").map(n => n.props.value), ["new", "old"]); }
+    finally { p.h.cleanup(); }
+  }
+});
+
+test("the request form charges the hotel and refund fees and sends their details", async () => {
+  const OnlineRequestSubmit = () => null;
+  const h = dashboardHarness({ locale: "fa", mocks: {
+    "@/components/ui/SelectBox/SelectBox": { SelectBox: () => null },
+    "@/components/requests/OnlineRequestSubmit": { OnlineRequestSubmit },
+    "@/components/dashboard/RecipientModal": { RecipientModal: () => null },
+    "@/app/actions/transaction.actions": { getRecipients: async () => ({ data: accounts }) },
+    "@/context/FinanceConfigContext": { useFinanceConfig: () => ({ fee_threshold: 1000, applied_fee: 10 }) },
+    "@/lib/supabase": { supabase: { from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, single: async () => ({ data: { market_active: true } }) }) } },
+  } });
+  const { DashboardRequestHub } = h.load("components/dashboard/DashboardRequestHub.tsx");
+  const { TransferRecipientPicker } = h.load("components/dashboard/TransferRecipientPicker.tsx");
+  const { InstitutionPaymentFields } = h.load("components/dashboard/InstitutionPaymentFields.tsx");
+  const { RefundFields } = h.load("components/dashboard/RefundFields.tsx");
+  const props = { isApproved: true, txType: "buy_aud", setTxType(value) { props.txType = value; }, amountStr: "750", setAmountStr(value) { props.amountStr = value; }, loyaltyBonus: 0, tailoredRate: 100000, baseRate: 100000, profile: { id: "owner" } };
+  const render = () => h.render(DashboardRequestHub, props);
+  const settle = async () => { for (let i = 0; i < 4; i += 1) { render(); h.effects(); await tick(); } };
+  const one = type => elements(render(), n => n.type === type)[0]?.props;
+  const next = () => elements(render(), n => n.type === "button" && n.props.className === "wizardNext")[0].props.onClick();
+  const summary = () => renderToStaticMarkup(elements(render(), n => "data-transfer-summary" in n.props)[0]);
+  const previous = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
+  try {
+    await settle(); next();
+    one(TransferRecipientPicker).onSelect("__travel__"); await settle();
+    assert.equal(one(InstitutionPaymentFields).travel, true);
+    assert.match(summary(), /کارمزد انتقال و رزرو/); assert.match(summary(), /۲۵/); // 10 + 2% of 750
+    one(InstitutionPaymentFields).onCompanyNameChange("Example Hotel"); one(InstitutionPaymentFields).onPaymentLinkChange("https://hotel.example.com/pay");
+    next(); await settle();
+    const travel = one(OnlineRequestSubmit).input;
+    assert.equal(travel.recipientId, "__edu_exam__"); assert.equal(travel.institutionId, "travel"); assert.equal(travel.serviceKind, "travel");
+    assert.equal(travel.institutionName, "Example Hotel"); assert.equal(travel.reasonForTransfer, "Travel expenses");
+    elements(render(), n => n.type === "button" && /wizardBack/.test(n.props.className))[0].props.onClick(); await settle();
+    elements(render(), n => n.type === "button" && /wizardBack/.test(n.props.className))[0].props.onClick(); await settle();
+    one(RefundFields).onCheckedChange(true); await settle();
+    assert.equal(props.txType, "sell_aud"); assert.match(summary(), /کارمزد بازپرداخت/); assert.match(summary(), /۲۲.۵/); // 3% of 750
+    next(); await settle();
+    assert.ok(one(RefundFields).error, "the institution is required"); assert.equal(one(TransferRecipientPicker), undefined);
+    one(RefundFields).onInstitutionChange("Example University"); one(RefundFields).onReferenceChange("ZE123"); await settle(); next(); await settle();
+    assert.equal(one(TransferRecipientPicker).accountsOnly, true); assert.equal(one(TransferRecipientPicker).selectedId, "");
+    one(TransferRecipientPicker).onSelect("iran"); next(); await settle();
+    const refund = one(OnlineRequestSubmit);
+    assert.equal(refund.validationMessage, null);
+    assert.deepEqual([refund.input.serviceKind, refund.input.refundFrom, refund.input.refundReference, refund.input.recipientId, refund.input.institutionId, refund.input.txType], ["refund", "Example University", "ZE123", "iran", undefined, "sell_aud"]);
+    assert.equal(refund.input.sourceOfFunds, "Refund from an institution");
+    assert.doesNotMatch(renderToStaticMarkup(elements(render(), n => "data-transfer-form" in n.props)[0]), /انتقال دهید/);
+  } finally { global.requestAnimationFrame = previous; h.cleanup(); }
 });
 
 test("transfer preserves explicit choice, validates destination, creates accounts and requires education details", async () => {

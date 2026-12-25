@@ -50,7 +50,15 @@ export function journeyPresentation(request: ExchangeRequest, locale: RequestLoc
     nextActor = "customer";
     mood = "attention";
   }
-  if (journey.stage === 1 && !journey.canPay && !journey.closed) {
+  if (journey.institutionRefund && journey.stage === 0) {
+    description = text("Our team is reviewing your refund request. You do not need to pay anything.",
+      "کارشناسان ما در حال بررسی درخواست بازپرداخت شما هستند. شما نیازی به واریز ندارید.");
+  }
+  if (journey.institutionRefund && journey.stage === 1 && !journey.closed) {
+    heading = text("Waiting for the institution's refund", "منتظر دریافت وجه از مؤسسه هستیم");
+    description = text("You do not need to pay anything. When the institution's money reaches Zarman, we will send it to your account.",
+      "شما نیازی به واریز ندارید. وقتی مؤسسه مبلغ را به زرمان برگرداند، آن را به حساب شما واریز می‌کنیم.");
+  } else if (journey.stage === 1 && !journey.canPay && !journey.closed) {
     heading = text("We’re reviewing your request.", "در حال بررسی درخواست شما هستیم.");
     description = text("Our team is completing a check before payment. No action needed.", "تیم زرمان در حال بررسی پیش از پرداخت است. نیازی به اقدام شما نیست.");
   }

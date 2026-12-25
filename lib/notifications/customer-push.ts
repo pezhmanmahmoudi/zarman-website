@@ -2,6 +2,8 @@
 import { randomUUID } from "node:crypto";
 import webpush, { WebPushError, type PushSubscription } from "web-push";
 import { telegramDatabase } from "./customer-telegram";
+import { readServiceKind } from "@/lib/requests/service-kind";
+import type { ServiceKind } from "@/lib/service-fees";
 
 /** Push is enabled only when all three VAPID settings are present and well formed. */
 export function customerPushConfig() {
@@ -77,14 +79,16 @@ const PUSH_COPY: Record<string, [title: string, body: string]> = {
 };
 PUSH_COPY.confirm_funds = PUSH_COPY.ready;
 PUSH_COPY.reconcile_complete = PUSH_COPY.complete;
+/** The institution pays us, so an approved refund never mentions payment details. */
+const REFUND_APPROVED_COPY: [string, string] = ["Refund request approved", "{ref} · We'll update you when the money arrives."];
 const FALLBACK_COPY: [string, string] = ["Transfer update", "{ref} · Open to see what's new."];
 
 /**
  * The text is always English. `siteLocale` is the language the customer uses
  * on the site, so tapping the notification opens the page in that language.
  */
-export function customerPushPayload(delivery: { requestId: string; eventType: string; reference: string; createdAt?: string }, siteLocale: "en" | "fa"): PushPayload {
-  const [title, body] = PUSH_COPY[delivery.eventType] || FALLBACK_COPY;
+export function customerPushPayload(delivery: { requestId: string; eventType: string; reference: string; createdAt?: string; serviceKind?: ServiceKind | null }, siteLocale: "en" | "fa"): PushPayload {
+  const [title, body] = (delivery.serviceKind === "refund" && delivery.eventType === "await_funds" ? REFUND_APPROVED_COPY : PUSH_COPY[delivery.eventType]) || FALLBACK_COPY;
   const reference = delivery.reference.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
   const timestamp = delivery.createdAt ? Date.parse(delivery.createdAt) : NaN;
   return {
@@ -110,6 +114,7 @@ async function dispatchCustomerPush(requestId: string) {
   const config = customerPushConfig();
   if (!config) return;
   const db = pushDatabase(), workerId = randomUUID(), started = Date.now(), seen = new Set<string>();
+  const serviceKind = await readServiceKind(db, requestId);
   while (seen.size < 12 && Date.now() - started < 18_000) {
     const claim = await db.rpc("claim_customer_push_delivery", { p_worker_id: workerId, p_request_id: requestId });
     if (claim.error) throw new Error("push_queue_unavailable");
@@ -118,7 +123,7 @@ async function dispatchCustomerPush(requestId: string) {
     const retried = seen.has(delivery.id);
     seen.add(delivery.id);
     const results = await Promise.all(delivery.subscriptions.map(async subscription =>
-      [subscription.id, await sendCustomerPush(config, subscription, customerPushPayload(delivery, subscription.locale))] as const));
+      [subscription.id, await sendCustomerPush(config, subscription, customerPushPayload({ ...delivery, serviceKind }, subscription.locale))] as const));
     const ids = (outcome: SendOutcome) => results.filter(([, result]) => result === outcome).map(([id]) => id);
     const delivered = ids("delivered"), failed = ids("failed"), gone = ids("gone");
     const status = delivered.length ? "sent" : failed.length ? "failed" : "cancelled";

@@ -165,3 +165,16 @@ test("expired email leases are never labelled Sending and unsafe retries stay un
   assert.equal(journey.requestEmailStatus("provider_accepted"), "Accepted by email service");
   assert.equal(journey.requestEmailStatus("delivered"), "Delivered");
 });
+
+test("an institution refund waits for the institution: no payment, no receipt step, in both languages", () => {
+  const base = { status: "awaiting_funds", funding_status: "unpaid", priority_fee_status: "not_applicable", payment_approved_at: "2026-12-26T00:00:00Z", created_at: "2026-12-25T00:00:00Z", quote: { service_kind: "refund" } };
+  const waiting = journey.getRequestJourney(base);
+  assert.equal(waiting.canPay, false); assert.equal(waiting.canUpload, false); assert.equal(waiting.stageKey, "payment");
+  assert.equal(journey.requestStageLabel(base, "en"), "Waiting for the institution's refund"); assert.equal(journey.requestStageLabel(base, "fa"), "در انتظار دریافت وجه از مؤسسه");
+  const received = { ...base, status: "ready", funding_status: "confirmed", funds_confirmed_at: "2026-12-27T00:00:00Z" };
+  const rows = journey.requestMilestones(received);
+  assert.equal(JSON.stringify(rows.map(row => row.key)), JSON.stringify(["submitted", "approved", "received", "completed"]));
+  assert.equal(rows.find(row => row.current).key, "received"); assert.equal(rows[journey.getRequestJourney(received).milestoneIndex].key, "received");
+  const ordinary = { ...base, quote: {} };
+  assert.equal(journey.getRequestJourney(ordinary).canPay, true); assert.equal(journey.requestMilestones(ordinary).length, 5);
+});

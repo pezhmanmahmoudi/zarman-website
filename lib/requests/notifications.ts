@@ -9,6 +9,7 @@ import {
 } from "./notification-template";
 import { loadReceiptContacts, renderRequestReceiptPdf } from "./receipt";
 import { validNotificationEmail, validatedNotificationSettings } from "./notification-config";
+import type { ServiceKind } from "../service-fees";
 
 const IDEMPOTENCY_SAFE_WINDOW_MS = 23 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 12;
@@ -168,6 +169,8 @@ type NotificationWorkerOptions = {
   send: (payload: RequestEmailPayload, key: string) => Promise<CreateEmailResponse>;
   from: string;
   siteUrl: string;
+  /** Refunds and bookings word some milestones differently. */
+  serviceKind?: ServiceKind | null;
   now?: () => number;
   workerId?: string;
 };

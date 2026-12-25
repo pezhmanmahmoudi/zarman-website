@@ -4,6 +4,7 @@ import { mergedLeg, sameAccountGroups } from "./matching";
 import { validNotificationEmail, validatedRequestSiteUrl } from "./notification-config";
 import { ZARMAN_GOOGLE_REVIEW_URL } from "../google-review";
 import type { FundingBankDetails } from "./types";
+import type { ServiceKind } from "../service-fees";
 export { validNotificationEmail, validatedRequestSiteUrl } from "./notification-config";
 
 export const REQUEST_EMAIL_TEMPLATE_VERSION = "request-customer-en-v10";
@@ -153,7 +154,7 @@ ${reviewCard}${paragraph(support)}
  * funding instructions are snapshotted, and private evidence is never included. */
 export function renderRequestNotification(
   snapshot: RequestEmailSnapshot,
-  settings: { from: string; siteUrl: string },
+  settings: { from: string; siteUrl: string; serviceKind?: ServiceKind | null },
 ): RequestEmailPayload {
   // Retain the legacy audience in the input type so old outbox rows can be
   // inspected safely, but never render a management email.
@@ -171,7 +172,10 @@ export function renderRequestNotification(
     || (snapshot.event_type === "request_info" ? details?.public_message?.trim() : null) : null;
   const fundsReceived = Boolean(details?.funds_confirmed_at) && !terminal;
   const heldFunds = fundsReceived && ["under_review", "action_required"].includes(snapshot.workflow_status);
-  const status = (snapshot.event_type === "funds_recorded" && heldFunds
+  // An institution returns this money to us: the customer is never asked to pay or send a receipt.
+  const refund = settings.serviceKind === "refund";
+  const refundApproved = refund && snapshot.event_type === "await_funds";
+  const status = refundApproved ? "Refund request approved" : (snapshot.event_type === "funds_recorded" && heldFunds
     ? "Funds received · under admin review"
     : eventLabels[snapshot.event_type ?? ""] ?? statuses[snapshot.workflow_status] ?? "Request updated");
   const trackingUrl = `${siteUrl}/en/dashboard/requests/${snapshot.request_id}`;
@@ -185,8 +189,8 @@ export function renderRequestNotification(
   let action = "Details are on your request page.";
   if (isMessage) action = "You can reply on the request page if needed.";
   if (heldFunds) action = "Your funds are received and under admin review. No action is needed from you.";
-  if (snapshot.event_type === "submitted") action = "Wait for approval. Bank details will appear on your request page once payment is approved.";
-  if (snapshot.event_type === "await_funds") action = "After making the transfer, send your receipt on the request page.";
+  if (snapshot.event_type === "submitted") action = refund ? "We are reviewing your refund request. You do not need to pay anything." : "Wait for approval. Bank details will appear on your request page once payment is approved.";
+  if (snapshot.event_type === "await_funds") action = refund ? "You do not need to pay anything. Once the institution's money reaches Zarman, we will pay your recipient." : "After making the transfer, send your receipt on the request page.";
   if (snapshot.workflow_status === "ready") action = "Your funds are received. We are arranging settlement in the destination currency. No action is needed from you.";
   if (customerQuestion) action = "Reply on the request page.";
   const receipt = snapshot.event_type === "complete" ? snapshot.payload_snapshot?.receipt : null;
@@ -206,14 +210,14 @@ export function renderRequestNotification(
   const rows: SummaryRow[] = [
     ...(recipientName && !isMessage ? [{ label: "To", value: recipientName }] : []),
     ...(recipientAmount && !isMessage ? [{ label: receipt ? "Sent" : "Recipient amount", value: recipientAmount, ltr: true }] : []),
-    ...(snapshot.event_type === "await_funds" && fundingAmount ? [{ label: "Amount to transfer", value: fundingAmount, ltr: true }] : []),
+    ...(snapshot.event_type === "await_funds" && fundingAmount ? [{ label: refund ? "Refund from the institution" : "Amount to transfer", value: fundingAmount, ltr: true }] : []),
     ...(!receipt && !isMessage ? [{ label: "Service", value: `${service}${isPriority ? ` · AUD ${fee.toFixed(2)} additional fee` : ""}` }] : []),
     { label: receipt ? "On (Sydney time)" : "Updated (Sydney time)", value: receipt ? new Date(receipt.completed_at).toLocaleString("en-AU-u-ca-gregory-nu-latn", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }) : time, ltr: true },
     // Payments from Iran are asked for without a transaction code (Pezhman, 22 Dec 2026).
     ...(snapshot.event_type === "await_funds" && details?.funding_currency === "IRT" ? [] : [{ label: "Transaction code", value: reference, ltr: true, prominent: true }]),
   ];
   const instructions: string[] = [];
-  if (snapshot.event_type === "await_funds") {
+  if (snapshot.event_type === "await_funds" && !refund) {
     const bank = details?.payment_details;
     const bankLabels: [keyof FundingBankDetails, string][] = [
       ["account_name", "Account name"], ["bank_name", "Bank"],
@@ -245,7 +249,7 @@ export function renderRequestNotification(
     instructions.push("We received your payment evidence. Our finance team will confirm when funds have cleared.");
   }
   if (["await_funds", "receipt_uploaded", "payment_evidence", "ready", "resume_funded_request", "start_processing"].includes(snapshot.event_type ?? "")) {
-    const waitingForFunds = ["await_funds", "receipt_uploaded", "payment_evidence"].includes(snapshot.event_type ?? "") && !details?.funds_confirmed_at;
+    const waitingForFunds = !refund && ["await_funds", "receipt_uploaded", "payment_evidence"].includes(snapshot.event_type ?? "") && !details?.funds_confirmed_at;
     if (waitingForFunds) instructions.push(details?.funding_currency === "AUD"
       ? "Australian payments may arrive quickly. Some first-time transfers or bank checks take up to 24 hours, or longer; we do not impose a 24-hour wait."
       : "We confirm the incoming Toman payment once cleared funds are verified.");

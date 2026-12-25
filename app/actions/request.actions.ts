@@ -12,6 +12,8 @@ import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/app/actions/admin.actions";
 import { applyPromoCode, checkPromoEligibility, toPromoCodeData, calcLoyaltyDiscount, FINANCE_CONFIG_DEFAULTS, toCompanyTradeType, type PromoCodeData } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
+import { TRAVEL_INSTITUTION_ID } from "@/lib/service-fees";
+import { readServiceKind } from "@/lib/requests/service-kind";
 import { DEFAULT_REQUEST_SETTINGS, isMoney, isUuid, messageInputError, mutationInputError, normalizeRequestRoutes, publicRequestSettings, quoteInputError, routeAmountIssue, routeIssueMessage, settingsInputError, withRouteMaximum } from "@/lib/requests/validation";
 import type { ActionResult, CompletionEmailState, CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestMatchView, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
 import { inspectReceiptUpload, MAX_REQUEST_RECEIPT_BYTES, REQUEST_RECEIPTS_BUCKET } from "@/lib/requests/receipt-upload";
@@ -66,7 +68,7 @@ async function result<T>(operation: () => Promise<T>): Promise<ActionResult<T>> 
 async function sendApprovedEmails(requestId: string, deliveryId?: string) {
   try {
     const settings = notificationRuntimeSettings();
-    await sendRequestNotifications({ db: createNotificationDatabase(), send: createRequestEmailSender(settings.apiKey), ...settings, requestId, ...(deliveryId ? { deliveryId } : {}) });
+    await sendRequestNotifications({ db: createNotificationDatabase(), send: createRequestEmailSender(settings.apiKey), ...settings, serviceKind: await readServiceKind(database(), requestId), requestId, ...(deliveryId ? { deliveryId } : {}) });
   } catch (error) {
     // Log only explicit operation/code/status fields, never the error or cause.
     console.error(notificationWorkerFailureDiagnostic(error));
@@ -98,7 +100,7 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
     const invalid = quoteInputError(input, policy.settings);
     if (invalid) throw new Error(invalid);
     const institution = input.institutionId ? paymentInstitution(input.institutionId) : undefined;
-    if (input.recipientId === "__edu_exam__" && input.institutionId && input.institutionId !== "other" && !institution) throw new Error("Choose a supported institution.");
+    if (input.recipientId === "__edu_exam__" && input.institutionId && input.institutionId !== "other" && input.institutionId !== TRAVEL_INSTITUTION_ID && !institution) throw new Error("Choose a supported institution.");
     if (input.recipientId === "__edu_exam__" && !isInstitutionPaymentLink(input.paymentLink || "")) throw new Error("Enter a valid HTTPS institution payment link without a password.");
     const institutionName = institution?.companyName ?? input.institutionName?.trim();
     const db = database();
@@ -142,7 +144,7 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
     let recipient: Record<string, unknown>;
     const education = input.recipientId === "__edu_exam__";
     if (education) {
-      recipient = { label: institutionName!, institution_name: institutionName!, institution_id: institution?.id ?? (input.institutionId === "other" ? "other" : null), invoice_reference: input.invoiceReference?.trim() || null, direction: input.txType === "buy_aud" ? "aud" : "irt" };
+      recipient = { label: institutionName!, institution_name: institutionName!, institution_id: institution?.id ?? (input.institutionId === "other" || input.institutionId === TRAVEL_INSTITUTION_ID ? input.institutionId : null), invoice_reference: input.invoiceReference?.trim() || null, direction: input.txType === "buy_aud" ? "aud" : "irt" };
     } else {
       const lookup = await db.from("recipients").select("id,user_id,direction,label,bank_name,bank_city,bsb,account_number,account_name,residential_address,residential_city,residential_state,residential_postcode,residential_country,recipient_email,recipient_phone,bank_type,card_number,shaba_number,irt_account_number,full_name,irt_address,irt_city,irt_state,irt_postcode,irt_country,irt_phone,updated_at").eq("id", input.recipientId).eq("user_id", user.id).is("archived_at", null).single();
       if (lookup.error || !lookup.data) throw new Error("The selected recipient is not available for your account.");
@@ -152,11 +154,12 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
       if (recipient.direction === "irt" && (!String(recipient.full_name || "").trim() || (recipient.bank_type === "bank_melli" ? !/^\d{5,20}$/.test(String(recipient.irt_account_number || "")) : !/^IR\d{24}$/i.test(String(recipient.shaba_number || "").replaceAll(" ", ""))))) throw new Error("Complete the recipient's name and valid Iranian account or IBAN details.");
     }
     appliedRate = Math.round(appliedRate * 1_000_000) / 1_000_000;
+    const serviceKind = input.serviceKind ?? null;
     const priority = input.serviceTier === "priority" ? policy.settings.priority_fee_aud : 0;
     const currency = input.txType === "buy_aud" ? "IRT" : "AUD";
     const amountCurrency = input.amountCurrency ?? "AUD";
     const amountValue = input.amountValue ?? input.rawAmount;
-    const money = calculateQuoteMoney({ amount: amountValue, currency: amountCurrency, rate: appliedRate, txType: input.txType, config, priorityFeeAud: priority });
+    const money = calculateQuoteMoney({ amount: amountValue, currency: amountCurrency, rate: appliedRate, txType: input.txType, config, priorityFeeAud: priority, serviceKind });
     const { rawAmountAud, equivalentToman: equivalent, baseFeeAud: fee, priorityFeeAmount: priorityAmount, fundingTotal } = money;
     if (promo) {
       let customerUses = 0;
@@ -193,6 +196,8 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
       rounding_adjustment_toman: money.roundingAdjustmentToman,
       base_rate: input.txType === "buy_aud" ? sell : buy, loyalty_rate_discount: loyalty,
       promo_rate_discount: Math.abs(baseRate - appliedRate),
+      ...(serviceKind ? { service_kind: serviceKind } : {}),
+      ...(serviceKind === "refund" ? { refund_from: input.refundFrom!.trim(), refund_reference: input.refundReference?.trim() || null } : {}),
     };
     const inserted = await db.from("exchange_request_quotes").insert({ user_id: user.id, snapshot, expires_at: new Date(Date.now() + policy.settings.quote_minutes * 60_000).toISOString() }).select("id,user_id,snapshot,expires_at,created_at").single();
     if (inserted.error) throw inserted.error;

@@ -134,3 +134,16 @@ test("two requests with one recipient: the approval email lists one transfer for
   assert.match(text, /Transfer 1: [^\n]*200,930,000/); assert.match(text, /Transfer 2: [^\n]*99,070,000/);
   assert.doesNotMatch(text, /Transfer 3|100,650,000|100,280,000/);
 });
+
+test("a refund paid by an institution never asks the customer for a payment or a receipt", () => {
+  const payload_snapshot = { funding_currency: "AUD", funding_total: 1150, recipient_name: "Test Recipient",
+    payment_details: { account_name: "Zarman Preview", bsb: "000-000", account_number: "00123456" }, payment_instructions: "Pay this account." };
+  const mail = templates.renderRequestNotification(delivery({ event_type: "await_funds", workflow_status: "awaiting_funds", payload_snapshot }), { ...settings, serviceKind: "refund" });
+  assert.match(mail.subject, /Refund request approved/); assert.match(mail.text, /Refund from the institution: AUD 1,150|Refund from the institution: .*1,150/);
+  assert.match(mail.text, /You do not need to pay anything/);
+  assert.doesNotMatch(mail.text, /00123456|BSB|Commonwealth|Pay this account|receipt on the request page|Amount to transfer|may arrive quickly/);
+  const submitted = templates.renderRequestNotification(delivery({ event_type: "submitted", workflow_status: "submitted", payload_snapshot: {} }), { ...settings, serviceKind: "refund" });
+  assert.match(submitted.text, /reviewing your refund request/); assert.doesNotMatch(submitted.text, /Bank details/);
+  const travel = templates.renderRequestNotification(delivery({ event_type: "await_funds", workflow_status: "awaiting_funds", payload_snapshot }), { ...settings, serviceKind: "travel" });
+  assert.match(travel.text, /00123456/);
+});

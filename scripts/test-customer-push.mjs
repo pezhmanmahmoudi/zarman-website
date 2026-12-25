@@ -30,6 +30,7 @@ const webpush = {
 const push = compile("lib/notifications/customer-push.ts", {
   "web-push": webpush,
   "./customer-telegram": { telegramDatabase: () => null },
+  "@/lib/requests/service-kind": { readServiceKind: async () => null },
 });
 
 const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
@@ -45,6 +46,15 @@ test("only official push services are accepted as endpoints", () => {
   }
   assert.equal(push.validPushSubscription({ endpoint: "https://fcm.googleapis.com/x", keys: { p256dh: "short", auth: keys.auth } }), null);
   assert.equal(push.validPushSubscription(null), null);
+});
+
+test("an approved refund never speaks of payment details", () => {
+  const base = { requestId: "r-3", eventType: "await_funds", reference: "ZE3" };
+  assert.match(push.customerPushPayload(base, "fa").body, /Payment details/);
+  assert.match(push.customerPushPayload({ ...base, serviceKind: "travel" }, "fa").body, /Payment details/);
+  const refund = push.customerPushPayload({ ...base, serviceKind: "refund" }, "fa");
+  assert.equal(refund.title, "Refund request approved"); assert.doesNotMatch(refund.body, /[Pp]ay/);
+  assert.equal(push.customerPushPayload({ ...base, eventType: "complete", serviceKind: "refund" }, "fa").title, "Transfer complete");
 });
 
 test("notifications are English, link to the transfer in the customer's site language, and group by transfer", () => {

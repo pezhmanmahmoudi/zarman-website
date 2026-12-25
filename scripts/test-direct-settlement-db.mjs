@@ -17,7 +17,7 @@ function compile(file, imports = {}) {
   return output.exports;
 }
 const pricing = compile("lib/pricing.ts");
-const { calculateQuoteMoney } = compile("lib/requests/quote-money.ts", { "@/lib/pricing": pricing });
+const { calculateQuoteMoney } = compile("lib/requests/quote-money.ts", { "@/lib/service-fees": compile("lib/service-fees.ts", { "@/lib/pricing": pricing, "@/lib/numbers": compile("lib/numbers.ts") }) });
 const matching = compile("lib/requests/matching.ts");
 
 const ADMIN = "00000000-0000-4000-8000-000000000003";

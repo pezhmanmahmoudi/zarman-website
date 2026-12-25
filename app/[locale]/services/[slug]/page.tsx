@@ -5,6 +5,8 @@ import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { services } from "@/data/services";
+import { fillLiveValues, hasLiveValues } from "@/lib/blog-live-values";
+import { getFinanceConfig } from "@/lib/finance-config";
 import Button from "@/components/ui/Button/Button";
 import CtaPanel from "@/components/ui/CtaPanel/CtaPanel";
 import Frame from "@/components/ui/Frame/Frame";
@@ -15,6 +17,9 @@ import { SERVICE_LOOK } from "@/components/ui/ServiceTile/ServiceTile";
 import prose from "@/styles/Prose.module.css";
 import styles from "@/styles/Services.module.css";
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, serializeJsonLd } from "@/lib/seo";
+
+// Service pages that quote the live fee rule refresh with the pricing settings.
+export const revalidate = 300;
 
 export async function generateStaticParams() {
   return services.map((s) => ({ locale: s.locale, slug: s.slug }));
@@ -49,6 +54,7 @@ export default async function ServicePage({
 
   const isEn = locale === "en";
   const localeServices = services.filter((entry) => entry.locale === locale);
+  const bodyHtml = hasLiveValues(service.bodyHtml) ? fillLiveValues(service.bodyHtml, locale, await getFinanceConfig()) : service.bodyHtml;
 
   const serviceSchema = {
     "@context": "https://schema.org",
@@ -141,7 +147,7 @@ export default async function ServicePage({
           <Frame />
           <div className={shared.container}>
             {/* bodyHtml is authored content from a trusted data file — not user input */}
-            <div className={`${prose.prose} ${prose.split}`} dangerouslySetInnerHTML={{ __html: service.bodyHtml }} />
+            <div className={`${prose.prose} ${prose.split}`} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
             <section className={`${prose.prose} ${prose.split} ${styles.preflight}`}>
               <h2>{isEn ? "Before you arrange a payment" : "پیش از ثبت درخواست پرداخت"}</h2>
               <p>{isEn

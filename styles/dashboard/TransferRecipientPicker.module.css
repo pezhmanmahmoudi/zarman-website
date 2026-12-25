@@ -46,11 +46,12 @@
 .otherTitle{margin:0;font-size:12px;font-weight:500;color:#756782}
 .self{--card-bg:#edf8f4;--card-selected:#e1f2eb;--card-border:#c3e2d7;--card-accent:#458774;--card-ink:#286854;--avatar-bg:#d7eee4}
 .education{--card-bg:#fff8eb;--card-selected:#fff0d4;--card-border:#ead6ad;--card-accent:#b38a36;--card-ink:#825d17;--avatar-bg:#f8e9c9}
+.travel{--card-bg:#f1f4fe;--card-selected:#e3e9fc;--card-border:#ccd6f6;--card-accent:#5570c8;--card-ink:#334b9c;--avatar-bg:#dbe3fb}
 .row.compact{flex-direction:row;align-items:center;width:100%;min-height:72px;padding:12px 16px;border-radius:16px;text-align:start}
 .compact .details{align-items:flex-start;gap:2px;text-align:start}
 .compact .name,.compact .alias{line-height:1.7}
 .radio,.addMark{display:grid;place-items:center;flex-shrink:0;width:22px;height:22px;border:1.5px solid var(--card-border);border-radius:999px;background:#fff;color:#fff}
 .radio[data-selected="true"]{border-color:var(--card-accent);background:var(--card-accent)}
 .addMark{border-style:dashed;border-color:var(--card-accent);color:var(--card-ink)}
-@container(min-width:560px){.list,.otherGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(min-width:560px){.list,.otherGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.otherGrid>.self{grid-column:1/-1}}
 @container(max-width:420px){.toolbar{flex-direction:column}.search{flex-basis:auto}.row{padding:16px}}

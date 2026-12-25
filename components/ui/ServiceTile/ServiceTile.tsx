@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building2, GraduationCap, Landmark, Stethoscope, type LucideIcon } from "lucide-react";
+import { Building2, GraduationCap, Landmark, Plane, Stethoscope, Undo2, type LucideIcon } from "lucide-react";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
 import LiveCard from "@/components/ui/Live/LiveCard";
 import styles from "./ServiceTile.module.css";
@@ -10,6 +10,8 @@ export const SERVICE_LOOK: Record<string, { Icon: LucideIcon; hue: string }> = {
   "healthcare-professional-payments": { Icon: Stethoscope, hue: "79, 70, 229" },
   "capital-and-asset-transfer": { Icon: Landmark, hue: "192, 38, 211" },
   "business-payment-infrastructure": { Icon: Building2, hue: "244, 84, 120" },
+  "hotel-and-flight-booking": { Icon: Plane, hue: "6, 148, 178" },
+  "payment-refund": { Icon: Undo2, hue: "147, 51, 234" },
 };
 
 type Props = {

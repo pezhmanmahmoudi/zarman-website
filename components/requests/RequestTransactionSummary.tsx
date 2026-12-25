@@ -4,6 +4,7 @@ import { DashboardLottieScene } from "@/components/dashboard/DashboardLottieScen
 import { QuoteAmount } from "./RequestQuoteFacts";
 import { quoteExchangeRates } from "@/lib/requests/rates";
 import { RequestExchangeRates } from "./RequestExchangeRates";
+import { feeLabel, fundingLabel } from "./request-labels";
 import styles from "@/styles/requests/RequestCustomerDetail.module.css";
 import invoice from "@/styles/requests/RequestPayment.module.css";
 
@@ -15,17 +16,19 @@ export function RequestTransactionSummary({ request, locale }: { request: Exchan
   const money = (amount: number, currency: string) => <QuoteAmount amount={amount} currency={currency} locale={locale}/>;
   return <section id="request-transfer-details" className={`${invoice.invoice} ${styles.summary}`} dir={fa ? "rtl" : "ltr"} aria-labelledby="transaction-summary-title">
     <header className={styles.summaryHeading}><h2 id="transaction-summary-title">{fa ? "خلاصه تراکنش" : "Transfer Summary"}</h2><DashboardLottieScene name="receipt-upload" size={64}/></header>
-    <div className={styles.total}><span>{fa ? "مجموع پرداخت" : "Total to pay"}</span><strong className={invoice.invoiceTotal} data-private-value>{money(quote.funding_total, quote.funding_currency)}</strong></div>
+    <div className={styles.total}><span>{fundingLabel(quote.service_kind, locale, fa ? "مجموع پرداخت" : "Total to pay")}</span><strong className={invoice.invoiceTotal} data-private-value>{money(quote.funding_total, quote.funding_currency)}</strong></div>
     <details className={styles.accordion} open>
       <summary><span><ReceiptText size={18} aria-hidden="true"/>{fa ? "جزئیات رسید" : "Receipt details"}</span><ChevronDown size={17} aria-hidden="true"/></summary>
       <div className={styles.accordionBody}><dl className={styles.facts}>
         <div><dt>{fa ? "دریافتی گیرنده" : "Recipient receives"}</dt><dd data-private-value>{money(quote.recipient_amount, quote.recipient_currency)}</dd></div>
         <div><dt>{fa ? "نوع سرویس" : "Service type"}</dt><dd>{quote.service_tier === "priority" ? (fa ? "فوری (اولویت‌دار)" : "Priority (Express)") : (fa ? "استاندارد" : "Standard")}</dd></div>
         <RequestExchangeRates rates={quoteExchangeRates(quote)} locale={locale}/>
-        <div><dt>{fa ? "کارمزد پایه (لحاظ‌شده)" : "Base fee (included)"}</dt><dd>{money(quote.base_fee_aud, "AUD")}</dd></div>
+        <div><dt>{feeLabel(quote.service_kind, locale, fa ? "کارمزد پایه (لحاظ‌شده)" : "Base fee (included)", true)}</dt><dd>{money(quote.base_fee_aud, "AUD")}</dd></div>
         {quote.priority_fee_amount > 0 && <div><dt>{fa ? "هزینه پردازش اکسپرس (لحاظ‌شده)" : "Express processing fee (included)"}</dt><dd>{money(quote.priority_fee_amount, quote.funding_currency)}</dd></div>}
         <div><dt>{fa ? "تخفیف وفاداری" : "Loyalty savings"}</dt><dd>{money(Number(quote.loyalty_discount || 0), "IRT")}</dd></div>
         {quote.promo_code && <div><dt>{fa ? "تخفیف با کد" : "Promo code savings"} <bdi dir="ltr">{quote.promo_code}</bdi></dt><dd>{money(Number(quote.discount_amount || 0), "IRT")}</dd></div>}
+        {quote.refund_from && <div><dt>{fa ? "مؤسسهٔ بازپرداخت‌کننده" : "Institution returning the money"}</dt><dd><bdi dir="auto">{quote.refund_from}</bdi></dd></div>}
+        {quote.refund_reference && <div><dt>{fa ? "کد تراکنش قبلی" : "Earlier transaction code"}</dt><dd><bdi dir="ltr">{quote.refund_reference}</bdi></dd></div>}
       </dl></div>
     </details>
     <details className={styles.accordion}>

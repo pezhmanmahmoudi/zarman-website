@@ -121,6 +121,7 @@ export function matchIneligibility(request: MatchSource, role: "anchor" | "count
   if (international && (role === "counterpart" || q.funding_currency !== "IRT")) return "International payments are paid out by us only.";
   if ((request.service_tier ?? q.service_tier) !== "standard" || Number(q.priority_fee_aud || 0) > 0) return "Express requests are not matched.";
   const received = role === "counterpart" && isPrefunded(request);
+  if (!received && q.service_kind === "refund") return "The institution pays this refund to us, so it cannot pay another customer's recipient.";
   if (received && recipientRemaining(request) <= 0) return "Other customers already pay this recipient.";
   if (!received) {
     if (request.status && !["submitted", "under_review", "action_required"].includes(request.status)) return "Only requests waiting for approval can be matched.";
