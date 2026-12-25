@@ -235,7 +235,7 @@ ${feeRows(travelBooking, [300, 500, 750, 2000], enRow)}
     slug: "payment-refund",
     locale: "en",
     title: "Tuition, Accommodation & Insurance Refunds",
-    metaTitle: "Refunds of Australian Tuition, OSHC and Accommodation to Iran",
+    metaTitle: "Tuition, Housing & OSHC Refunds to Iran",
     metaDescription: `Has your university, dormitory or insurer approved a refund? Zarman receives it and pays it to your account in Iran. The fee is ${en(refund.percent)}%, up to AUD ${en(refund.maxAud)}.`,
     h1: "Refunds of Tuition, Accommodation and Insurance",
     description:
@@ -468,7 +468,7 @@ ${feeRows(refund, [200, 1000, 2000, 10000], enRow)}
 </ul>
 
 <h2>کارمزد رزرو هتل و پرواز چقدر است؟</h2>
-<p>کارمزد رزرو ${fa(travelBooking.percent)} درصد مبلغ است و از ${fa(travelBooking.maxAud)} دلار بیشتر نمی‌شود. این کارمزد به کارمزد معمول انتقال اضافه می‌شود: برای انتقال‌های کمتر از {{feeThreshold}} دلار {{appliedFee}} دلار کارمزد انتقال می‌پردازید و برای مبلغ‌های بالاتر کارمزد انتقال صفر است. جمع این دو کارمزد از ${fa(travelBooking.maxTotalAud)} دلار بیشتر نمی‌شود.</p>
+<p>کارمزد رزرو ${fa(travelBooking.percent)} درصد مبلغ است و از ${fa(travelBooking.maxAud)} دلار بیشتر نمی‌شود. این کارمزد به کارمزد معمول انتقال اضافه می‌شود: اگر مبلغ کمتر از {{feeThreshold}} دلار باشد، کارمزد انتقال {{appliedFee}} دلار است و برای مبلغ‌های بالاتر کارمزد انتقال نمی‌پردازید. جمع این دو کارمزد از ${fa(travelBooking.maxTotalAud)} دلار بیشتر نمی‌شود.</p>
 <table>
   <thead>
     <tr><th>مبلغ رزرو</th><th>کارمزد رزرو</th></tr>
