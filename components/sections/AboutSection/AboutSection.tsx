@@ -4,6 +4,7 @@ import React, { useRef } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
+import Guides from "@/components/ui/Guides/Guides";
 import Reveal, { useNearView } from "@/components/ui/Reveal/Reveal";
 import styles from "./About.module.css";
 
@@ -49,10 +50,9 @@ export default function About() {
         <style>{`#about .${styles.contentArea} > * { opacity: 1 !important; visibility: visible !important; transform: none !important; }`}</style>
       </noscript>
       <section className={styles.section}>
+        <Guides />
         <div className={styles.card}>
           <div className={styles.cardSurface}>
-            <div className={styles.borderBeam} />
-
             <div className={`${styles.layoutGrid} ${isEn ? styles.layoutGridEn : ""}`}>
               <div className={`${styles.contentArea} ${isEn ? styles.contentAreaEn : ""}`}>
                 <Reveal

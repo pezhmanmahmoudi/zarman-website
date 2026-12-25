@@ -7,7 +7,9 @@ import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 import styles from "./RateSection.module.css";
-import ConverterFa from "./ConverterFa"; 
+import Guides from "@/components/ui/Guides/Guides";
+import SectionHeading from "@/components/ui/SectionHeading/SectionHeading";
+import ConverterFa from "./ConverterFa";
 import PriceChart from "./PriceChart"; 
 
 // ثبت پلاگین اسکرول
@@ -36,9 +38,7 @@ export default function RateSection() {
       });
 
       // انیمیشن متون هدر
-      tl.fromTo(`.${styles.title}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 })
-        .fromTo(`.${styles.subtitle}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 }, "-=0.6")
-        
+      tl.fromTo(`.${styles.header}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 })
         // انیمیشن کارت‌ها (مبدل و نمودار)
         .fromTo(
           `.${styles.grid} > div`,
@@ -57,18 +57,17 @@ export default function RateSection() {
       className={styles.section}
       aria-labelledby="rate-section-title"
     >
+      <Guides />
       <div className={styles.container}>
-        <div className={styles.header}>
-          <h2 id="rate-section-title" className={styles.title}>
-            {isEn ? "Calculate Instantly, Stay Transparent" : "محاسبه سریع، شفافیت در روند"}
-          </h2>
-
-          <p className={styles.subtitle}>
-            {isEn
-              ? "Estimate your send and receive amounts using the latest published rates. The chart shows historical rate changes."
-              : "مبلغ ارسالی و دریافتی خود را با آخرین نرخ منتشرشده برآورد کنید و تغییرات نرخ را در نمودار تاریخی ببینید."}
-          </p>
-        </div>
+        <SectionHeading
+          id="rate-section-title"
+          className={styles.header}
+          title={isEn ? "Calculate instantly, see every change." : "محاسبه سریع، شفافیت در روند."}
+        >
+          {isEn
+            ? "Estimate what you send and receive with the latest published rates, and follow how the rate has moved."
+            : "مبلغ را با آخرین نرخ منتشرشده برآورد کنید و تغییرات نرخ را در نمودار ببینید."}
+        </SectionHeading>
 
         <div className={styles.grid}>
           {/* ستون راست: ماشین حساب تاریک */}

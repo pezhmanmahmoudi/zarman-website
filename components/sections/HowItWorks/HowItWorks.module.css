@@ -1,193 +1,125 @@
-/* HowItWorks.module.css - Zarman Premium Masterclass */
+/* HowItWorks.module.css: four stops on one dashed line, drawn once as it comes into view. */
 
 .section {
   position: relative;
-  background-color: var(--color-bg-base);
   padding: var(--section-pad-major) 0;
-  overflow: hidden;
-  direction: inherit;
+  background-color: var(--band-sky);
 }
 
 .container {
+  position: relative;
   width: 100%;
   max-width: var(--container-max-width);
   margin: 0 auto;
   padding: 0 var(--container-padding);
 }
 
-.header {
-  max-width: 680px;
-  margin: 0 auto var(--space-16);
-  text-align: center;
-}
-
-
-.title {
-  margin: 0 0 var(--space-4);
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
-  /* 👈 هاردکد 700 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-bold);
-}
-
-.subtitle {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm); 
-  line-height: var(--leading-relaxed);
-   font-weight: var(--font-weight-semibold);
-}
-
-/* ========== GRID & CARDS ========== */
-.grid {
+.steps {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-6); 
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
   position: relative;
-  z-index: 2;
+  padding-inline: 20px 28px;
+  font-family: var(--font-primary);
 }
 
-.card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  box-sizing: border-box;
-  padding: var(--space-8) var(--space-6);
-  border-radius: var(--radius-xl);
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
-  box-shadow: var(--shadow-sm), var(--highlight-top);
-  overflow: hidden; 
-  transition: transform var(--transition-normal), box-shadow var(--transition-normal), border-color var(--transition-normal);
-}
-
-.card:hover {
-  transform: translateY(-5px);
-  border-color: rgba(30, 73, 226, 0.28);
-  box-shadow: 0 16px 32px -18px rgba(10, 26, 69, 0.2), var(--highlight-top);
-}
-
-.watermarkNumber {
+/* The line from this stop to the next one. */
+.step:not(:last-child)::before {
+  content: "";
   position: absolute;
-  bottom: -15px;
-  left: -5px;
-  font-family: 'Inter', sans-serif;
-  font-size: 120px; /* این استثنا است چون واتر مارک گرافیکی است */
-  /* 👈 به جای 900 دستی، از قوی‌ترین توکن وزن استفاده شد */
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  opacity: 0.02; 
-  pointer-events: none;
-  z-index: 0; 
-  transition: opacity var(--transition-normal), transform var(--transition-normal);
+  top: 27px;
+  inset-inline: 90px -6px;
+  height: 2px;
+  background: repeating-linear-gradient(to left, #1e49e2 0 7px, transparent 7px 14px);
+  clip-path: inset(0 0 0 0);
 }
 
-.card:hover .watermarkNumber {
-  opacity: 0.04;
-  transform: scale(1.05) translate(5px, -5px);
+:global([dir="ltr"]) .step:not(:last-child)::before {
+  background: repeating-linear-gradient(to right, #1e49e2 0 7px, transparent 7px 14px);
 }
 
-/* ========== Icon Section ========== */
-.iconWrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 1; 
-  flex-shrink: 0;
-  width: 56px; 
+@media (prefers-reduced-motion: no-preference) {
+  .step:not(:last-child)::before {
+    transition: clip-path 0.7s cubic-bezier(0.45, 0, 0.25, 1);
+  }
+  .step:nth-child(2)::before { transition-delay: 0.6s; }
+  .step:nth-child(3)::before { transition-delay: 1.2s; }
+
+  .steps:not([data-drawn]) .step::before { clip-path: inset(0 0 0 100%); }
+  :global([dir="ltr"]) .steps:not([data-drawn]) .step::before { clip-path: inset(0 100% 0 0); }
+}
+
+.number {
+  display: grid;
+  place-items: center;
+  width: 56px;
   height: 56px;
   margin-bottom: var(--space-6);
-  border-radius: var(--radius-lg);
-  background: #EEF2FE;
-  border: 1px solid rgba(30, 73, 226, 0.12);
-  transition: transform var(--transition-normal);
-}
-
-.card:hover .iconWrapper {
-  transform: scale(1.05) translateY(-3px);
-}
-
-.icon {
-  color: var(--color-accent-secondary);
-}
-
-/* ========== Content Section ========== */
-.cardContent {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  position: relative;
-  z-index: 1; 
-}
-
-.cardTitle {
-  margin: 0;
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-lg); 
-  /* 👈 هاردکد 700 حذف و به توکن متصل شد */
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 10px 24px -14px rgba(10, 26, 69, 0.4);
+  color: #1e49e2;
+  font-size: 1.5rem;
   font-weight: var(--font-weight-bold);
-  line-height: var(--leading-snug);
-  letter-spacing: -0.5px;
+  line-height: 1;
 }
 
-.cardText {
+/* The last stop is the arrival. */
+.step:last-child .number { background: #1e49e2; color: #ffffff; }
+
+.stepTitle {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-primary);
+  font-size: var(--text-body-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.6;
+}
+
+.stepText {
   margin: 0;
   color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-caption); 
-  line-height: var(--leading-relaxed);
-  /* 👈 هاردکد 400 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-semibold );
-  /* 👈 پدینگ 4px حذف و به توکن متصل شد */
-  padding: 0 var(--space-1); 
-}
-
-/* ========== CONVERSION BANNER (CTA) ========== */
-
-
-
-
-
-
-
-
-
-/* ==================
-   Responsive Architecture
-   ================== */
-@media (max-width: 1200px) {
-  .grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-8); }
-  .card { padding: var(--space-8) var(--space-6); }
-  .iconWrapper { width: 48px; height: 48px; }
-  .iconWrapper svg { width: 22px; height: 22px; }
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  line-height: 1.95;
 }
 
 @media (max-width: 1024px) {
-  .section { padding: var(--section-pad-compact) 0; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-12); }
+  .step:nth-child(2)::before { display: none; }
+  .stepText { font-size: var(--text-body-sm); }
 }
 
+/* Phones: the same line, running down beside the words. */
 @media (max-width: 768px) {
-  .grid { grid-template-columns: 1fr; gap: var(--space-6); }
-  .card { padding: var(--space-8) var(--space-6); }
-  .iconWrapper { margin-bottom: var(--space-4); }
-  
-   .cardText {
-    font-family: var(--font-primary);
-    font-size: var(--text-body-sm);
-    color: var(--color-text-secondary);
+  .section { padding: var(--section-pad-compact) 0; }
+  .steps { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .step { padding: 8px 0 40px; padding-inline-start: 68px; }
+  .step:last-child { padding-bottom: 0; }
+  .number {
+    position: absolute;
+    top: 0;
+    inset-inline-start: 0;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+    border-radius: 16px;
+    font-size: 1.25rem;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card, .iconWrapper { transition: none !important; }
+  .step:not(:last-child)::before,
+  :global([dir="ltr"]) .step:not(:last-child)::before {
+    display: block;
+    top: 56px;
+    bottom: 8px;
+    inset-inline: 23px auto;
+    width: 2px;
+    height: auto;
+    background: repeating-linear-gradient(to bottom, #1e49e2 0 7px, transparent 7px 14px);
+  }
+  .steps:not([data-drawn]) .step::before,
+  :global([dir="ltr"]) .steps:not([data-drawn]) .step::before { clip-path: none; }
 }

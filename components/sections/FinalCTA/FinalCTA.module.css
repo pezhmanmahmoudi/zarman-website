@@ -1,7 +1,7 @@
 /* FinalCTA.module.css - Zarman Premium Standard */
 
 .section {
-  padding: var(--space-8) 0 var(--section-pad-major) 0;
+  padding: var(--section-pad-major) 0;
   background-color: var(--color-bg-base);
   direction: inherit;
 }
@@ -13,36 +13,23 @@
   padding: 0 var(--container-padding);
 }
 
+/* The wave closes the page the way it opens it: silk on one side, the words on
+   the clear side next to it. */
 .card {
   position: relative;
-  border-radius: var(--radius-xl);
+  border-radius: 32px;
   overflow: hidden;
-  padding: var(--space-16) var(--space-6);
-  text-align: center;
-  background-color: var(--color-bg-surface);
-  /* 👈 هاردکد رنگ پاک شد و به متغیر سیستم متصل شد */
-  border: 1px solid rgba(var(--accent-rgb), 0.2);
-  /* 👈 سایه دستی حذف و توکن جایگزین شد */
-  box-shadow: var(--shadow-md), var(--highlight-top);
-  isolation: isolate;
+  padding: var(--space-16) clamp(var(--space-8), 5vw, 72px);
+  background: #ffffff url("/images/silk/landscape-rtl.webp") left top / 74% auto no-repeat;
+  box-shadow: 0 30px 70px -44px rgba(10, 26, 69, 0.4), 0 0 0 1px rgba(10, 26, 69, 0.08);
 }
 
-.glowBg {
-  position: absolute;
-  inset: 0;
-  /* 👈 هاردکد رنگ پاک شد */
-  background: radial-gradient(circle at 50% 120%, rgba(var(--accent-rgb), 0.15) 0%, transparent 60%);
-  pointer-events: none;
-  z-index: 1;
+:global([dir="ltr"]) .card {
+  background-image: url("/images/silk/landscape.webp");
+  background-position: right top;
 }
 
-/* 👈 کلاس content به header تغییر نام یافت */
-.header {
-  position: relative;
-  z-index: 2;
-  max-width: 600px;
-  margin: 0 auto;
-}
+.header { max-width: 500px; }
 
 .title {
   color: var(--color-text-primary);
@@ -67,13 +54,21 @@
 
 .actions {
   display: flex;
-  justify-content: center;
   gap: var(--space-4);
   flex-wrap: wrap;
 }
 
+/* Phones: the silk covers the top of the card and the words sit under it. */
+@media (max-width: 900px) {
+  .card,
+  :global([dir="ltr"]) .card {
+    padding: 236px var(--space-6) var(--space-8);
+    background-size: min(118%, 640px) auto;
+  }
+  .header { max-width: none; }
+}
+
 @media (max-width: 768px) {
-  .card { padding: var(--space-8) var(--space-4); }
   .actions { flex-direction: column; width: 100%; }
   .actions > * { width: 100%; }
 }

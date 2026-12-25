@@ -5,7 +5,7 @@
   height: 100%; 
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-xl);
+  border-radius: 24px;
   padding: var(--space-6) var(--space-8);
   background: #ffffff;
   border: 1px solid rgba(10, 26, 69, 0.1);
@@ -17,7 +17,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4); 
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
   padding-bottom: var(--space-4);
   border-bottom: 1px dashed rgba(10, 26, 69, 0.12);
 }
@@ -146,6 +146,20 @@
   box-shadow: 0 0 0 3px rgba(30, 73, 226, 0.14);
 }
 
+/* The answer the visitor came for: the one solid cobalt field in the card. */
+.receiveField {
+  --text-main: #ffffff;
+  --text-dim: rgba(255, 255, 255, 0.82);
+  background-color: #1e49e2;
+  border-color: #1e49e2;
+}
+
+.receiveField:focus-within { box-shadow: 0 0 0 3px rgba(30, 73, 226, 0.3); }
+.receiveField .faInput { color: #ffffff; }
+.receiveField .faInput::placeholder { color: rgba(255, 255, 255, 0.82); }
+.receiveField .divider { background-color: rgba(255, 255, 255, 0.35); }
+.receiveField .currencySelectBox { opacity: 1; }
+
 .faInput {
   flex: 1;
   min-width: 0;
@@ -223,8 +237,8 @@
   gap: 8px; 
   margin-bottom: var(--space-6); 
   padding: 12px;
-  background-color: #f4f6fb;
-  border: 1px solid rgba(10, 26, 69, 0.06);
+  background-color: var(--tint-sky);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   margin-top: auto; 
 }

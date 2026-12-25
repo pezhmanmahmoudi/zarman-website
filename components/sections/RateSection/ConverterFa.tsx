@@ -7,7 +7,7 @@ import FeeChangeNotice from "@/components/ui/FeeChangeNotice/FeeChangeNotice";
 import { useParams } from "next/navigation";
 import styles from "./ConverterFa.module.css";
 import Button from "@/components/ui/Button/Button";
-import { ArrowLeft, ArrowUpDown, Info, UserCircle, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpDown, Info, UserCircle, AlertTriangle } from "lucide-react";
 import { useRates } from "@/context/RateContext";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
@@ -223,7 +223,7 @@ export default function ConverterFa() {
               </span>
             )}
           </div>
-          <div className={styles.fieldGroup}>
+          <div className={`${styles.fieldGroup} ${styles.receiveField}`}>
             <input
               id="converter-receive-amount"
               type="text"
@@ -278,7 +278,7 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.cta}>
-        <Button variant="primary" fullWidth rightIcon={<ArrowLeft />} onClick={continueOnline} disabled={!estimate || !!routeProblem}>
+        <Button variant="primary" fullWidth rightIcon={isEn ? <ArrowRight /> : <ArrowLeft />} onClick={continueOnline} disabled={!estimate || !!routeProblem}>
           {routeClosed
             ? (isEn ? "This route is paused for now" : "این مسیر موقتاً غیرفعال است")
             : (isEn ? "Send Request via WhatsApp" : "ارسال درخواست در واتس‌اپ")}

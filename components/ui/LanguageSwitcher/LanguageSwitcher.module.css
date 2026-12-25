@@ -20,7 +20,7 @@
   --menu-muted: var(--color-text-tertiary);
 }
 
-:global(html:not([data-header-tone="dark"])) .light {
+:global(html) .light {
   --coin-face: #ffffff;
   --coin-text: #1E2550;
   --coin-rim: rgba(30, 37, 80, 0.55);

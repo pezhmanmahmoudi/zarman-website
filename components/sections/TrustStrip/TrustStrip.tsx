@@ -1,21 +1,9 @@
-"use client";
-
-import { useRef } from "react";
-import { useParams } from "next/navigation";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ShieldCheck, Zap, Headset, TrendingUp } from "lucide-react";
+import { Headset, Route, ShieldCheck, TrendingUp } from "lucide-react";
+import Guides from "@/components/ui/Guides/Guides";
+import SectionHeading from "@/components/ui/SectionHeading/SectionHeading";
 import styles from "./TrustStrip.module.css";
 
-// ثبت پلاگین اسکرول برای متحرک‌سازی هنگام اسکرول
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
-}
-
-export default function TrustStrip() {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const { locale } = useParams<{ locale: string }>();
+export default function TrustStrip({ locale }: { locale: string }) {
   const isEn = locale === "en";
 
   const trustItems = [
@@ -33,7 +21,7 @@ export default function TrustStrip() {
       text: isEn
         ? "Follow your request through the account dashboard. Settlement timing depends on verification, receipt of funds and banking availability."
         : "وضعیت درخواست را در داشبورد حساب کاربری پیگیری کنید. زمان تسویه به احراز هویت، دریافت وجه و شرایط بانکی بستگی دارد.",
-      icon: Zap,
+      icon: Route,
     },
     {
       id: "transfer-support",
@@ -53,73 +41,27 @@ export default function TrustStrip() {
     },
   ];
 
-  // انیمیشن نرم برای ظاهر شدن پلکانی (Staggered Reveal)
-  useGSAP(
-    () => {
-      const el = sectionRef.current;
-      if (!el) return;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-      const tl = gsap.timeline({
-        defaults: { ease: "power3.out", duration: 0.8 },
-        scrollTrigger: {
-          trigger: el,
-          start: "top 80%", // شروع انیمیشن وقتی سکشن به 80% صفحه رسید
-        },
-      });
-
-      // انیمیشن اول برای هدر سکشن
-      tl.fromTo(
-        `.${styles.header} > *`, 
-        { autoAlpha: 0, y: 20 },
-        { autoAlpha: 1, y: 0, stagger: 0.2 }
-      )
-      // انیمیشن دوم برای تک‌تک کارت‌ها با وقفه کوچک و استگر
-      .fromTo(
-        `.${styles.grid} > .${styles.card}`,
-        { autoAlpha: 0, y: 0 },
-        { autoAlpha: 1, y: 0, stagger: 0.15, duration: 1 },
-        "-=0.4"
-      );
-    },
-    { scope: sectionRef }
-  );
-
   return (
-    <section
-      id="trust"
-      ref={sectionRef}
-      className={styles.section}
-      aria-labelledby="trust-strip-title"
-    >
+    <section id="trust" className={styles.section} aria-labelledby="trust-strip-title">
+      <Guides />
       <div className={styles.container}>
-        <div className={styles.header}>
-          <h2 id="trust-strip-title" className={styles.title}>
-            {isEn
-              ? "Clear rates, transfer tracking and support"
-              : "نرخ مشخص، پیگیری حواله و پشتیبانی"}
-          </h2>
-        </div>
+        <SectionHeading
+          id="trust-strip-title"
+          title={isEn ? "Clear rates, transfer tracking and support." : "نرخ مشخص، پیگیری حواله و پشتیبانی."}
+        >
+          {isEn
+            ? "You see the rate before you confirm, and follow your request in your account until it settles."
+            : "نرخ را پیش از تأیید می‌بینید و درخواست را تا تسویه در حساب کاربری دنبال می‌کنید."}
+        </SectionHeading>
 
         <div className={styles.grid}>
-          {trustItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <article key={item.id} className={styles.card}>
-                {/* بخش آیکون‌ها: پریمیوم، متمرکز و منظم */}
-                <div className={styles.iconWrapper} aria-hidden="true">
-                  {/* آیکون بزرگتر شد و در مرکز قرار گرفت */}
-                  <Icon size={28} strokeWidth={1.5} className={styles.icon} />
-                </div>
-                
-                <div className={styles.content}>
-                  {/* تایپوگرافی با وزن‌های کنترل شده */}
-                  <h3 className={styles.cardTitle}>{item.title}</h3>
-                  <p className={styles.cardText}>{item.text}</p>
-                </div>
-              </article>
-            );
-          })}
+          {trustItems.map(({ id, title, text, icon: Icon }) => (
+            <article key={id} className={styles.item}>
+              <Icon size={40} strokeWidth={1.5} className={styles.icon} aria-hidden="true" />
+              <h3 className={styles.itemTitle}>{title}</h3>
+              <p className={styles.itemText}>{text}</p>
+            </article>
+          ))}
         </div>
       </div>
     </section>

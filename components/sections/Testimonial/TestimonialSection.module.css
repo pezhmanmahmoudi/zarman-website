@@ -1,6 +1,7 @@
 /* TestimonialSection.module.css - Infinite Marquee Premium */
 
 .section {
+  position: relative;
   padding: var(--section-pad-major) 0;
   background-color: var(--color-bg-base);
   direction: inherit;
@@ -8,68 +9,14 @@
 }
 
 .container {
+  position: relative;
   width: 100%;
   max-width: var(--container-max-width);
   margin: 0 auto;
   padding: 0 var(--container-padding);
 }
 
-/* =========================================
-   هدر و آمار ستاره‌ها
-   ========================================= */
-.header {
-  text-align: center;
-  margin-bottom: var(--space-12);
-}
-
-
-.title {
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.headerStats {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.starsContainer {
-  display: flex;
-  gap: var(--space-1);
-  color: #fbbf24;
-}
-
-.headerStar {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.5;
-}
-
-.statsText {
-  color: var(--color-text-secondary);
-  font-family: "IRANSansX", "IRANSans", sans-serif;
-  font-size: var(--text-body-sm);
-  /* 👈 حذف هاردکد 500 */
-  font-weight: var(--font-weight-medium);
-  background: rgba(255, 255, 255, 0.03);
-  /* 👈 حذف هاردکد 6px 16px */
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-ghost);
-}
-
-.statsText strong {
-  color: var(--color-text-primary);
-  /* 👈 حذف هاردکد 800 */
-  font-weight: var(--font-weight-bold);
-}
+.header { position: relative; }
 
 /* =========================================
    اسکرول بی‌نهایت و کاروسل
@@ -119,20 +66,12 @@
    ========================================= */
 .card {
   margin: 0;
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
-  border-radius: var(--radius-xl);
+  background-color: var(--tint-sky);
+  border-radius: 24px;
   padding: var(--space-8) var(--space-6);
-  box-shadow: var(--shadow-sm), none;
   display: flex;
   flex-direction: column;
-  transition: transform var(--transition-normal), border-color var(--transition-normal);
   height: fit-content; 
-}
-
-.card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(30, 73, 226, 0.22);
 }
 
 .cardHeaderFlex {
@@ -154,8 +93,8 @@
   gap: var(--space-1);
 }
 
-.starFilled { color: #fbbf24; }
-.starEmpty { color: var(--color-border-ghost); }
+.starFilled { color: #1e49e2; }
+.starEmpty { color: rgba(30, 73, 226, 0.3); }
 
 .textWrap {
   margin: 0; 
@@ -177,7 +116,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  border-top: 1px solid var(--color-border-ghost);
+  border-top: 1px dashed rgba(30, 73, 226, 0.28);
   
   /* 👈 خط جداکننده را به پایین‌ترین حالت ممکن در کارت هل می‌دهد */
   margin-top: auto; 
@@ -204,7 +143,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-accent-secondary), rgba(79, 70, 229, 0.8));
+  background: #1e49e2;
   display: grid;
   place-items: center;
   color: #fff;

@@ -3,10 +3,10 @@
 import { useEffect } from "react";
 
 /**
- * The home page alternates light (Hero, About) and dark (Rates, FAQ, CTA…)
- * sections. This samples the page colour directly behind the floating header
- * and exposes it as <html data-header-tone="light|dark">, so the header can use
- * light glass over light sections and dark glass over dark ones.
+ * Pages are light, with a few solid blocks of colour (the cobalt panel, the
+ * navy footer). This samples the page colour directly behind the floating header
+ * and exposes it as <html data-header-tone="light|dark">, so the header can be
+ * clear glass over light sections and near-solid white over the colour blocks.
  *
  * Elements marked [data-site-header] (the header itself) are skipped.
  */

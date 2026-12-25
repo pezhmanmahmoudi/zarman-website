@@ -4,6 +4,8 @@ import Link from "next/link";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { CalendarDays, Clock, ChevronRight, ChevronLeft } from "lucide-react";
+import Guides from "@/components/ui/Guides/Guides";
+import SilkCorner from "@/components/ui/SilkCorner/SilkCorner";
 import styles from "@/styles/Blog.module.css";
 import { blogPosts } from "@/data/blog-posts";
 
@@ -90,8 +92,8 @@ export default async function BlogListingPage({
 
       <Header />
       <section className={styles.section} aria-labelledby="blog-heading">
-        <div className={styles.bgGrid} aria-hidden="true" />
-        <div className={styles.bgGlow} aria-hidden="true" />
+        <Guides />
+        <SilkCorner />
 
         <div className={styles.container}>
 
@@ -119,18 +121,13 @@ export default async function BlogListingPage({
                 <span>{isEn ? `${posts.length} articles` : `${formatLocalizedNumber(posts.length, "fa")} مقاله`}</span>
               </div>
               <div className={styles.grid}>
-                {posts.map((post, index) => (
-                  <article key={post.slug} className={styles.card} data-category={post.category}>
+                {posts.map((post) => (
+                  <article key={post.slug} className={styles.card}>
                     <Link
                       href={`/${locale}/blog/${post.slug}`}
                       className={styles.cardLink}
                       aria-label={post.title}
                     >
-                      <div className={styles.cardTopline}>
-                        <span className={styles.cardNumber} aria-hidden="true">
-                          {formatLocalizedNumber(index + 1, isEn ? "en" : "fa", { minimumIntegerDigits: 2 })}
-                        </span>
-                      </div>
                       <h3 className={styles.cardTitle}>{post.title}</h3>
                       <p className={styles.cardDescription}>{post.description}</p>
                       <div className={styles.cardFooter}>

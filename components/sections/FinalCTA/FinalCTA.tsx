@@ -19,15 +19,14 @@ export default function FinalCTA() {
     <section id="contact" className={styles.section} aria-label={isEn ? "Final sign up" : "ثبت نام نهایی"}>
       <div className={styles.container}>
         <div className={styles.card}>
-          <div className={styles.glowBg} aria-hidden="true" />
           <div className={styles.header}>
             <h2 className={styles.title}>
-              {isEn ? "Financial management — borderless, worry-free." : "مدیریت مالی؛ بدون مرز، بدون دغدغه."}
+              {isEn ? "Manage your money across borders, without the worry." : "مدیریت مالی؛ بدون مرز، بدون دغدغه."}
             </h2>
             <p className={styles.subtitle}>
               {isEn
-                ? "Forget complex traditional processes. Take full control of your currency transactions in one integrated ecosystem — right now."
-                : "فرآیندهای پیچیده‌ی سنتی را فراموش کنید. همین حالا کنترل کامل تراکنش‌های ارزی خود را در یک اکوسیستم یکپارچه به دست بگیرید."}
+                ? "Create an account, see the rate offered to you and follow every request in one place."
+                : "حساب کاربری بسازید، نرخ پیشنهادی خود را ببینید و همهٔ درخواست‌ها را یک‌جا دنبال کنید."}
             </p>
             <div className={styles.actions}>
               <Button href={`/${locale}/register`} variant="primary" size="lg">

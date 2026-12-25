@@ -1,172 +1,142 @@
-/* FAQSection.module.css - Zarman Premium Standard */
+/* FAQSection.module.css: the heading in the first column, the questions across the other three. */
 
 .section {
-  padding: var(--section-pad-major) 0;
-  background-color: var(--color-bg-mist);
-  direction: inherit;
+  position: relative;
+  padding: var(--section-pad-major) 0 0;
+  background-color: var(--color-bg-base);
 }
 
 .container {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 3fr;
   width: 100%;
-  max-width: 800px; /* این مقدار برای کنترل عرض خطوط (Line-length) خوانایی متون طولانی استاندارد است */
+  max-width: var(--container-max-width);
   margin: 0 auto;
   padding: 0 var(--container-padding);
+  font-family: var(--font-primary);
 }
 
-.header {
-  text-align: center;
-  margin-bottom: var(--space-12);
-}
-
+.header { padding-inline: 20px 24px; }
 
 .title {
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
+  position: sticky;
+  top: 120px;
   margin: 0;
+  color: var(--color-text-primary);
+  font-size: 2.125rem;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .faqList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  background: #ffffff; /* the column lines stop where the answers begin */
+  border-bottom: 1px dashed var(--guide-dash);
 }
 
 .faqItem {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  transition: border-color var(--transition-normal), background-color var(--transition-normal);
-}
-
-.faqItem:hover {
-  border-color: var(--color-border-ghost-light);
-  background-color: var(--color-bg-surface-hover);
-}
-
-/* Scroll reveal: JS marks only below-the-fold content as pending, then flips it
-   to shown on entry. Opacity + transform only, so it stays on the compositor. */
-.section [data-faq-reveal="pending"] {
-  opacity: 0;
-  transform: translateY(18px);
-}
-
-.section [data-faq-reveal="shown"] {
-  transition:
-    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-    border-color var(--transition-normal),
-    background-color var(--transition-normal);
-}
-
-@media print {
-  .section [data-faq-reveal="pending"] {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.faqItem[open]:not([data-expanded="false"]) {
-  /* 👈 استفاده از متغیر سیستم برای حفظ یکپارچگی رنگ */
-  border-color: rgba(var(--accent-rgb), 0.4);
-  box-shadow: var(--shadow-sm), none;
+  position: relative;
+  border-top: 1px dashed var(--guide-dash);
 }
 
 .questionBtn {
-  width: 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: var(--space-6);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  text-align: right;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: 26px 24px;
   color: var(--color-text-primary);
+  cursor: pointer;
   list-style: none;
+  text-align: start;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
 .questionBtn::-webkit-details-marker { display: none; }
+
+.questionBtn:hover { background: var(--tint-sky); }
 
 .questionBtn:focus-visible {
   outline: 2px solid var(--color-accent-primary);
   outline-offset: -4px;
 }
 
-:global([dir="ltr"]) .questionBtn {
-  text-align: left;
-  direction: ltr;
-}
-
 .questionText {
   flex: 1;
   min-width: 0;
-  display: block;
-  font-family: var(--font-primary);
-  font-size: var(--text-body-lg);
+  font-size: var(--text-body-md);
   font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  padding-left: var(--space-4);
-  text-align: inherit;
+  line-height: 1.7;
 }
 
-:global([dir="ltr"]) .questionText {
-  padding-left: 0;
-  padding-right: var(--space-4);
-}
-
+/* Plus that turns into a minus. */
 .icon {
-  font-family: monospace;
-  /* 👈 هاردکد 1.5rem حذف و به متغیر متصل شد */
-  font-size: var(--text-card-title);
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--tint-sky);
+  color: #1e49e2;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.icon::before,
+.icon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 14px;
+  height: 2px;
+  margin: -1px 0 0 -7px;
+  border-radius: 1px;
+  background: currentColor;
+  transition: transform 0.3s ease;
+}
+
+.icon::after { transform: rotate(90deg); }
+
+.faqItem[open]:not([data-expanded="false"]) .icon { background: #1e49e2; color: #ffffff; }
+.faqItem[open]:not([data-expanded="false"]) .icon::after { transform: rotate(0deg); }
+
+.answerWrapper,
+.answerInner { overflow: hidden; }
+
+.answerText {
+  max-width: 68ch;
+  margin: 0;
+  padding: 0 24px 30px;
   color: var(--color-text-secondary);
-  transition: color var(--transition-fast);
-}
-
-.faqItem[open]:not([data-expanded="false"]) .icon {
-  color: var(--color-accent-primary);
-}
-
-.icon::before { content: "+"; }
-.faqItem[open]:not([data-expanded="false"]) .icon::before { content: "−"; }
-
-.answerWrapper {
-  overflow: hidden;
+  font-size: var(--text-body-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: 2;
 }
 
 .answerLink {
   color: var(--color-accent-primary);
   text-decoration: underline;
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.25em;
 }
 
-.answerInner {
-  overflow: hidden;
-}
-
-.answerText {
-  padding: 0 var(--space-6) var(--space-6) var(--space-6);
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-   font-weight: var(--font-weight-semibold);
+@media (max-width: 1024px) {
+  .container { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-8); }
+  .header { padding-inline: 0; }
+  .title { position: static; font-size: 1.75rem; }
 }
 
 @media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  /* 👈 تغییرات دستی سایز فونت در موبایل پاک شد. توکن‌ها خودشان این کار را می‌کنند. */
-  .questionBtn { padding: var(--space-4); }
-  .answerText { padding: 0 var(--space-4) var(--space-4); }
+  .section { padding-top: var(--section-pad-compact); }
+  .title { font-size: 1.375rem; }
+  .questionBtn { gap: var(--space-4); padding: 20px 0; }
+  .questionBtn:hover { background: none; }
+  .answerText { padding: 0 0 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .faqItem,
-  .icon {
-    transition: none;
-  }
+  .questionBtn,
+  .icon,
+  .icon::before,
+  .icon::after { transition: none; }
 }

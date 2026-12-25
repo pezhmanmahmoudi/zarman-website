@@ -79,15 +79,7 @@
   /* Same blue fill as the primary "Log in" button (Button .primary), so the
      two controls on the bar match. */
   border: 1px solid transparent;
-  background:
-    radial-gradient(1000px 240px at 18% 22%, rgba(24, 51, 224, 0.932) 0%, rgba(0, 0, 0, 0) 58%),
-    linear-gradient(135deg, #2318c2 0%, #403ae5 22%, #1720a1 48%, #4988e7 76%, #4a3eee 100%);
-  background-size: 240% 240%;
-  background-position: 16% 24%;
-  box-shadow:
-    0 15px 35px -15px rgba(67, 56, 202, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: #1e49e2;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -379,26 +371,22 @@
 }
 
 /* Secondary button (Dashboard) on the light bar — scoped to beat Button's .secondary */
-:global(html:not([data-header-tone="dark"])) .headerPill .pillSecondary {
+.headerPill .pillSecondary {
   color: #1E2550;
   background: #ffffff;
   border: 1px solid rgba(30, 37, 80, 0.12);
   box-shadow: 0 4px 12px -6px rgba(30, 37, 80, 0.18);
   backdrop-filter: none;
 }
-:global(html:not([data-header-tone="dark"])) .headerPill .pillSecondary:hover {
+.headerPill .pillSecondary:hover {
   color: #1e49e2;
   background: #ffffff;
   border-color: rgba(30, 73, 226, 0.35);
   filter: none;
 }
 
-/* Over dark sections (useHeaderTone): dark navy glass, as before. */
+/* Over a solid colour (useHeaderTone: the cobalt panel, the navy footer) the
+   glass closes to near-solid white, so the bar stays light everywhere. */
 :global(html[data-header-tone="dark"]) .headerPill {
-  background: rgba(17, 22, 34, 0.82);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), var(--highlight-top);
-}
-:global(html[data-header-tone="dark"]) .burger:not(.burgerActive) {
-  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.96);
 }

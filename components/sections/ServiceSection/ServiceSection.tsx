@@ -1,274 +1,79 @@
-"use client";
-
-import React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import Reveal from "@/components/ui/Reveal/Reveal";
-// کامپوننت شبکه مرکزی — server-rendered, so the orb is in the first paint
-import NetworkGlobe from "./NetworkGlobe";
+import Guides from "@/components/ui/Guides/Guides";
+import SectionHeading from "@/components/ui/SectionHeading/SectionHeading";
+import ServiceRoute from "@/components/ui/ServiceRoute/ServiceRoute";
 import styles from "./ServiceSection.module.css";
-
-/* ===== Minimal premium SVG icons ===== */
-function GraduationIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 3L2 9l10 6 10-6-10-6Z" />
-      <path d="M6 12v5c3 2 9 2 12 0v-5" />
-    </svg>
-  );
-}
-
-function StethoscopeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M6 3v4a4 4 0 0 0 8 0V3" />
-      <path d="M10 11v3a5 5 0 0 0 10 0v-2" />
-      <path d="M20 12a2 2 0 1 0 0-4a2 2 0 0 0 0 4Z" />
-    </svg>
-  );
-}
-
-function BankIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 3L3 8v2h18V8l-9-5Z" />
-      <path d="M5 10v9M9 10v9M15 10v9M19 10v9M4 19h16" />
-    </svg>
-  );
-}
-
-function ReceiptIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M7 3h10v18l-2-1-2 1-2-1-2 1-2-1-2 1V3Z" />
-      <path d="M9 7h6M9 11h6M9 15h5" />
-    </svg>
-  );
-}
 
 type ServiceItem = {
   slug: string;
-  title: string;
-  text: string;
-  Icon: React.ComponentType;
+  title: { fa: string; en: string };
+  text: { fa: string; en: string };
 };
 
-const SERVICES_FA: ServiceItem[] = [
+const SERVICES: ServiceItem[] = [
   {
     slug: "student-remittance",
-    title: "تسهیلات ارزی در مسیر مهاجرت تحصیلی",
-    text: "پرداخت شهریه دانشگاه (Tuition Fee)، هزینه ویزا، اقامت و بیمه دانشجویی (OSHC) در استرالیا. نرخ تبدیل، هزینه‌ها و زمان تخمینی پرداخت را پیش از تأیید حواله با تیم زرمان بررسی کنید.",
-    Icon: GraduationIcon,
+    title: { fa: "تسهیلات ارزی در مسیر مهاجرت تحصیلی", en: "Currency Services for Student Migration" },
+    text: {
+      fa: "پرداخت شهریه دانشگاه (Tuition Fee)، هزینه ویزا، اقامت و بیمه دانشجویی (OSHC) در استرالیا. نرخ تبدیل، هزینه‌ها و زمان تخمینی پرداخت را پیش از تأیید حواله با تیم زرمان بررسی کنید.",
+      en: "Arrange Australian university tuition, visa, accommodation and OSHC insurance payments. Review the exchange rate, costs and estimated payment time with Zarman before confirming your transfer.",
+    },
   },
   {
     slug: "healthcare-professional-payments",
-    title: "خدمات ارزی و پرداخت‌های کادر درمان",
-    text: "پرداخت هزینه آزمون‌ها و ثبت‌نام کادر درمان در استرالیا، از جمله AMC، PESCI، ADC، NCLEX، OSCE، OET و AHPRA. امکان انجام هر پرداخت و مهلت آن پیش از پذیرش درخواست بررسی می‌شود.",
-    Icon: StethoscopeIcon,
+    title: { fa: "خدمات ارزی و پرداخت‌های کادر درمان", en: "Currency Services for Healthcare Professionals" },
+    text: {
+      fa: "پرداخت هزینه آزمون‌ها و ثبت‌نام کادر درمان در استرالیا، از جمله AMC، PESCI، ADC، NCLEX، OSCE، OET و AHPRA. امکان انجام هر پرداخت و مهلت آن پیش از پذیرش درخواست بررسی می‌شود.",
+      en: "Arrange payments for Australian healthcare exams and registration, including AMC, PESCI, ADC, NCLEX, OSCE, OET and AHPRA. Payment availability and deadlines are reviewed before a request is accepted.",
+    },
   },
   {
     slug: "capital-and-asset-transfer",
-    title: "انتقال سرمایه و دارایی‌های خانوادگی",
-    text: "هماهنگی انتقال سرمایه شخصی، عواید فروش ملک و دارایی‌های خانوادگی بین ایران و استرالیا. نرخ، زمان و مدارک مورد نیاز بر اساس مبلغ و شرایط هر حواله بررسی می‌شود.",
-    Icon: BankIcon,
-  },
-  {
-  slug: "business-payment-infrastructure",
-  title: "زیرساخت پرداخت‌های تجاری ",
-  text: "هماهنگی پرداخت‌های تجاری بین ایران و استرالیا با بررسی مشخصات طرفین، مدارک معامله و شرایط هر درخواست.",
-    Icon: ReceiptIcon,
-  },
-];
-
-const SERVICES_EN: ServiceItem[] = [
-  {
-    slug: "student-remittance",
-    title: "Currency Services for Student Migration",
-    text: "Arrange Australian university tuition, visa, accommodation and OSHC insurance payments. Review the exchange rate, costs and estimated payment time with Zarman before confirming your transfer.",
-    Icon: GraduationIcon,
-  },
-  {
-    slug: "healthcare-professional-payments",
-    title: "Currency Services for Healthcare Professionals",
-    text: "Arrange payments for Australian healthcare exams and registration, including AMC, PESCI, ADC, NCLEX, OSCE, OET and AHPRA. Payment availability and deadlines are reviewed before a request is accepted.",
-    Icon: StethoscopeIcon,
-  },
-  {
-    slug: "capital-and-asset-transfer",
-    title: "Transfer of Personal and Family Assets",
-    text: "Coordinate transfers of personal capital, property sale proceeds and family assets between Iran and Australia. Rates, timing and supporting documents depend on the amount and circumstances of each transfer.",
-    Icon: BankIcon,
+    title: { fa: "انتقال سرمایه و دارایی‌های خانوادگی", en: "Transfer of Personal and Family Assets" },
+    text: {
+      fa: "هماهنگی انتقال سرمایه شخصی، عواید فروش ملک و دارایی‌های خانوادگی بین ایران و استرالیا. نرخ، زمان و مدارک مورد نیاز بر اساس مبلغ و شرایط هر حواله بررسی می‌شود.",
+      en: "Coordinate transfers of personal capital, property sale proceeds and family assets between Iran and Australia. Rates, timing and supporting documents depend on the amount and circumstances of each transfer.",
+    },
   },
   {
     slug: "business-payment-infrastructure",
-    title: "Commercial Payment Infrastructure",
-    text: "Coordinate business payments between Iran and Australia, subject to review of the parties, transaction documents and the circumstances of each request.",
-    Icon: ReceiptIcon,
+    title: { fa: "پرداخت‌های تجاری", en: "Commercial Payments" },
+    text: {
+      fa: "هماهنگی پرداخت‌های تجاری بین ایران و استرالیا با بررسی مشخصات طرفین، مدارک معامله و شرایط هر درخواست.",
+      en: "Coordinate business payments between Iran and Australia, subject to review of the parties, transaction documents and the circumstances of each request.",
+    },
   },
 ];
 
-/* Animations: headings rise out of a soft blur; cards also grow slightly. */
-const HEADING_FROM = { y: 15, blur: 8 };
-const CARD_FROM = { y: 20, scale: 0.98, blur: 8 };
+export default function ServiceSection({ locale }: { locale: string }) {
+  const lang = locale === "en" ? "en" : "fa";
+  const isEn = lang === "en";
 
-export default function Services() {
-  const { locale } = useParams<{ locale: string }>();
-  const isEn = locale === "en";
-  const SERVICES = isEn ? SERVICES_EN : SERVICES_FA;
   return (
     <section id="services" className={styles.section} aria-labelledby="services-title">
-      <noscript>
-        <style>{`#services [data-service-reveal] { opacity: 1 !important; visibility: visible !important; transform: none !important; filter: none !important; }`}</style>
-      </noscript>
-      <div className={styles.bgGrid} aria-hidden="true" />
-      <div className={styles.bgVignette} aria-hidden="true" />
+      <Guides />
+      <div className={styles.container}>
+        <SectionHeading id="services-title" title={isEn ? "Zarman transfer services." : "خدمات حواله زرمان."}>
+          {isEn
+            ? "For study, healthcare exams and registration, family assets and business payments."
+            : "برای تحصیل، آزمون و ثبت‌نام کادر درمان، دارایی خانوادگی و پرداخت‌های تجاری."}
+        </SectionHeading>
 
-      <div className={styles.inner}>
-        {/* ===== Header ===== */}
-        {/* 👈 className changed to styles.header */}
-        <header className={styles.header}>
-
-          <Reveal
-            as="h2"
-            id="services-title"
-            className={styles.title}
-            data-service-reveal=""
-            from={HEADING_FROM}
-            duration={0.8}
-            delay={0.1}
-          >
-            {isEn ? "Zarman Financial Ecosystem" : "اکوسیستم مالی زرمان"}
-          </Reveal>
-
-          <Reveal
-            as="p"
-            className={styles.subtitle}
-            data-service-reveal=""
-            from={HEADING_FROM}
-            duration={0.8}
-            delay={0.2}
-          >
-            {isEn
-              ? "A smart, secure path for capital transfers and currency payments to Australia."
-              : "مسیری هوشمند و امن برای انتقال سرمایه و پرداخت‌های ارزی به استرالیا."}
-          </Reveal>
-        </header>
-
-        <div className={styles.stage}>
-          <div className={styles.verticalGuides} aria-hidden="true" />
-          <div className={styles.rings} aria-hidden="true" />
-
-          {/* ===== Center Core (Static Network) ===== */}
-          <div className={styles.center} aria-hidden="true">
-            <div className={styles.centerCore}>
-              <div className={styles.pulseInner} />
-              <div className={styles.pulseOuter} />
-              <div className={styles.netWrap}>
-                <NetworkGlobe />
-              </div>
-            </div>
-          </div>
-
-          {/* ===== Desktop Quadrants ===== */}
-          <div className={styles.quadDesktop}>
-            {[1, 0, 2, 3].map((serviceIdx, i) => {
-              const s = SERVICES[serviceIdx];
-              const Icon = s.Icon;
-              const posClass =
-                i === 0 ? styles.tl : i === 1 ? styles.tr : i === 2 ? styles.bl : styles.br;
-
-              return (
-                <Reveal
-                  as="article"
-                  key={s.title}
-                  className={`${styles.item} ${posClass}`}
-                  data-service-reveal=""
-                  from={CARD_FROM}
-                  amount={0.35}
-                  duration={0.85}
-                  delay={0.15 + i * 0.1}
-                >
-                  <div className={styles.iconOrb} aria-hidden="true">
-                    <Icon />
-                  </div>
-                  <h3 className={styles.itemTitle}><Link href={`/${locale}/services/${s.slug}`} className={styles.serviceLink}>{s.title}</Link></h3>
-                  <p className={styles.itemText}>{s.text}</p>
-                </Reveal>
-              );
-            })}
-          </div>
-
-          {/* ===== Mobile View ===== */}
-          <div className={styles.mobileStack}>
-            <div className={styles.mobileHero}>
-              <div className={styles.mobileCenter} aria-hidden="true">
-                <div className={styles.mobileRings} />
-                <div className={styles.mobilePulseInner} />
-                <div className={styles.mobilePulseOuter} />
-                <div className={styles.mobileCore}>
-                  <NetworkGlobe />
-                </div>
-              </div>
-
-              {/* ===== Mobile header ===== */}
-              
-              <Reveal
-                as="h2"
-                className={styles.mobileTitle}
-                data-service-reveal=""
-                from={HEADING_FROM}
-                duration={0.78}
-                delay={0.1}
-              >
-                {isEn ? "Zarman Financial Ecosystem" : "اکوسیستم مالی زرمان"}
-              </Reveal>
-
-              <Reveal
-                as="p"
-                className={styles.mobileText}
-                data-service-reveal=""
-                from={HEADING_FROM}
-                duration={0.78}
-                delay={0.2}
-              >
-                {isEn
-                  ? "A smart, secure path for capital transfers and currency payments to Australia."
-                  : "مسیری هوشمند و امن برای انتقال سرمایه و پرداخت‌های ارزی به استرالیا."}
-              </Reveal>
-            </div>
-
-            <div className={styles.mobileList}>
-              {SERVICES.map((s, idx) => {
-                const Icon = s.Icon;
-                return (
-                  <Reveal
-                    as="div"
-                    key={s.title}
-                    className={styles.mobileRow}
-                    data-service-reveal=""
-                    from={CARD_FROM}
-                    amount={0.2}
-                    duration={0.85}
-                    delay={0.15 + idx * 0.1}
-                  >
-                    <div className={styles.mobileIcon} aria-hidden="true">
-                      <Icon />
-                    </div>
-                    <div className={styles.mobileCopy}>
-                      <h3 className={styles.mobileRowTitle}><Link href={`/${locale}/services/${s.slug}`} className={styles.serviceLink}>{s.title}</Link></h3>
-                      <p className={styles.mobileRowText}>{s.text}</p>
-                    </div>
-                  </Reveal>
-                );
-              })}
-            </div>
-          </div>
+        <div className={styles.grid}>
+          {SERVICES.map((service) => (
+            <article key={service.slug} className={styles.tile}>
+              <ServiceRoute slug={service.slug} locale={locale} />
+              <h3 className={styles.tileTitle}>
+                <Link href={`/${locale}/services/${service.slug}`} className={styles.tileLink}>{service.title[lang]}</Link>
+              </h3>
+              <p className={styles.tileText}>{service.text[lang]}</p>
+            </article>
+          ))}
         </div>
-        <div className={styles.allServices}>
-          <Link href={`/${locale}/services`} className={styles.serviceLink}>
-            {isEn ? "Explore all transfer services" : "مشاهده همه خدمات حواله زرمان"}
-          </Link>
-        </div>
+
+        <Link href={`/${locale}/services`} className={styles.allServices}>
+          {isEn ? "Explore all transfer services" : "مشاهده همه خدمات حواله زرمان"}
+        </Link>
       </div>
     </section>
   );

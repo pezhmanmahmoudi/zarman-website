@@ -2,45 +2,21 @@
 
 .section {
   position: relative;
-  background-color: #ffffff; /* پس‌زمینه سفید خالص */
+  background-color: var(--band-sky);
   padding: var(--section-pad-major) 0;
   direction: inherit;
   overflow: hidden;
 }
 
 .container {
+  position: relative;
   width: 100%;
   max-width: var(--container-max-width);
   margin: 0 auto;
   padding: 0 var(--container-padding);
 }
 
-.header {
-  max-width: 680px;
-  margin: 0 auto var(--space-12);
-  text-align: center;
-}
-
-
-.title {
-  margin: 0 0 var(--space-4);
-  color: #0f172a; 
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
-  font-weight: var(--font-weight-bold);
-}
-
-.subtitle {
-  margin: 0;
-  color: #475569; /* Slate 600 - طوسی تیره کلاسیک */
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-  font-weight: var(--font-weight-semibold);
-  
-}
+.header { position: relative; }
 
 .grid {
   display: grid;

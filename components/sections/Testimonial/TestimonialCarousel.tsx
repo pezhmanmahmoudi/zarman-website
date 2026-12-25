@@ -7,6 +7,8 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Star } from "lucide-react";
+import Guides from "@/components/ui/Guides/Guides";
+import SectionHeading from "@/components/ui/SectionHeading/SectionHeading";
 import styles from "./TestimonialSection.module.css";
 
 if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
@@ -67,29 +69,19 @@ export default function TestimonialCarousel({ locale, reviews }: { locale: strin
     const el = sectionRef.current;
     if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const tl = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.8 }, scrollTrigger: { trigger: el, start: "top 75%" } });
-    tl.fromTo(`.${styles.header} > *`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, stagger: 0.15 })
+    tl.fromTo(`.${styles.header}`, { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 })
       .fromTo(`.${styles.carouselMask}`, { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: 1.2 }, "-=0.4");
   }, { scope: sectionRef });
 
   return (
     <section className={styles.section} ref={sectionRef} aria-labelledby="test-title">
+      <Guides />
       <div className={styles.container}>
-        <div className={styles.header}>
-          <h2 id="test-title" className={styles.title}>{isEn ? "Trust We've Built" : "اعتمادی که ساخته‌ایم"}</h2>
-
-          <div className={styles.headerStats}>
-            <div className={styles.starsContainer}>
-              {[1, 2, 3, 4, 5].map((star) => (
-                <Star key={star} fill={star <= Math.round(stats.avg) ? "currentColor" : "none"} className={styles.headerStar} />
-              ))}
-            </div>
-            <span className={styles.statsText}>
-              {isEn
-                ? <><strong>{stats.avg.toLocaleString("en-AU")} out of 5</strong> (based on {stats.total.toLocaleString("en-AU")} reviews)</>
-                : <><strong>{formatLocalizedNumber(stats.avg, "fa")} از ۵</strong> (بر اساس {formatLocalizedNumber(stats.total, "fa")} نظر ثبت شده)</>}
-            </span>
-          </div>
-        </div>
+        <SectionHeading id="test-title" className={styles.header} title={isEn ? "Trust we've built." : "اعتمادی که ساخته‌ایم."}>
+          {isEn
+            ? `${stats.avg.toLocaleString("en-AU")} out of 5, based on ${stats.total.toLocaleString("en-AU")} customer reviews.`
+            : `${formatLocalizedNumber(stats.avg, "fa")} از ۵، بر اساس ${formatLocalizedNumber(stats.total, "fa")} نظر ثبت‌شدهٔ مشتریان.`}
+        </SectionHeading>
 
         <div className={styles.carouselMask}>
           <div className={styles.columnsContainer}>

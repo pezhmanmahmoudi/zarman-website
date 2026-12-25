@@ -108,35 +108,21 @@
     0 1px 2px rgba(30, 37, 80, 0.06);
 }
 
-/* Over dark sections (set by useHeaderTone): dark navy glass, as before the
-   light redesign. Background colour (not a gradient) so the switch animates. */
+/* Over a solid colour (set by useHeaderTone: the cobalt panel, the navy footer)
+   the glass closes to near-solid white, so the bar stays light everywhere. */
 html[data-header-tone="dark"] .h-inner {
-  --hdr-text: #ffffff;
-  --hdr-muted: #94A3B8;
-  --hdr-accent: #ffffff;
-  background: rgba(17, 22, 34, 0.82);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 12px 32px -8px rgba(0, 0, 0, 0.35),
-    inset 0 1px 1px rgba(255, 255, 255, 0.1);
-}
-html[data-header-tone="dark"] .h-inner:hover {
-  border-color: rgba(255, 255, 255, 0.15);
-}
-html[data-header-tone="dark"] .h-logo-img {
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.25));
+  background: rgba(255, 255, 255, 0.96);
 }
 
-/* Secondary button (Login / Logout) on the light glass; over dark sections
-   the Button's own dark-glass .secondary style applies unchanged. */
-html:not([data-header-tone="dark"]) .h-inner .h-btn-light {
+/* Secondary button (Login / Logout) on the light glass. */
+html .h-inner .h-btn-light {
   color: var(--hdr-text);
   background: #ffffff;
   border: 1px solid rgba(30, 37, 80, 0.12);
   box-shadow: 0 4px 12px -6px rgba(30, 37, 80, 0.18);
   backdrop-filter: none;
 }
-html:not([data-header-tone="dark"]) .h-inner .h-btn-light:hover {
+html .h-inner .h-btn-light:hover {
   color: var(--hdr-accent);
   background: #ffffff;
   border-color: rgba(30, 73, 226, 0.35);

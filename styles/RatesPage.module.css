@@ -115,13 +115,6 @@
   line-height: 1.9;
 }
 
-
-
-
-
-
-
-
 .tables {
   width: min(100%, 1180px);
   margin: 0 auto;
@@ -138,6 +131,7 @@
   margin: 0 0 10px;
   color: var(--color-text-primary);
   font-size: 1.5rem;
+  font-weight: var(--font-weight-bold);
   line-height: 1.5;
 }
 
@@ -149,7 +143,7 @@
 .tableWrap {
   overflow-x: auto;
   border: 1px solid var(--color-border-ghost);
-  border-radius: 14px;
+  border-radius: 24px;
   background: #ffffff;
   box-shadow: 0 16px 36px -28px rgba(30, 41, 99, 0.35);
 }
@@ -162,13 +156,13 @@
 
 .table th,
 .table td {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--color-border-ghost);
+  padding: 14px 24px;
+  border-bottom: 1px dashed var(--guide-dash);
   text-align: start;
 }
 
 .table th {
-  background: #f5f6ff;
+  background: var(--tint-sky);
   color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
 }
@@ -193,10 +187,9 @@
   text-underline-offset: 4px;
 }
 
-/* Lower part on the light mist band used across the site. */
 .faqArea {
   padding: 24px 0 96px;
-  background: var(--color-bg-mist);
+  background: var(--color-bg-base);
   color: var(--color-text-secondary);
 }
 
@@ -210,6 +203,7 @@
   margin: 0 0 10px;
   color: var(--color-text-primary);
   font-size: 1.5rem;
+  font-weight: var(--font-weight-bold);
   line-height: 1.5;
 }
 
@@ -223,8 +217,8 @@
 }
 
 .faqItem {
-  border-bottom: 1px solid var(--color-border-ghost);
-  padding: 16px 0;
+  border-bottom: 1px dashed var(--guide-dash);
+  padding: 18px 0;
 }
 
 .faqItem summary {

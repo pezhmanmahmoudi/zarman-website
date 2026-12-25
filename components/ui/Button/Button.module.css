@@ -37,19 +37,19 @@
   letter-spacing: -0.01em;
   line-height: 1;
 
-  overflow: hidden;     /* CRITICAL: clip sheen inside the button */
+  overflow: hidden;
   isolation: isolate;   /* prevents blending bleeding into siblings */
   background-clip: padding-box;
 
   -webkit-tap-highlight-color: transparent;
 
   transform: translateZ(0);
-  will-change: transform, filter, box-shadow, background-position;
+  will-change: transform, filter, box-shadow;
   transition:
     transform var(--btn-dur) var(--btn-ease),
     filter var(--btn-dur) var(--btn-ease),
     box-shadow var(--btn-dur) var(--btn-ease),
-    background-position var(--btn-dur) var(--btn-ease),
+    background-color var(--btn-dur) var(--btn-ease),
     border-color var(--btn-dur) var(--btn-ease),
     color var(--btn-dur) var(--btn-ease),
     opacity var(--btn-dur) var(--btn-ease);
@@ -118,52 +118,9 @@
    VARIANTS (Original Colors Retained)
    ========================= */
 .primary {
-  color: rgb(255, 255, 255);
-  background:
-    radial-gradient(1000px 240px at 18% 22%,
-      rgba(24, 51, 224, 0.932) 0%,
-      rgba(0, 0, 0, 0) 58%),
-    linear-gradient(135deg,
-      #2318c2 0%,     /* نیلی تیره */
-      #403ae5 22%,    /* نیلی متوسط */
-      #1720a1 48%,    /* آبی/نیلی روشن و زنده در مرکز */
-      #4988e7 76%,
-      #4a3eee 100%);
-
-  background-size: 240% 240%;
-  background-position: 16% 24%;
-
-  box-shadow:
-    0 15px 35px -15px rgba(67, 56, 202, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-.primary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-
-.primary::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  pointer-events: none;
-  
-  /* برق الماسی و درخشان برای دکمه اصلی */
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.35) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: translateX(-120%);
-  opacity: 0;
+  color: #ffffff;
+  background: #1e49e2;
+  box-shadow: 0 1px 2px rgba(10, 26, 69, 0.18);
 }
 
 .secondary {
@@ -210,16 +167,8 @@
 }
 
 .primary:hover {
-  background-position: 78% 55%;
-  filter: brightness(1.08) saturate(1.1); /* کمی درخشان‌تر */
-  box-shadow:
-    0 25px 50px -20px rgba(24, 51, 224, 0.5),
-    0 14px 34px -24px rgba(2, 6, 23, 0.46);
-}
-
-.primary:hover::before {
-  opacity: 1;
-  animation: sheenSlide 1.2s cubic-bezier(0.25, 1, 0.5, 1) both;
+  background: #173bc4;
+  box-shadow: 0 10px 22px -12px rgba(30, 73, 226, 0.6);
 }
 
 .secondary:hover {
@@ -273,11 +222,6 @@
 /* =========================
    KEYFRAMES
    ========================= */
-@keyframes sheenSlide {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
-}
-
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
@@ -295,7 +239,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .btn,
-  .primary::before,
   .secondary::after {
     transition: none;
     animation: none;

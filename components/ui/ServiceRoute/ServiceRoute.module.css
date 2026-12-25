@@ -1,0 +1,75 @@
+.route {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 44px;
+}
+
+.stop {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 104px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.6;
+  text-align: center;
+}
+
+.stopIcon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 24px -14px rgba(10, 26, 69, 0.4);
+  color: #1e49e2;
+}
+
+.stopIcon svg { fill: #d9ecfc; }
+
+.stopEnd { background: #1e49e2; color: #ffffff; }
+.stopEnd svg { fill: rgba(255, 255, 255, 0.2); }
+
+.path {
+  flex: 1 1 0;
+  width: 0; /* an SVG has a width of its own, which would push narrow cards open */
+  height: 96px;
+  /* The icons are centred in their labels' width: reach back to their edges. */
+  margin: -16px -14px 0;
+  overflow: visible;
+}
+
+.path path {
+  fill: none;
+  stroke: #1e49e2;
+  stroke-width: 2;
+  stroke-dasharray: 6 7;
+  stroke-linecap: round;
+}
+
+:global([dir="rtl"]) .path { transform: scaleX(-1); }
+
+/* Money on its way: the dashes move only while the visitor points at the card. */
+:is(a, article):hover > .route .path path,
+:is(a, article):focus-within > .route .path path {
+  animation: travel 0.7s linear infinite;
+}
+
+@keyframes travel {
+  to { stroke-dashoffset: -13; }
+}
+
+@media (max-width: 768px) {
+  .route { margin-bottom: 28px; }
+  .stop { width: 84px; }
+  .stopIcon { width: 56px; height: 56px; border-radius: 18px; }
+  .path { margin: -20px -8px 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(a, article) > .route .path path { animation: none !important; }
+}

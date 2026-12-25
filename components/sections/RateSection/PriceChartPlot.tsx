@@ -23,23 +23,24 @@ type CustomTooltipProps = {
   isEn: boolean;
 };
 
-function formatDateForTooltip(date: string) {
+function formatDateForTooltip(date: string, isEn: boolean) {
   const d = new Date(`${date}T12:00:00Z`);
-  return d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString(isEn ? "en-AU" : "fa-IR", {
     year: "numeric",
     month: "short",
     day: "numeric",
   });
 }
 
-function formatDateForXAxis(date: string, timeframe: Timeframe) {
+function formatDateForXAxis(date: string, timeframe: Timeframe, isEn: boolean) {
   const d = new Date(`${date}T12:00:00Z`);
+  const locale = isEn ? "en-AU" : "fa-IR";
   if (timeframe === "1W" || timeframe === "1M") {
-    return d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
+    return d.toLocaleDateString(locale, { day: "numeric", month: "short" });
   } else if (timeframe === "3M" || timeframe === "1Y") {
-    return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    return d.toLocaleDateString(locale, { month: "short", year: "2-digit" });
   } else {
-    return d.toLocaleDateString("en-US", { year: "numeric" });
+    return d.toLocaleDateString(locale, { year: "numeric" });
   }
 }
 
@@ -55,7 +56,7 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, isEn }) 
         <div className={styles.tooltipRow}>
           <span className={styles.tooltipLabel}>{isEn ? "Sell Rate" : "نرخ فروش"}</span>
           <span className={styles.tooltipDate}>
-            {formatDateForTooltip(data.date)}
+            {formatDateForTooltip(data.date, isEn)}
           </span>
         </div>
         <div className={styles.tooltipValueRow}>
@@ -80,15 +81,20 @@ export default function PriceChartPlot({
   isEn: boolean;
 }) {
   return (
-          <ResponsiveContainer width="100%" height={380}>
+          <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={chartData}
               margin={{ top: 20, right: 0, left: 15, bottom: 5 }}
             >
               <defs>
                 <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#1e49e2" stopOpacity={0.22} />
-                  <stop offset="95%" stopColor="#1e49e2" stopOpacity={0} />
+                  <stop offset="5%" stopColor="#1e49e2" stopOpacity={0.26} />
+                  <stop offset="95%" stopColor="#06b6d4" stopOpacity={0.02} />
+                </linearGradient>
+                {/* userSpaceOnUse: a flat week has a zero-height line, which has no box to fill. */}
+                <linearGradient id="priceLineStroke" gradientUnits="userSpaceOnUse" x1="0%" y1="0" x2="88%" y2="0">
+                  <stop offset="0%" stopColor="#06b6d4" />
+                  <stop offset="60%" stopColor="#1e49e2" />
                 </linearGradient>
               </defs>
 
@@ -100,7 +106,7 @@ export default function PriceChartPlot({
 
               <XAxis
                 dataKey="date"
-                tickFormatter={(val) => formatDateForXAxis(val, timeframe)}
+                tickFormatter={(val) => formatDateForXAxis(val, timeframe, isEn)}
                 axisLine={{ stroke: "rgba(10, 26, 69, 0.14)", strokeWidth: 1 }}
                 tickLine={false}
                 tickMargin={14}
@@ -141,8 +147,8 @@ export default function PriceChartPlot({
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#1e49e2"
-                strokeWidth={2.5}
+                stroke="url(#priceLineStroke)"
+                strokeWidth={3}
                 fill="url(#priceAreaFill)"
                 fillOpacity={1}
                 activeDot={{

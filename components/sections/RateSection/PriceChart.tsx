@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import LazyPlot from "./PriceChartLazyPlot";
+import PriceChartSummary from "./PriceChartSummary";
 import styles from "./PriceChart.module.css";
 import { useRates } from "@/context/RateContext";
 import type { ChartDataPoint } from "@/lib/rates-types";
@@ -147,13 +148,15 @@ export default function PriceChart() {
       <div className={styles.header}>
         <div className={styles.titleWrapper}>
           <h3 className={styles.mainTitle}>{isEn ? "AUD Price Trend" : "روند قیمت دلار استرالیا"}</h3>
-          <p className={styles.subTitle}>{isEn ? "Market volatility history" : "تاریخچه نوسانات بازار"}</p>
+          <p className={styles.subTitle}>{isEn ? "Published sell rate of one Australian dollar, in toman" : "نرخ فروش هر دلار استرالیا به تومان"}</p>
         </div>
 
         <div className={styles.tabs}>
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={timeframe === tab.id}
               className={`${styles.tab} ${timeframe === tab.id ? styles.activeTab : ""}`}
               onClick={() => setTimeframe(tab.id)}
             >
@@ -167,9 +170,13 @@ export default function PriceChart() {
         {chartData.length === 0 ? (
           <div className={styles.emptyState}>{isEn ? "No data available for this range." : "داده‌ای برای این بازه یافت نشد."}</div>
         ) : (
-          <LazyPlot data={chartData} yAxis={yAxisConfig} timeframe={timeframe} isEn={isEn} />
+          <div className={styles.plot}>
+            <LazyPlot data={chartData} yAxis={yAxisConfig} timeframe={timeframe} isEn={isEn} />
+          </div>
         )}
       </div>
+
+      <PriceChartSummary data={chartData} isEn={isEn} />
     </div>
   );
 }

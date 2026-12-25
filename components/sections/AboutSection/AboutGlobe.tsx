@@ -5,14 +5,22 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { LANDMASK_BASE64, LANDMASK_COLS, LANDMASK_ROWS } from "./landmask";
 
-const CITIES = [
-  { name: "Sydney", lat: -33.8688, lng: 151.2093 },
-  { name: "Tehran", lat: 35.6892, lng: 51.3890 },
-  { name: "Dubai", lat: 25.2048, lng: 55.2708 },
-  { name: "London", lat: 51.5074, lng: -0.1278 },
-  { name: "Ottawa", lat: 45.4215, lng: -75.6972 },
-  { name: "Washington D.C.", lat: 38.9072, lng: -77.0369 },
-];
+const TEHRAN = { lat: 35.6892, lng: 51.389 };
+const SYDNEY = { lat: -33.8688, lng: 151.2093 };
+
+/** Turn that brings the Indian Ocean, and with it both cities, to the front. */
+const VIEW_ROTATION = Math.PI * 0.915;
+const ROUTE_DASHES = 26;
+const TRIP_SECONDS = 5;
+
+/** Point on the arc between the two cities: along the globe, lifted in the middle. */
+function routePoint(from: THREE.Vector3, to: THREE.Vector3, t: number, radius: number) {
+  const angle = from.angleTo(to);
+  const point = from.clone().multiplyScalar(Math.sin((1 - t) * angle))
+    .add(to.clone().multiplyScalar(Math.sin(t * angle)))
+    .divideScalar(Math.sin(angle));
+  return point.setLength(radius * (1 + 0.2 * Math.sin(Math.PI * t)));
+}
 
 function latLngToVec3(lat: number, lng: number, radius: number) {
   const phi = (90 - lat) * (Math.PI / 180);
@@ -59,6 +67,11 @@ export default function AboutGlobe() {
     let cityGroup: THREE.Group | null = null;
 
     let pulseMeshes: THREE.Mesh[] = [];
+    let traveller: THREE.Mesh | null = null;
+    let routeAt: ((t: number) => THREE.Vector3) | null = null;
+    let elapsed = 0;
+    let lastFrame = 0;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let raf: number | null = null;
     const runningRef = { current: false };
@@ -79,12 +92,26 @@ export default function AboutGlobe() {
       if (runningRef.current) return;
       runningRef.current = true;
 
-      const tick = () => {
+      lastFrame = 0;
+      const tick = (now: number) => {
         if (!runningRef.current) return;
 
         controls?.update();
+        if (!still) elapsed += lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
+        lastFrame = now;
 
-        for (const m of pulseMeshes) {
+        // The globe sways instead of spinning, so both countries stay in view.
+        const turn = VIEW_ROTATION + Math.sin(elapsed * 0.3) * 0.12;
+        for (const part of [sphere, dots, cityGroup]) if (part) part.rotation.y = turn;
+
+        // Out and back again: transfers go both ways.
+        if (traveller && routeAt) {
+          const trip = (elapsed / TRIP_SECONDS) % 2;
+          const t = trip < 1 ? trip : 2 - trip;
+          traveller.position.copy(routeAt(0.5 - 0.5 * Math.cos(Math.PI * t)));
+        }
+
+        for (const m of still ? [] : pulseMeshes) {
           m.scale.addScalar(0.015);
           const mat = m.material as THREE.MeshBasicMaterial;
           mat.opacity -= 0.01;
@@ -148,8 +175,6 @@ export default function AboutGlobe() {
       controls = new OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.05;
-      controls.autoRotate = true;
-      controls.autoRotateSpeed = 0.9;
       controls.enableZoom = false;
 
       const isLargeScreen = window.innerWidth > 900;
@@ -163,7 +188,7 @@ export default function AboutGlobe() {
 
       sphere = new THREE.Mesh(
         new THREE.SphereGeometry(R - 0.5, 64, 64),
-        new THREE.MeshBasicMaterial({ color: 0xeef2fb, transparent: true, opacity: 0.92 })
+        new THREE.MeshBasicMaterial({ color: 0x173bc4, transparent: true, opacity: 0.96 })
       );
       sphere.renderOrder = 1;
       scene.add(sphere);
@@ -176,7 +201,7 @@ export default function AboutGlobe() {
       dots = new THREE.Points(
         dotGeom,
         new THREE.PointsMaterial({
-          color: 0x6f86e0,
+          color: 0xa9c4ff,
           size: 2.0,
           transparent: true,
           opacity: 0.95,
@@ -192,20 +217,20 @@ export default function AboutGlobe() {
 
       pulseMeshes = [];
 
-      CITIES.forEach((city) => {
+      [TEHRAN, SYDNEY].forEach((city) => {
         const pos = latLngToVec3(city.lat, city.lng, R + 1.2);
 
         const cityDot = new THREE.Mesh(
-          new THREE.SphereGeometry(3, 16, 16),
-          new THREE.MeshBasicMaterial({ color: 0x0a1a45 })
+          new THREE.SphereGeometry(5, 20, 20),
+          new THREE.MeshBasicMaterial({ color: 0xffffff })
         );
         cityDot.position.copy(pos);
         cityGroup!.add(cityDot);
 
         const ring = new THREE.Mesh(
-          new THREE.RingGeometry(3, 10, 32),
+          new THREE.RingGeometry(5, 12, 40),
           new THREE.MeshBasicMaterial({
-            color: 0x1e49e2,
+            color: 0x8fdcf5,
             transparent: true,
             side: THREE.DoubleSide,
             opacity: 1,
@@ -217,10 +242,26 @@ export default function AboutGlobe() {
         pulseMeshes.push(ring);
       });
 
-      const startingRotation = Math.PI * 0.9;
-      sphere.rotation.y = startingRotation;
-      dots.rotation.y = startingRotation;
-      cityGroup.rotation.y = startingRotation;
+      // The route itself, as a row of short dashes.
+      const from = latLngToVec3(TEHRAN.lat, TEHRAN.lng, R);
+      const to = latLngToVec3(SYDNEY.lat, SYDNEY.lng, R);
+      routeAt = (t) => routePoint(from, to, t, R + 1.2);
+      const dashMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      for (let i = 0; i < ROUTE_DASHES; i++) {
+        const start = (i + 0.22) / ROUTE_DASHES;
+        const points = [0, 0.5, 1].map((part) => routeAt!(start + (part * 0.56) / ROUTE_DASHES));
+        cityGroup.add(new THREE.Mesh(
+          new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 4, 1.3, 6, false),
+          dashMaterial
+        ));
+      }
+
+      traveller = new THREE.Mesh(
+        new THREE.SphereGeometry(5, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0x8fdcf5 })
+      );
+      traveller.position.copy(routeAt(0));
+      cityGroup.add(traveller);
 
       readyRef.current = true;
 
