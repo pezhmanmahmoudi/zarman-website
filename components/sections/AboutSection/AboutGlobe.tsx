@@ -154,6 +154,9 @@ export default function AboutGlobe() {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(container.clientWidth, container.clientHeight, false);
       renderer.sortObjects = false;
+      // The canvas holds 2x pixels on sharp screens; pin its box to the wrapper,
+      // or the globe shows at twice its size there.
+      Object.assign(renderer.domElement.style, { display: "block", width: "100%", height: "100%" });
       container.appendChild(renderer.domElement);
 
       scene = new THREE.Scene();
