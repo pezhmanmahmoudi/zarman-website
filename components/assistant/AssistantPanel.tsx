@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowUp, RotateCcw, Square, X } from "lucide-react";
-import { ASSISTANT_LIMITS } from "@/lib/assistant/config";
+import { ASSISTANT_LIMITS, assistantPlacement } from "@/lib/assistant/config";
 import { pageGroup } from "@/lib/analytics/attribution";
 import { trackSiteEvent } from "@/lib/analytics/track";
 import { buildWhatsAppUrl } from "@/lib/constants/contact";
@@ -238,6 +238,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
       ref={panelRef}
       className={styles.panel}
       data-open={open ? "true" : "false"}
+      data-placement={assistantPlacement(pathname)}
       hidden={!open}
       role="dialog"
       aria-modal="false"
