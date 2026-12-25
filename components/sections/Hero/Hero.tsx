@@ -127,7 +127,10 @@ export default function Hero() {
 
           <div className={styles.content}>
             {/* No label above the headline (design rule). The headline is the page's
-                h1; its first words stay for search engines and screen readers. */}
+                h1; its first words stay for search engines and screen readers. The note
+                about Uluru stands beside the h1, not in it, so the heading that search
+                engines read is only the headline. */}
+            <div className={styles.heading}>
             {isEn ? (
               <h1 className={styles.title}>
                 <span className="sr-only">Zarman Exchange: </span>
@@ -135,16 +138,13 @@ export default function Hero() {
                 <span
                   className={styles.tooltipWrapper}
                   tabIndex={0}
-                  aria-label="Uluru is a sacred and massive sandstone monolith in the heart of Australia"
+                  aria-describedby="uluru-note"
                 >
                   <span>Uluru</span>
                   <Info className={styles.infoIcon} strokeWidth={2.5} aria-hidden="true" />
-                  <span className={styles.tooltipText}>
-                    Uluru is a sacred and massive sandstone monolith in the heart of Australia
-                  </span>
-                </span>
+                </span>{' '}
                 <br />
-                <span className={styles.titleLineTwo}>to Damavand</span>
+                <span className={styles.titleLineTwo}>to Damavand</span>{' '}
                 <br />
                 <span className={`${styles.titleAccent} ${styles.titleAccentEn}`}>in just a few hours...</span>
               </h1>
@@ -155,19 +155,22 @@ export default function Hero() {
                 <span
                   className={styles.tooltipWrapper}
                   tabIndex={0}
-                  aria-label="اولورو صخره‌ایست مقدس و عظیم در قلب استرالیا"
+                  aria-describedby="uluru-note"
                 >
                   اولورو
-                  <Info className={styles.infoIcon} strokeWidth={2.5} />
-                  <span className={styles.tooltipText}>
-                    اولورو (<span className={styles.uluruEnText}>Uluru</span>) صخره‌ایست مقدس و عظیم در قلب استرالیا
-                  </span>
+                  <Info className={styles.infoIcon} strokeWidth={2.5} aria-hidden="true" />
                 </span>
-                {' '}تا دماوند
+                {' '}تا دماوند{' '}
                 <br />
                 <span className={styles.titleAccent}>تنها در چند ساعت...</span>
               </h1>
             )}
+              <span id="uluru-note" role="tooltip" className={styles.tooltipText}>
+                {isEn
+                  ? "Uluru is a sacred and massive sandstone monolith in the heart of Australia"
+                  : <>اولورو (<span className={styles.uluruEnText}>Uluru</span>) صخره‌ایست مقدس و عظیم در قلب استرالیا</>}
+              </span>
+            </div>
             <p className={styles.subtitle}>
               {isEn
                 ? "Fast and hassle-free transfer of your funds is our priority. With continuous support, easily manage and track your remittances from start to finish."

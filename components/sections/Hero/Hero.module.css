@@ -118,15 +118,20 @@
   margin-top: var(--space-2);
 }
 
+/* Holds the headline and the note about Uluru that hangs from it. */
+.heading {
+  --title-size: clamp(2.5rem, 5.1vw, 4.75rem);
+  position: relative;
+  z-index: 20;
+}
+
 .title {
   margin: 0 0 var(--space-4);
   font-family: var(--font-primary);
-  font-size: clamp(2.5rem, 5.1vw, 4.75rem);
+  font-size: var(--title-size);
   line-height: 1.32;
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
-  position: relative;
-  z-index: 20;
 }
 :global([dir="ltr"]) .title { font-weight: 750; line-height: 1.02; letter-spacing: -0.045em; }
 
@@ -152,7 +157,6 @@
    Tooltip Styles
    ==================================================== */
 .tooltipWrapper {
-  position: relative;
   display: inline-flex;
   align-items: baseline;
   gap: 0;
@@ -182,23 +186,23 @@
 
 .tooltipText {
   visibility: hidden;
-  width: min(360px, calc(100vw - 36px));
+  width: min(360px, 100%);
   background: linear-gradient(165deg, rgba(15, 23, 42, 0.98) 0%, rgba(17, 24, 39, 0.98) 100%);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   color: #eaf0ff;
-  text-align: left;
+  text-align: start;
   border-radius: 12px;
   padding: 0.85rem 1rem;
   border: 1px solid rgba(148, 163, 184, 0.32);
   box-shadow: 0 20px 50px rgba(3, 7, 18, 0.62), 0 0 0 1px rgba(59, 130, 246, 0.07) inset;
 
+  /* It hangs under the first line and starts at the text's edge, so it never runs off
+     a narrow screen. */
   position: absolute;
   z-index: 999;
-  top: calc(100% + 14px);
-  inset-inline-start: 0;
-  inset-inline-end: auto;
-  transform: none;
+  top: calc(var(--title-size) * 1.32 + 10px);
+  inset-inline: 0 auto;
 
   font-family: var(--font-primary);
   font-size: 0.97rem;
@@ -208,58 +212,32 @@
   white-space: normal;
 
   opacity: 0;
-  transition: opacity 0.24s ease, transform 0.24s ease;
+  transition: opacity 0.24s ease;
 }
+:global([dir="ltr"]) .tooltipText { top: calc(var(--title-size) * 1.02 + 10px); font-family: var(--font-en-stack); }
 
+/* The arrow points at the word. */
 .tooltipText::after {
   content: "";
   position: absolute;
   bottom: 100%;
-  left: 16px;
+  inset-inline: calc(var(--title-size) * 2.1) auto;
   border-width: 6px;
   border-style: solid;
   border-color: transparent transparent rgba(15, 23, 42, 0.98) transparent;
 }
 
-.tooltipWrapper:hover .tooltipText {
-  visibility: visible;
-  opacity: 1;
-  transform: translateY(0);
-}
+:global([dir="ltr"]) .tooltipText::after { inset-inline: calc(var(--title-size) * 3.3) auto; }
 
-.tooltipWrapper:focus-within .tooltipText {
+.heading:has(.tooltipWrapper:hover, .tooltipWrapper:focus) .tooltipText {
   visibility: visible;
   opacity: 1;
-  transform: translateY(0);
 }
 
 .tooltipWrapper:focus-visible {
   outline: 2px solid rgba(124, 58, 237, 0.8);
   outline-offset: 3px;
   border-radius: 4px;
-}
-
-:global([dir="ltr"]) .tooltipText {
-  left: 0;
-  right: auto;
-  text-align: left;
-  font-family: var(--font-en-stack);
-}
-
-:global([dir="ltr"]) .tooltipText::after {
-  left: 14px;
-  right: auto;
-}
-
-:global([dir="rtl"]) .tooltipText {
-  right: 0;
-  left: auto;
-  text-align: right;
-}
-
-:global([dir="rtl"]) .tooltipText::after {
-  right: 14px;
-  left: auto;
 }
 
 /* ==================================================== */
@@ -562,12 +540,9 @@
     order: 1;
   }
   /* As large as the longest line allows in each language. */
-  .title {
-    --title-size: clamp(1.875rem, 9.7vw, 4rem);
-    margin-bottom: 14px;
-    font-size: var(--title-size);
-  }
-  :global([dir="ltr"]) .title { --title-size: clamp(2.125rem, 11.4vw, 4.5rem); }
+  .heading { --title-size: clamp(1.875rem, 9.7vw, 4rem); }
+  :global([dir="ltr"]) .heading { --title-size: clamp(2.125rem, 11.4vw, 4.5rem); }
+  .title { margin-bottom: 14px; }
 
   .stripContainer {
     order: 2; /* در تبلت و موبایل این کانتینر در ردیف دوم قرار می‌گیرد */
@@ -580,20 +555,6 @@
   }
   /* As wide as the words above it, not a small card floating in the middle. */
   .boardStack { max-width: none; }
-
-  /* The note hangs from the headline, not from the word, so it always starts at the
-     text's edge and never runs off a narrow screen. */
-  .tooltipWrapper { position: static; }
-  .title .tooltipText {
-    inset-inline: 0 auto;
-    top: calc(var(--title-size) * 1.32 + 10px);
-    width: min(320px, 100%);
-  }
-  :global([dir="ltr"]) .title .tooltipText { top: calc(var(--title-size) * 1.02 + 10px); }
-  .title .tooltipText::after {
-    inset-inline: calc(var(--title-size) * 2.1) auto;
-  }
-  :global([dir="ltr"]) .title .tooltipText::after { inset-inline: calc(var(--title-size) * 3.3) auto; }
 
   .infoIcon {
     transform: translateY(-0.22em);
