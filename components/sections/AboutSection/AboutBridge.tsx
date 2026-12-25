@@ -141,9 +141,10 @@ function build(gl: WebGL2RenderingContext) {
   for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
   const [uLake, uLights, uRows, uWide] = ["uLake", "uLights", "uRows", "uWide"].map((name) => place(water, name));
 
+  const shape = buildBridge();
+
   /** Draws the whole bridge, `h` pixels high from the water up, wherever `into` says. */
   const bridge = (view: View, into: WebGLFramebuffer | null, w: number, h: number, line: number) => {
-    const shape = buildBridge();
     gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT);
