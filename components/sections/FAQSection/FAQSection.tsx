@@ -4,6 +4,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import Link from "next/link";
 import { getFaqItems } from "@/data/faq";
 import Frame from "@/components/ui/Frame/Frame";
+import AskAssistant from "@/components/assistant/AskAssistant";
 import shared from "@/components/ui/Section/Section.module.css";
 import styles from "./FAQSection.module.css";
 
@@ -69,6 +70,7 @@ export default function FAQSection({ locale }: { locale: string }) {
           <h2 id="faq-title" className={shared.title}>
             {isEn ? "Frequently Asked Questions" : "سوالات متداول"}
           </h2>
+          <AskAssistant variant="faq" className={styles.askWide} />
         </div>
 
         <div className={styles.faqList}>
@@ -89,6 +91,7 @@ export default function FAQSection({ locale }: { locale: string }) {
             </details>
           ))}
         </div>
+        <AskAssistant variant="faq" className={styles.askNarrow} />
       </div>
     </section>
   );

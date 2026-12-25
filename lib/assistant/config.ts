@@ -1,0 +1,46 @@
+/**
+ * Settings for the website's chat assistant ("دستیار زرمان").
+ *
+ * The assistant is off until ANTHROPIC_API_KEY is set in the deployment, so this
+ * code can ship before the key exists: no button, no inline box, and the API
+ * answers 503. ZARMAN_ASSISTANT=off turns it off again without removing the key.
+ */
+
+export type AssistantLocale = "fa" | "en";
+
+/** Default model; ZARMAN_ASSISTANT_MODEL overrides it (for example claude-haiku-5-5 to cut cost). */
+export const DEFAULT_ASSISTANT_MODEL = "claude-opus-5-6";
+
+export const ASSISTANT_LIMITS = {
+  /** Characters in one visitor message (the input box stops at this length too). */
+  messageChars: 1000,
+  /** Visitor messages in one conversation before the window asks for a fresh one. */
+  userTurns: 12,
+  /** Characters of the whole history the browser may send back. */
+  historyChars: 24_000,
+  /** Characters of one earlier answer kept in the history. */
+  answerChars: 4_000,
+} as const;
+
+export function isAssistantEnabled(): boolean {
+  return Boolean(process.env.ANTHROPIC_API_KEY?.trim()) && process.env.ZARMAN_ASSISTANT?.trim().toLowerCase() !== "off";
+}
+
+export function assistantModel(): string {
+  return process.env.ZARMAN_ASSISTANT_MODEL?.trim() || DEFAULT_ASSISTANT_MODEL;
+}
+
+type Effort = "low" | "medium" | "high";
+/** Short factual answers: low effort keeps replies quick and cheap. */
+export function assistantEffort(): Effort {
+  const value = process.env.ZARMAN_ASSISTANT_EFFORT?.trim().toLowerCase();
+  return value === "medium" || value === "high" ? value : "low";
+}
+
+/** Pages where the corner button stays away: the account area and the sign-in pages keep their own design. */
+const HIDDEN_SECTIONS = ["dashboard", "login", "register", "forgot-password", "reset-password", "auth", "lottie-preview"];
+
+export function assistantHiddenOn(pathname: string): boolean {
+  const section = pathname.split("/")[2] ?? "";
+  return HIDDEN_SECTIONS.includes(section);
+}
