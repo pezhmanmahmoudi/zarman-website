@@ -1,56 +1,21 @@
 "use client";
 
-import React from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import Reveal from "@/components/ui/Reveal/Reveal";
-// کامپوننت شبکه مرکزی — server-rendered, so the orb is in the first paint
-import NetworkGlobe from "./NetworkGlobe";
+import { Building2, GraduationCap, Landmark, Stethoscope, type LucideIcon } from "lucide-react";
+import Button from "@/components/ui/Button/Button";
+import Frame from "@/components/ui/Frame/Frame";
+import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
+import { useLive, useOnScreen } from "@/components/ui/Live/useLive";
+import SilkOrb, { type Rgb } from "./SilkOrb";
+import shared from "@/components/ui/Section/Section.module.css";
 import styles from "./ServiceSection.module.css";
-
-/* ===== Minimal premium SVG icons ===== */
-function GraduationIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 3L2 9l10 6 10-6-10-6Z" />
-      <path d="M6 12v5c3 2 9 2 12 0v-5" />
-    </svg>
-  );
-}
-
-function StethoscopeIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M6 3v4a4 4 0 0 0 8 0V3" />
-      <path d="M10 11v3a5 5 0 0 0 10 0v-2" />
-      <path d="M20 12a2 2 0 1 0 0-4a2 2 0 0 0 0 4Z" />
-    </svg>
-  );
-}
-
-function BankIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M12 3L3 8v2h18V8l-9-5Z" />
-      <path d="M5 10v9M9 10v9M15 10v9M19 10v9M4 19h16" />
-    </svg>
-  );
-}
-
-function ReceiptIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-      <path d="M7 3h10v18l-2-1-2 1-2-1-2 1-2-1-2 1V3Z" />
-      <path d="M9 7h6M9 11h6M9 15h5" />
-    </svg>
-  );
-}
 
 type ServiceItem = {
   slug: string;
   title: string;
   text: string;
-  Icon: React.ComponentType;
 };
 
 const SERVICES_FA: ServiceItem[] = [
@@ -58,25 +23,21 @@ const SERVICES_FA: ServiceItem[] = [
     slug: "student-remittance",
     title: "تسهیلات ارزی در مسیر مهاجرت تحصیلی",
     text: "پرداخت شهریه دانشگاه (Tuition Fee)، هزینه ویزا، اقامت و بیمه دانشجویی (OSHC) در استرالیا. نرخ تبدیل، هزینه‌ها و زمان تخمینی پرداخت را پیش از تأیید حواله با تیم زرمان بررسی کنید.",
-    Icon: GraduationIcon,
   },
   {
     slug: "healthcare-professional-payments",
     title: "خدمات ارزی و پرداخت‌های کادر درمان",
     text: "پرداخت هزینه آزمون‌ها و ثبت‌نام کادر درمان در استرالیا، از جمله AMC، PESCI، ADC، NCLEX، OSCE، OET و AHPRA. امکان انجام هر پرداخت و مهلت آن پیش از پذیرش درخواست بررسی می‌شود.",
-    Icon: StethoscopeIcon,
   },
   {
     slug: "capital-and-asset-transfer",
     title: "انتقال سرمایه و دارایی‌های خانوادگی",
     text: "هماهنگی انتقال سرمایه شخصی، عواید فروش ملک و دارایی‌های خانوادگی بین ایران و استرالیا. نرخ، زمان و مدارک مورد نیاز بر اساس مبلغ و شرایط هر حواله بررسی می‌شود.",
-    Icon: BankIcon,
   },
   {
   slug: "business-payment-infrastructure",
   title: "زیرساخت پرداخت‌های تجاری ",
   text: "هماهنگی پرداخت‌های تجاری بین ایران و استرالیا با بررسی مشخصات طرفین، مدارک معامله و شرایط هر درخواست.",
-    Icon: ReceiptIcon,
   },
 ];
 
@@ -85,209 +46,102 @@ const SERVICES_EN: ServiceItem[] = [
     slug: "student-remittance",
     title: "Currency Services for Student Migration",
     text: "Arrange Australian university tuition, visa, accommodation and OSHC insurance payments. Review the exchange rate, costs and estimated payment time with Zarman before confirming your transfer.",
-    Icon: GraduationIcon,
   },
   {
     slug: "healthcare-professional-payments",
     title: "Currency Services for Healthcare Professionals",
     text: "Arrange payments for Australian healthcare exams and registration, including AMC, PESCI, ADC, NCLEX, OSCE, OET and AHPRA. Payment availability and deadlines are reviewed before a request is accepted.",
-    Icon: StethoscopeIcon,
   },
   {
     slug: "capital-and-asset-transfer",
     title: "Transfer of Personal and Family Assets",
     text: "Coordinate transfers of personal capital, property sale proceeds and family assets between Iran and Australia. Rates, timing and supporting documents depend on the amount and circumstances of each transfer.",
-    Icon: BankIcon,
   },
   {
     slug: "business-payment-infrastructure",
     title: "Commercial Payment Infrastructure",
     text: "Coordinate business payments between Iran and Australia, subject to review of the parties, transaction documents and the circumstances of each request.",
-    Icon: ReceiptIcon,
   },
 ];
 
-/* Animations: headings rise out of a soft blur; cards also grow slightly. */
-const HEADING_FROM = { y: 15, blur: 8 };
-const CARD_FROM = { y: 20, scale: 0.98, blur: 8 };
+/** Each service owns one of the silk's four colours. */
+const LOOKS: { Icon: LucideIcon; tone: Rgb }[] = [
+  { Icon: GraduationCap, tone: [14, 165, 233] },
+  { Icon: Stethoscope, tone: [79, 70, 229] },
+  { Icon: Landmark, tone: [192, 38, 211] },
+  { Icon: Building2, tone: [244, 84, 120] },
+];
 
+function Service({ service, index, locale, lit, onLive }: {
+  service: ServiceItem; index: number; locale: string; lit: boolean; onLive: (index: number, live: boolean) => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const live = useLive(ref);
+  const { Icon, tone } = LOOKS[index];
+  useEffect(() => { onLive(index, live); }, [index, live, onLive]);
+
+  return (
+    <article ref={ref} className={styles.service} data-live={lit} style={{ "--hue": tone.join(",") } as React.CSSProperties}>
+      <span className={styles.icon} aria-hidden="true"><Icon size={24} strokeWidth={1.7} /></span>
+      <h3 className={styles.name}>
+        <Link href={`/${locale}/services/${service.slug}`} className={styles.link}>{service.title}</Link>
+      </h3>
+      <p className={styles.text}>{service.text}</p>
+      <span className={styles.go} data-arrow-host data-live={lit} aria-hidden="true"><HoverArrow size={16} /></span>
+    </article>
+  );
+}
+
+/** Four services around one glass ball: faint lines part them and carry light into the
+ *  ball, which takes the colour of the service being looked at. */
 export default function Services() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
-  const SERVICES = isEn ? SERVICES_EN : SERVICES_FA;
+  const services = isEn ? SERVICES_EN : SERVICES_FA;
+  const stage = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(stage);
+  // A tall phone can hold two services in the middle of its screen; only the latest one lights up.
+  const [looked, setLooked] = useState<number[]>([]);
+  const onLive = useCallback((index: number, live: boolean) => setLooked((now) => {
+    if (live) return [...now.filter((i) => i !== index), index];
+    return now.includes(index) ? now.filter((i) => i !== index) : now;
+  }), []);
+  const active = looked.at(-1);
+  const tone = active === undefined ? null : LOOKS[active].tone;
+
   return (
-    <section id="services" className={styles.section} aria-labelledby="services-title">
-      <noscript>
-        <style>{`#services [data-service-reveal] { opacity: 1 !important; visibility: visible !important; transform: none !important; filter: none !important; }`}</style>
-      </noscript>
-      <div className={styles.bgGrid} aria-hidden="true" />
-      <div className={styles.bgVignette} aria-hidden="true" />
-
-      <div className={styles.inner}>
-        {/* ===== Header ===== */}
-        {/* 👈 className changed to styles.header */}
-        <header className={styles.header}>
-          <Reveal
-            as="p"
-            className={styles.eyebrow}
-            data-service-reveal=""
-            from={HEADING_FROM}
-            duration={0.8}
-            delay={0}
-          >
-            {isEn ? "Our Specialised Services" : "خدمات ویژه ما"}
-          </Reveal>
-
-          <Reveal
-            as="h2"
-            id="services-title"
-            className={styles.title}
-            data-service-reveal=""
-            from={HEADING_FROM}
-            duration={0.8}
-            delay={0.1}
-          >
+    <section id="services" className={`${shared.section} ${styles.section}`} aria-labelledby="services-title">
+      <Frame />
+      <div className={shared.container}>
+        <div className={shared.head}>
+          <h2 id="services-title" className={shared.title}>
             {isEn ? "Zarman Financial Ecosystem" : "اکوسیستم مالی زرمان"}
-          </Reveal>
-
-          <Reveal
-            as="p"
-            className={styles.subtitle}
-            data-service-reveal=""
-            from={HEADING_FROM}
-            duration={0.8}
-            delay={0.2}
-          >
+          </h2>
+          <p className={shared.lead}>
             {isEn
               ? "A smart, secure path for capital transfers and currency payments to Australia."
               : "مسیری هوشمند و امن برای انتقال سرمایه و پرداخت‌های ارزی به استرالیا."}
-          </Reveal>
-        </header>
-
-        <div className={styles.stage}>
-          <div className={styles.verticalGuides} aria-hidden="true" />
-          <div className={styles.rings} aria-hidden="true" />
-
-          {/* ===== Center Core (Static Network) ===== */}
-          <div className={styles.center} aria-hidden="true">
-            <div className={styles.centerCore}>
-              <div className={styles.pulseInner} />
-              <div className={styles.pulseOuter} />
-              <div className={styles.netWrap}>
-                <NetworkGlobe />
-              </div>
-            </div>
-          </div>
-
-          {/* ===== Desktop Quadrants ===== */}
-          <div className={styles.quadDesktop}>
-            {[1, 0, 2, 3].map((serviceIdx, i) => {
-              const s = SERVICES[serviceIdx];
-              const Icon = s.Icon;
-              const posClass =
-                i === 0 ? styles.tl : i === 1 ? styles.tr : i === 2 ? styles.bl : styles.br;
-
-              return (
-                <Reveal
-                  as="article"
-                  key={s.title}
-                  className={`${styles.item} ${posClass}`}
-                  data-service-reveal=""
-                  from={CARD_FROM}
-                  amount={0.35}
-                  duration={0.85}
-                  delay={0.15 + i * 0.1}
-                >
-                  <div className={styles.iconOrb} aria-hidden="true">
-                    <Icon />
-                  </div>
-                  <h3 className={styles.itemTitle}><Link href={`/${locale}/services/${s.slug}`} className={styles.serviceLink}>{s.title}</Link></h3>
-                  <p className={styles.itemText}>{s.text}</p>
-                </Reveal>
-              );
-            })}
-          </div>
-
-          {/* ===== Mobile View ===== */}
-          <div className={styles.mobileStack}>
-            <div className={styles.mobileHero}>
-              <div className={styles.mobileCenter} aria-hidden="true">
-                <div className={styles.mobileRings} />
-                <div className={styles.mobilePulseInner} />
-                <div className={styles.mobilePulseOuter} />
-                <div className={styles.mobileCore}>
-                  <NetworkGlobe />
-                </div>
-              </div>
-
-              {/* ===== Mobile header ===== */}
-              <Reveal
-                as="p"
-                className={styles.eyebrow}
-                data-service-reveal=""
-                from={HEADING_FROM}
-                duration={0.78}
-                delay={0}
-              >
-                {isEn ? "Our Specialised Services" : "خدمات ویژه ما"}
-              </Reveal>
-              
-              <Reveal
-                as="h2"
-                className={styles.mobileTitle}
-                data-service-reveal=""
-                from={HEADING_FROM}
-                duration={0.78}
-                delay={0.1}
-              >
-                {isEn ? "Zarman Financial Ecosystem" : "اکوسیستم مالی زرمان"}
-              </Reveal>
-
-              <Reveal
-                as="p"
-                className={styles.mobileText}
-                data-service-reveal=""
-                from={HEADING_FROM}
-                duration={0.78}
-                delay={0.2}
-              >
-                {isEn
-                  ? "A smart, secure path for capital transfers and currency payments to Australia."
-                  : "مسیری هوشمند و امن برای انتقال سرمایه و پرداخت‌های ارزی به استرالیا."}
-              </Reveal>
-            </div>
-
-            <div className={styles.mobileList}>
-              {SERVICES.map((s, idx) => {
-                const Icon = s.Icon;
-                return (
-                  <Reveal
-                    as="div"
-                    key={s.title}
-                    className={styles.mobileRow}
-                    data-service-reveal=""
-                    from={CARD_FROM}
-                    amount={0.2}
-                    duration={0.85}
-                    delay={0.15 + idx * 0.1}
-                  >
-                    <div className={styles.mobileIcon} aria-hidden="true">
-                      <Icon />
-                    </div>
-                    <div className={styles.mobileCopy}>
-                      <h3 className={styles.mobileRowTitle}><Link href={`/${locale}/services/${s.slug}`} className={styles.serviceLink}>{s.title}</Link></h3>
-                      <p className={styles.mobileRowText}>{s.text}</p>
-                    </div>
-                  </Reveal>
-                );
-              })}
-            </div>
-          </div>
+          </p>
         </div>
-        <div className={styles.allServices}>
-          <Link href={`/${locale}/services`} className={styles.serviceLink}>
+
+        <div
+          ref={stage}
+          className={styles.stage}
+          data-live={tone !== null}
+          data-playing={onScreen || undefined}
+          style={tone ? ({ "--hue": tone.join(",") } as React.CSSProperties) : undefined}
+        >
+          <div className={styles.lines} aria-hidden="true"><i /><i /><i /><i /></div>
+          {services.map((service, index) => (
+            <Service key={service.slug} service={service} index={index} locale={locale} lit={index === active} onLive={onLive} />
+          ))}
+          <div className={styles.hub} aria-hidden="true"><SilkOrb tone={tone} /></div>
+        </div>
+
+        <div className={styles.all}>
+          <Button href={`/${locale}/services`} variant="secondary" size="md">
             {isEn ? "Explore all transfer services" : "مشاهده همه خدمات حواله زرمان"}
-          </Link>
+          </Button>
         </div>
       </div>
     </section>

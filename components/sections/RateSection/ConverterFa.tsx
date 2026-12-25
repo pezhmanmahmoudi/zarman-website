@@ -7,7 +7,7 @@ import FeeChangeNotice from "@/components/ui/FeeChangeNotice/FeeChangeNotice";
 import { useParams } from "next/navigation";
 import styles from "./ConverterFa.module.css";
 import Button from "@/components/ui/Button/Button";
-import { ArrowLeft, ArrowUpDown, Info, UserCircle, AlertTriangle } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpDown, Info, UserCircle, AlertTriangle } from "lucide-react";
 import { useRates } from "@/context/RateContext";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
@@ -161,7 +161,7 @@ export default function ConverterFa() {
                   onClick={() => { if (direction !== key) handleCurrencyChange(key === "sell_aud" ? "AUD" : "IRT"); }}>
                   <span className={styles.routeTop}>
                     <span className={styles.routeName}>{transferRouteName(key, isEn ? "en" : "fa")}</span>
-                    <RoutePill active={state.active} locale={isEn ? "en" : "fa"} tone="dark" />
+                    <RoutePill active={state.active} locale={isEn ? "en" : "fa"} />
                   </span>
                   <span className={styles.routeLimit}>{state.active ? routeLimitText(state, isEn ? "en" : "fa") : (isEn ? "Not taking new transfers" : "فعلاً انتقال جدید ثبت نمی‌شود")}</span>
                 </button>
@@ -207,7 +207,7 @@ export default function ConverterFa() {
 
         <div className={styles.exchangeIconWrapper}>
           <div className={styles.exchangeLine}></div>
-          <ArrowUpDown className={styles.exchangeIcon} size={24} strokeWidth={1.5} aria-hidden="true" />
+          <ArrowUpDown className={styles.exchangeIcon} strokeWidth={2} aria-hidden="true" />
           <div className={styles.exchangeLine}></div>
         </div>
 
@@ -258,7 +258,7 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.notesContainer}>
-        <FeeChangeNotice locale={locale} tone="dark" />
+        <FeeChangeNotice locale={locale} tone="plain" />
         <div className={styles.noteItem}>
           <Info size={16} strokeWidth={2} />
           <span>{isEn ? "This is an estimate. Review your final rate, fees and recipient amount before confirming a request." : "این مبلغ برآورد است. نرخ نهایی، کارمزد و مبلغ دریافتی را پیش از تأیید درخواست بررسی کنید."}</span>
@@ -278,7 +278,7 @@ export default function ConverterFa() {
       </div>
 
       <div className={styles.cta}>
-        <Button variant="primary" fullWidth rightIcon={<ArrowLeft />} onClick={continueOnline} disabled={!estimate || !!routeProblem}>
+        <Button variant="primary" fullWidth rightIcon={isEn ? <ArrowRight /> : <ArrowLeft />} onClick={continueOnline} disabled={!estimate || !!routeProblem}>
           {routeClosed
             ? (isEn ? "This route is paused for now" : "این مسیر موقتاً غیرفعال است")
             : (isEn ? "Send Request via WhatsApp" : "ارسال درخواست در واتس‌اپ")}

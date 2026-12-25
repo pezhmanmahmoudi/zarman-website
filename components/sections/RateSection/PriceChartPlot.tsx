@@ -80,35 +80,38 @@ export default function PriceChartPlot({
   isEn: boolean;
 }) {
   return (
-          <ResponsiveContainer width="100%" height={380}>
+          <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={chartData}
-              margin={{ top: 20, right: 0, left: 15, bottom: 5 }}
+              margin={{ top: 12, right: 0, left: 8, bottom: 4 }}
             >
               <defs>
                 <linearGradient id="priceAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.5} />
-                  <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
+                  <stop offset="0%" stopColor="#6d5cf0" stopOpacity={0.2} />
+                  <stop offset="100%" stopColor="#6d5cf0" stopOpacity={0} />
+                </linearGradient>
+                {/* The silk's own colours along the line. userSpaceOnUse: a flat week has a
+                    zero-height line, which has no box of its own to fill. */}
+                <linearGradient id="priceLineStroke" gradientUnits="userSpaceOnUse" x1="0%" y1="0" x2="88%" y2="0">
+                  <stop offset="0%" stopColor="#06b6d4" />
+                  <stop offset="42%" stopColor="#4f46e5" />
+                  <stop offset="100%" stopColor="#c026d3" />
                 </linearGradient>
               </defs>
 
-              <CartesianGrid
-                strokeDasharray="4 4"
-                vertical={false}
-                stroke="#1d2d47"
-              />
+              <CartesianGrid vertical={false} stroke="rgba(11, 16, 32, 0.07)" />
 
               <XAxis
                 dataKey="date"
                 tickFormatter={(val) => formatDateForXAxis(val, timeframe)}
-                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
+                axisLine={false}
                 tickLine={false}
                 tickMargin={14}
                 minTickGap={40}
                 padding={{ left: 10, right: 10 }}
                 tick={{
-                  fill: "#94a3b8",
-                  fontSize: 11,
+                  fill: "#6b7385",
+                  fontSize: 12,
                   fontFamily: "var(--font-primary)",
                 }}
               />
@@ -119,12 +122,12 @@ export default function PriceChartPlot({
                 orientation="right"
                 width={75}
                 tickFormatter={(value) => formatPrice(Number(value), isEn)}
-                axisLine={{ stroke: "#2b3b5c", strokeWidth: 1 }}
+                axisLine={false}
                 tickLine={false}
                 tickMargin={12}
                 tick={{
-                  fill: "#94a3b8",
-                  fontSize: 11,
+                  fill: "#6b7385",
+                  fontSize: 12,
                   fontFamily: "var(--font-primary)",
                 }}
               />
@@ -132,24 +135,24 @@ export default function PriceChartPlot({
               <Tooltip
                 content={<CustomTooltip isEn={isEn} />}
                 cursor={{
-                  stroke: "rgba(255, 255, 255, 0.15)",
+                  stroke: "rgba(11, 16, 32, 0.24)",
                   strokeWidth: 1,
-                  strokeDasharray: "4 4",
                 }}
               />
 
               <Area
                 type="monotone"
                 dataKey="value"
-                stroke="#4f46e5"
-                strokeWidth={2.5}
+                stroke="url(#priceLineStroke)"
+                strokeWidth={3}
+                strokeLinecap="round"
                 fill="url(#priceAreaFill)"
                 fillOpacity={1}
                 activeDot={{
                   r: 6,
-                  fill: "#4f46e5",
-                  stroke: "#090e17",
-                  strokeWidth: 2,
+                  fill: "#0b1020",
+                  stroke: "#ffffff",
+                  strokeWidth: 3,
                 }}
               />
             </AreaChart>

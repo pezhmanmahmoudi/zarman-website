@@ -207,7 +207,7 @@ function stillImageFor(canvas: HTMLCanvasElement, mirror: boolean, palette: stri
 // Browsers without a graphics chip draw WebGL on the CPU (SwiftShader, llvmpipe).
 // There even one frame of this shader blocks the page for a few hundred ms, so
 // the pre-rendered still is shown instead.
-function isSoftwareRenderer(gl: WebGL2RenderingContext) {
+export function isSoftwareRenderer(gl: WebGL2RenderingContext) {
   try {
     const info = gl.getExtension("WEBGL_debug_renderer_info");
     const name = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));

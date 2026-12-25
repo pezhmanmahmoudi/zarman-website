@@ -1,279 +1,163 @@
-/* HowItWorks.module.css - Zarman Premium Masterclass */
+/* The steps at the start, one picture at the end; the picture belongs to the step
+   whose line is filling. */
+.steps { position: relative; display: grid; gap: 4px; padding-inline-end: calc(50% + 28px); }
 
-.section {
-  position: relative;
-  background-color: var(--color-bg-base);
-  padding: var(--section-pad-major) 0;
-  overflow: hidden;
-  direction: inherit;
+/* The panel the pictures stand on */
+.steps::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: calc(50% - 28px);
+  border-radius: 32px;
+  background: url("/images/silk/steps.webp") center / cover no-repeat;
 }
 
-.container {
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-.header {
-  max-width: 680px;
-  margin: 0 auto var(--space-16);
-  text-align: center;
-}
-
-.eyebrow {
-  margin: 0 0 var(--space-3);
-  color: var(--color-accent-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md); 
-  /* 👈 هاردکد 700 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.5px;
-}
-
-.title {
-  margin: 0 0 var(--space-4);
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
-  /* 👈 هاردکد 700 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-bold);
-}
-
-.subtitle {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm); 
-  line-height: var(--leading-relaxed);
-   font-weight: var(--font-weight-semibold);
-}
-
-/* ========== GRID & CARDS ========== */
-.grid {
+.step {
+  --hue: 14, 165, 233;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--space-6); 
-  position: relative;
-  z-index: 2;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 6px 0;
+  padding: 26px 0 28px;
+  padding-inline-start: 32px;
 }
+.step:nth-child(2) { --hue: 79, 70, 229; }
+.step:nth-child(3) { --hue: 192, 38, 211; }
+.step:nth-child(4) { --hue: 244, 84, 120; }
 
-.card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  box-sizing: border-box;
-  padding: var(--space-8) var(--space-6);
-  border-radius: var(--radius-xl);
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
-  box-shadow: var(--shadow-sm), var(--highlight-top);
-  overflow: hidden; 
-  transition: transform var(--transition-normal), box-shadow var(--transition-normal), border-color var(--transition-normal);
+/* The line beside a step; the active one fills with its colour. */
+.track { position: relative; grid-row: 1 / span 2; grid-column: 1; justify-self: start; width: 4px; height: 100%; margin-inline-start: -32px; border-radius: 2px; background: #e2e5ec; overflow: hidden; }
+.track i { position: absolute; inset: 0; border-radius: 2px; background: rgb(var(--hue)); transform: scaleY(0); transform-origin: top; }
+.step[data-active] .track i { transform: none; }
+
+/* The clock face of the login page: tabular digits, the quiet part in grey. */
+.number {
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  align-self: start;
+  justify-self: start;
+  color: #6b7385;
+  font-family: var(--font-en-stack);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  transition: color 0.3s ease;
 }
+.number i { color: #c3c8d2; font-style: normal; transition: color 0.3s ease; }
+.step[data-active] .number { color: rgb(var(--hue)); }
+.step[data-active] .number i { color: rgba(var(--hue), 0.4); }
 
-.card:hover {
-  transform: translateY(-5px);
-  border-color: rgba(124, 58, 237, 0.4);
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5), var(--highlight-top);
-}
+.name { grid-column: 2; margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 22px; font-weight: 700; line-height: 1.9; }
+:global([dir="ltr"]) .name { line-height: 1.6; letter-spacing: -0.025em; }
+.text { grid-column: 2; margin: 0; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 15px; line-height: 1.95; }
+:global([dir="ltr"]) .text { line-height: 1.65; }
 
-.watermarkNumber {
+/* ── The picture ── */
+.picture {
   position: absolute;
-  bottom: -15px;
-  left: -5px;
-  font-family: 'Inter', sans-serif;
-  font-size: 120px; /* این استثنا است چون واتر مارک گرافیکی است */
-  /* 👈 به جای 900 دستی، از قوی‌ترین توکن وزن استفاده شد */
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text-primary);
-  opacity: 0.02; 
-  pointer-events: none;
-  z-index: 0; 
-  transition: opacity var(--transition-normal), transform var(--transition-normal);
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: calc(50% - 28px);
+  padding: 32px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s ease, visibility 0s 0.45s;
 }
+.step[data-active] .picture { opacity: 1; visibility: visible; transition: opacity 0.45s ease; }
 
-.card:hover .watermarkNumber {
-  opacity: 0.04;
-  transform: scale(1.05) translate(5px, -5px);
-}
-
-/* ========== Icon Section ========== */
-.iconWrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  z-index: 1; 
-  flex-shrink: 0;
-  width: 56px; 
-  height: 56px;
-  margin-bottom: var(--space-6);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.12) 0%, rgba(124, 58, 237, 0.05) 100%);
-  border: 1px solid rgba(124, 58, 237, 0.2);
-  transition: transform var(--transition-normal);
-}
-
-.card:hover .iconWrapper {
-  transform: scale(1.05) translateY(-3px);
-}
-
-.icon {
-  color: var(--color-accent-secondary);
-}
-
-/* ========== Content Section ========== */
-.cardContent {
+.screen {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
   width: 100%;
-  position: relative;
-  z-index: 1; 
-}
-
-.cardTitle {
-  margin: 0;
+  max-width: 400px;
+  padding: 26px;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.05), 0 50px 90px -36px rgba(11, 16, 60, 0.6);
   color: var(--color-text-primary);
   font-family: var(--font-primary);
-  font-size: var(--text-body-lg); 
-  /* 👈 هاردکد 700 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-bold);
-  line-height: var(--leading-snug);
-  letter-spacing: -0.5px;
 }
+.screen small { color: var(--color-text-secondary); font-size: 14px; font-weight: 500; }
+.caption { color: var(--color-text-secondary); font-size: 14px; }
 
-.cardText {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-caption); 
-  line-height: var(--leading-relaxed);
-  /* 👈 هاردکد 400 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-semibold );
-  /* 👈 پدینگ 4px حذف و به توکن متصل شد */
-  padding: 0 var(--space-1); 
+/* 1: the request */
+.field { display: grid; gap: 6px; padding: 18px 20px; border-radius: 20px; background: #f4f5f8; }
+.field span { color: var(--color-text-secondary); font-size: 14px; }
+.field b { font-size: 26px; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.field em { position: relative; font-style: normal; }
+.field:first-child { background: #ffffff; box-shadow: inset 0 0 0 2px #4f46e5; }
+.swap { z-index: 1; display: grid; place-items: center; align-self: center; width: 40px; height: 40px; margin: -14px 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.1), 0 8px 16px -8px rgba(11, 16, 32, 0.35); color: #4f46e5; }
+.pill { display: grid; place-items: center; height: 54px; margin-top: 16px; border-radius: 27px; background: var(--color-midnight); color: #ffffff; font-size: 15.5px; font-weight: 600; }
+
+/* 2: the identity check */
+.passport { position: relative; display: flex; align-items: center; gap: 22px; margin: 16px 0 20px; padding: 20px; border-radius: 20px; background: linear-gradient(135deg, #eef0ff, #f8efff); overflow: hidden; }
+.passport svg { flex-shrink: 0; width: 84px; height: 104px; border-radius: 14px; background: rgba(255, 255, 255, 0.85); fill: #b4b9e6; }
+.passport div { display: grid; gap: 13px; flex: 1; }
+.passport div i { height: 9px; border-radius: 5px; background: rgba(79, 70, 229, 0.18); }
+.passport div i:nth-child(1) { width: 68%; background: rgba(79, 70, 229, 0.45); }
+.passport div i:nth-child(3) { width: 54%; }
+.passport div i:nth-child(4) { width: 80%; }
+.passport u { position: absolute; inset-inline: 0; top: 0; height: 56px; border-bottom: 2px solid #4f46e5; background: linear-gradient(transparent, rgba(79, 70, 229, 0.18)); opacity: 0; }
+.verdict { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 700; }
+.tick { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: #10b981; color: #ffffff; }
+
+/* 3: the bank details */
+.amount { margin: 4px 0 12px; font-size: 32px; font-weight: 700; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.bank { margin: 0; }
+.bank div { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; border-top: 1px solid var(--color-border-ghost); }
+.bank dt { color: var(--color-text-secondary); font-size: 14px; }
+.bank dd { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bank dd svg { color: #c026d3; }
+
+/* 4: the finished transfer */
+.seal { align-self: center; width: 92px; height: 92px; margin: 6px 0 14px; }
+.seal svg { display: block; width: 100%; fill: none; stroke: #10b981; stroke-linecap: round; stroke-linejoin: round; }
+.seal circle { stroke-width: 4; fill: #ecfdf5; }
+.seal path { stroke-width: 5; stroke-dasharray: 38; }
+.done { margin-bottom: 20px; font-size: 22px; font-weight: 700; text-align: center; }
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  /* The line is the clock: when it is full, the next step takes over. */
+  .step[data-active] .track i { animation: fill 6.5s linear both paused; }
+  .steps[data-playing] .step[data-active] .track i { animation-play-state: running; }
+  .steps[data-playing]:hover .step[data-active] .track i { animation-play-state: paused; }
 }
-
-/* ========== CONVERSION BANNER (CTA) ========== */
-.ctaBanner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  margin-top: var(--space-16);
-  /* 👈 پدینگ‌های دستی 28px 64px حذف و به توکن متصل شدند */
-  padding: var(--space-8) var(--space-16);
-  border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, var(--color-bg-surface) 0%, rgba(15, 23, 42, 0.95) 100%);
-  border: 1px solid rgba(124, 58, 237, 0.3);
-  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  overflow: hidden;
+@media (prefers-reduced-motion: no-preference) {
+  .step[data-active] .passport u { animation: read 1.6s cubic-bezier(0.4, 0, 0.4, 1) 0.35s both; }
+  .step[data-active] .tick { animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) 1.5s both; }
+  .step[data-active] .seal path { animation: draw 0.5s ease-out 0.35s both; }
+  .step[data-active] .swap svg { animation: swap 0.6s cubic-bezier(0.3, 0, 0.2, 1) 0.4s both; }
 }
+@keyframes fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes read { 0% { opacity: 0; transform: translateY(-56px); } 15% { opacity: 1; } 88% { opacity: 1; transform: translateY(100px); } 100% { opacity: 0; transform: translateY(120px); } }
+@keyframes pop { from { opacity: 0; scale: 0.4; } }
+@keyframes draw { from { stroke-dashoffset: 38; } }
+@keyframes swap { from { rotate: 0deg; } to { rotate: 180deg; } }
 
-.ctaGlow {
-  position: absolute;
-  top: -50px;
-  right: -50px;
-  width: 250px;
-  height: 250px;
-  background: radial-gradient(circle, rgba(124, 58, 237, 0.15) 0%, transparent 70%);
-  border-radius: 50%;
-  pointer-events: none;
+/* Below a computer's width every step carries its own picture. */
+@media (max-width: 1023px) {
+  .steps { padding: 0; gap: 16px; }
+  .steps::before { content: none; }
+  .step { position: relative; grid-template-columns: 58px minmax(0, 1fr); padding: 26px 24px 0; border-radius: 28px; background: #ffffff; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.07); overflow: hidden; }
+  .track { display: none; }
+  .number { font-size: 32px; }
+  .name { font-size: 19px; line-height: 1.7; }
+  .picture,
+  .step[data-active] .picture { position: static; grid-column: 1 / -1; width: auto; margin: 20px -24px 0; padding: 32px 28px; background: url("/images/silk/tile-cool.webp") 50% 50% / cover no-repeat; opacity: 1; visibility: visible; transition: none; }
+  .step:nth-child(even) .picture { background-image: url("/images/silk/tile-warm.webp"); }
+  .screen { padding: 20px; border-radius: 24px; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.05), 0 34px 60px -30px rgba(11, 16, 60, 0.6); }
 }
-
-.ctaContent {
-  flex: 1;
-  position: relative;
-  z-index: 2;
-  text-align: right; 
+@media (min-width: 700px) and (max-width: 1023px) {
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step { grid-template-rows: auto auto 1fr; }
 }
-
-:global([dir="ltr"]) .ctaContent {
-  text-align: left;
-}
-
-.ctaTitle {
-  margin: 0 0 var(--space-4);
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-card-title); 
-  /* 👈 هاردکد 700 حذف و به توکن متصل شد */
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.5px;
-}
-
-.ctaText {
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md); 
-  line-height: var(--leading-relaxed);
-  max-width: 600px;
-   font-weight: var(--font-weight-semibold);
-}
-
-:global([dir="ltr"]) .ctaText {
-  margin: 0;
-}
-
-.ctaActions {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-shrink: 0;
-}
-
-:global([dir="ltr"]) .ctaActions {
-  justify-content: flex-start;
-}
-
-/* ==================
-   Responsive Architecture
-   ================== */
-@media (max-width: 1200px) {
-  .grid { grid-template-columns: repeat(2, 1fr); gap: var(--space-8); }
-  .card { padding: var(--space-8) var(--space-6); }
-  .iconWrapper { width: 48px; height: 48px; }
-  .iconWrapper svg { width: 22px; height: 22px; }
-}
-
-@media (max-width: 1024px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  .ctaBanner {
-    flex-direction: column;
-    text-align: center; 
-    /* 👈 پدینگ دستی 28px 32px حذف و به توکن متصل شد */
-    padding: var(--space-8);
-  }
-  .ctaContent { text-align: center; }
-  .ctaText { margin: 0 auto; }
-  .ctaActions { justify-content: center; width: 100%; }
-}
-
 @media (max-width: 768px) {
-  .grid { grid-template-columns: 1fr; gap: var(--space-6); }
-  .card { padding: var(--space-8) var(--space-6); }
-  .iconWrapper { margin-bottom: var(--space-4); }
-  
-  .ctaActions { flex-direction: column; width: 100%; }
-  .ctaActions > * { width: 100%; }
-   .cardText {
-    font-family: var(--font-primary);
-    font-size: var(--text-body-sm);
-    color: var(--color-text-secondary);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .card, .iconWrapper { transition: none !important; }
+  .field b { font-size: 22px; }
+  .amount { font-size: 27px; }
 }

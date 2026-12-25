@@ -33,11 +33,10 @@ function navigationRequire(id) {
   return require(id);
 }
 const { LanguageSwitcher } = compile("components/ui/LanguageSwitcher/LanguageSwitcher.tsx", navigationRequire);
-const ContentNavigation = compile("components/layout/ContentNavigation.tsx", (id) => {
-  if (id === "next/link") return { __esModule: true, default: ({ children, ...props }) => React.createElement("a", props, children) };
-  if (id === "@/components/ui/LanguageSwitcher/LanguageSwitcher") return { LanguageSwitcher };
-  return navigationRequire(id);
-}).default;
+const { getCrawlablePublicNavItems } = compile("components/layout/Header/public-navigation.ts", (id) => {
+  if (id === "@/data/navigation") return compile("data/navigation.ts");
+  return require(id);
+});
 
 function assertServerLink(locale, pathname, target) {
   currentLocale = locale;
@@ -80,10 +79,9 @@ for (const locale of ["fa", "en"]) {
   for (const contentPath of ["", "/about", "/services", "/blog", "/legal/privacy-policy"]) {
     const pathname = `/${locale}${contentPath}`;
     assertServerLink(locale, pathname, `/${locale === "fa" ? "en" : "fa"}${contentPath}`);
-    const html = renderToStaticMarkup(React.createElement(ContentNavigation, { locale, currentPath: contentPath }));
-    assert.match(html, new RegExp(`dir="${locale === "fa" ? "rtl" : "ltr"}"`));
+    const hrefs = getCrawlablePublicNavItems(locale).map((item) => item.href);
     for (const destination of ["", "/about", "/services", "/blog"]) {
-      assert.ok(html.includes(`href="/${locale}${destination}"`), "Content navigation must render local discovery links on the server");
+      assert.ok(hrefs.includes(`/${locale}${destination}`), "The site header must link to the local content pages");
     }
   }
 }
@@ -128,8 +126,8 @@ try {
 
 for (const template of ["blog/page.tsx", "blog/[slug]/page.tsx", "services/page.tsx", "services/[slug]/page.tsx", "about/page.tsx"]) {
   const source = fs.readFileSync(path.join(root, "app/[locale]", template), "utf8");
-  assert.match(source, /<ContentNavigation\s/, `${template} must include crawlable navigation and an alternate-language link`);
+  assert.match(source, /<Header\s*\/>/, `${template} must include the site header (crawlable navigation and an alternate-language link)`);
   assert.doesNotMatch(source, /<main\b/, "Content templates must not nest another main landmark inside the locale layout");
 }
 
-console.log(`Language navigation passed: ${blogPosts.length} articles, ${services.length} services, both locales and server-rendered content navigation.`);
+console.log(`Language navigation passed: ${blogPosts.length} articles, ${services.length} services, both locales and the shared site header on content pages.`);

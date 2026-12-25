@@ -212,6 +212,8 @@ export const services: Service[] = [
   <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
   <li><a href="/fa/blog/enteghal-pool-az-iran-be-australia">انتقال پول از ایران به استرالیا؛ تومان به دلار</a></li>
   <li><a href="/fa/blog/rahnamaye-nerkh-aud-irt">نرخ دلار استرالیا به تومان؛ راهنمای مقایسه هزینه حواله</a></li>
+  <li><a href="/fa/blog/hazineh-viza-australia-2026">هزینه ویزای استرالیا در ۲۰۲۶؛ ارقام تازه هر ویزا</a></li>
+  <li><a href="/fa/blog/ejareh-khaneh-va-vadieh-dar-australia">اجاره خانه در استرالیا؛ ودیعه و هزینه شروع قرارداد</a></li>
 </ul>
 `,
   },
@@ -294,6 +296,7 @@ export const services: Service[] = [
   <li><a href="/fa/blog/enteghal-pool-az-iran-be-australia">انتقال پول از ایران به استرالیا؛ تومان به دلار</a></li>
   <li><a href="/fa/blog/havaleh-az-australia-be-iran">انتقال پول از استرالیا به ایران؛ مراحل و زمان حواله</a></li>
   <li><a href="/fa/blog/karmozd-va-saghf-enteghal-pool">کارمزد و سقف انتقال پول از استرالیا به ایران</a></li>
+  <li><a href="/fa/blog/enteghal-ers-va-pool-melk-be-australia">انتقال ارث و پول فروش ملک از ایران به استرالیا</a></li>
 </ul>
 `,
   },

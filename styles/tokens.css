@@ -5,21 +5,25 @@
 
 :root {
   /* =========================================
-     1. COLOR SYSTEM (Dark Mode Native)
+     1. COLOR SYSTEM (light, Dec 2026)
+     The public site speaks the login page's language: white paper, near-black ink,
+     midnight actions, faint solid hairlines. Colour comes from the silk wave only.
+     The admin panel and customer dashboard set their own values.
      ========================================= */
-  
+
   /* Backgrounds */
-  --color-bg-base: #080B12;           /* Midnight Void - Main Page Background */
-  --color-bg-surface: #111622;        /* Deep Slate Navy - Cards, Modals, Header */
-  --color-bg-surface-hover: #1A2133;  /* Elevated Navy - Interactive Row/Card Hover */
-  
-  /* Accents */
-  --color-accent-primary: #3848f5;    /* Indigo Electric - Primary CTAs, Active States */
-  --color-accent-primary-rgb: 120, 90, 245; /* RGB for Accent with Opacity */
-  --color-accent-primary-hover: #3848f5; 
-  --color-accent-secondary: #3848f5;  /* Ultraviolet - Subtle Highlights, Focused Glows */
-  --color-accent-support: #3848f5;    /* Restrained Cyan - Rates, Positive Charts, Success */
-  --accent-rgb: 79, 70, 229;
+  --color-bg-base: #FFFFFF;           /* Paper - page background */
+  --color-bg-surface: #FFFFFF;        /* Cards, panels */
+  --color-bg-surface-hover: #F7F8FA;  /* Interactive row/card hover */
+  --color-bg-mist: #F6F7F9;           /* Alternate bands between sections */
+
+  /* Accents (brand cobalt, from the logo tile) */
+  --color-accent-primary: #1E49E2;
+  --color-accent-primary-rgb: 30, 73, 226;
+  --color-accent-primary-hover: #1A3FC6;
+  --color-accent-secondary: #1E49E2;
+  --color-accent-support: #1E49E2;
+  --accent-rgb: 30, 73, 226;
 
   /* Semantic Status Colors */
   --success: #10b981;
@@ -28,16 +32,28 @@
   --warning-rgb: 245, 158, 11;
   --danger: #ef4444;
   --danger-rgb: 239, 68, 68;
-  
+
   /* Typography Colors */
-  --color-text-primary: #FFFFFF;      /* Crisp White - H1/H2, Core Values, Active Rates */
-  --color-text-secondary: #94A3B8;    /* Muted Steel - Body Text, Labels, Subtitles */
-  --color-text-tertiary: #64748B;     /* Placeholder text, Disabled states */
-  
+  --color-text-primary: #0B1020;      /* Ink - headings, key values (same as login) */
+  --color-text-secondary: #474F60;    /* Body text */
+  --color-text-tertiary: #6B7385;     /* Captions, placeholders */
+
   /* Borders & Dividers */
-  --color-border-ghost: rgba(255, 255, 255, 0.08);       /* Default subtle structural lines */
-  --color-border-ghost-light: rgba(255, 255, 255, 0.15); /* Hover state for borders */
-  
+  --color-border-ghost: rgba(11, 16, 32, 0.09);
+  --color-border-ghost-light: rgba(11, 16, 32, 0.16);
+  --color-guide: rgba(11, 16, 32, 0.075);     /* Page-wide hairline guides (ui/Frame) */
+  --color-guide-mark: rgba(11, 16, 32, 0.32); /* The small + where guides cross */
+
+  /* Actions: the login page's dark pill */
+  --color-midnight: #141A33;
+  --color-action-hover: #4338E0;      /* What an action turns to under the pointer: the silk's indigo */
+  --color-action-press: #372DC4;
+  --color-tint: #F1F0FF;              /* The same indigo as a wash */
+
+  /* The login headline's silk ink, for one accent phrase at a time. The angle is
+     mirrored for right-to-left text so it starts cool where reading starts. */
+  --silk-ink: linear-gradient(92deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
+
   /* =========================================
      2. TYPOGRAPHY SYSTEM (Persian-First + English Inter)
      Base shifted to 18px equivalent for Persian
@@ -57,6 +73,7 @@
   --text-display-xl: 4.5rem;      /* ~72px - Hero Main */
   --text-display-l: 3.5rem;       /* ~56px - Large impact */
   --text-section-title: 2.75rem;  /* ~44px - H2 Section Titles */
+  --text-headline: clamp(2.125rem, 4.7vw, 4.125rem); /* 34-66px - Home section headlines */
   --text-card-title: 1.75rem;     /* ~28px - H3 Card Titles */
   --text-body-lg: 1.25rem;        /* ~20px - Lead paragraphs / Subtitles */
   --text-body-md: 1.125rem;       /* ~18px - Standard body (پایه جدید متن فارسی) */
@@ -114,10 +131,11 @@
      5. ELEVATION & GLOWS 
      ========================================= */
   
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
-  --highlight-top: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
-  --glow-indigo: 0 0 80px -20px rgba(79, 70, 229, 0.3);
+  --shadow-sm: 0 1px 2px 0 rgba(11, 16, 32, 0.06);
+  --shadow-md: 0 1px 2px rgba(10, 26, 69, 0.04), 0 8px 24px -12px rgba(10, 26, 69, 0.12);
+  --shadow-float: 0 0 0 1px rgba(11, 16, 32, 0.04), 0 32px 64px -32px rgba(50, 50, 93, 0.38), 0 18px 36px -24px rgba(0, 0, 0, 0.22); /* the login card's lift */
+  --highlight-top: none;
+  --glow-indigo: none;
 
   /* =========================================
      6. MOTION & TRANSITIONS 
@@ -154,6 +172,10 @@
   --tracking-en-caption: 0.02em;     /* Let tiny text breathe */
 }
 
+[dir="rtl"] {
+  --silk-ink: linear-gradient(268deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
+}
+
 /* =========================================
    Responsive Overrides 
    ========================================= */
@@ -187,14 +209,23 @@
 }
 /* =========================================
    Light glass (Apple-style, Dec 2026)
-   Clear frosted glass for light surfaces over the silk wave: the home hero
-   panel, the header bars, the home message strip and the login/sign-up card.
-   Light enough to see the wave move behind it, with a white rim and top
-   highlight so it reads as glass. Pair the fill with the filter.
+   Clear frosted glass for light surfaces over the silk wave: the login/sign-up
+   card, the rates tool and the live rate board. Light enough to see the wave move
+   behind it. Pair the fill with the filter. The white rim and highlight belong to
+   the login/sign-up card alone.
+   The header bars use --glass-bar: a little whiter, and with no rim or highlight,
+   so the bar is one soft pane and never an outlined box (Dec 2026).
+   --silk-top is how tall the silk is above the words on phones and tablets. It is
+   always shorter than the screen is wide, so the wave draws its wide composition
+   and leaves through the side edge above the headline.
    ========================================= */
 :root {
   --glass-fill: linear-gradient(160deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.42));
   --glass-filter: blur(16px) saturate(150%) brightness(1.08);
+  --glass-bar: 0.64;
+  --glass-bar-filter: blur(22px) saturate(170%);
+  --glass-bar-shadow: 0 1px 2px rgba(11, 16, 32, 0.05), 0 14px 34px -18px rgba(11, 16, 32, 0.3);
+  --silk-top: min(96vw, 460px, 92svh);
   --glass-rim: rgba(255, 255, 255, 0.6);
   --glass-highlight:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),

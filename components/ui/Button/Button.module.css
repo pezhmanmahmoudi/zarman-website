@@ -1,344 +1,77 @@
-/* components/common/Button.module.css */
+/* Site buttons, the login page's pair: a midnight pill for the main action and a
+   white pill with a hairline for the second one. */
 
-/* =========================
-   TOKENS
-   ========================= */
-.root {
-  /* تغییر به شعاع استاندارد فین‌تک هماهنگ با فیلدهای ورودی (12px) */
-  --btn-radius: var(--radius-lg); 
-  
-  --btn-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --btn-dur: 520ms;
+.root { --btn-ease: cubic-bezier(0.2, 0.7, 0.2, 1); }
 
-  --ink: rgba(2, 6, 23, 0.92);
-  --white: rgba(255, 255, 255, 0.98);
-}
-
-/* =========================
-   BASE BUTTON
-   ========================= */
 .btn {
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3); /* استفاده از توکن فاصله */
-
-  border: 0;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   cursor: pointer;
-  outline: none;
   user-select: none;
   text-decoration: none;
   white-space: nowrap;
-
-  border-radius: var(--btn-radius);
-
   font-family: inherit; /* picks up correct locale font from parent container */
-  letter-spacing: -0.01em;
+  font-weight: 600;
   line-height: 1;
-
-  overflow: hidden;     /* CRITICAL: clip sheen inside the button */
-  isolation: isolate;   /* prevents blending bleeding into siblings */
-  background-clip: padding-box;
-
   -webkit-tap-highlight-color: transparent;
-
-  transform: translateZ(0);
-  will-change: transform, filter, box-shadow, background-position;
   transition:
-    transform var(--btn-dur) var(--btn-ease),
-    filter var(--btn-dur) var(--btn-ease),
-    box-shadow var(--btn-dur) var(--btn-ease),
-    background-position var(--btn-dur) var(--btn-ease),
-    border-color var(--btn-dur) var(--btn-ease),
-    color var(--btn-dur) var(--btn-ease),
-    opacity var(--btn-dur) var(--btn-ease);
+    background-color 0.22s var(--btn-ease),
+    border-color 0.22s var(--btn-ease),
+    color 0.22s var(--btn-ease);
 }
+:global([dir="ltr"]) .btn { letter-spacing: -0.1px; }
+.btn:focus-visible { outline: 2px solid #3848f5; outline-offset: 3px; }
 
-/* Accessible focus ring */
-.btn:focus-visible {
-  box-shadow:
-    0 0 0 6px rgba(99, 102, 241, 0.16),
-    0 0 0 2px rgba(99, 102, 241, 0.38);
-}
+.label { display: inline-flex; align-items: center; gap: 10px; }
+.icon { display: inline-flex; align-items: center; justify-content: center; }
+.icon svg { width: 18px; height: 18px; }
 
-/* =========================
-   CONTENT
-   ========================= */
-.label {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-}
+/* ── Sizes ── */
+.sizeSm { min-height: 44px; padding: 0 20px; font-size: 15px; }
+.sizeMd { min-height: 54px; padding: 0 30px; font-size: 16px; }
+.sizeLg { min-height: 58px; padding: 0 36px; font-size: 17px; }
+.fullWidth { width: 100%; }
 
-.icon {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* =========================
-   SIZES (Driven by spacing & typography tokens)
-   ========================= */
-.sizeSm {
-  min-height: var(--control-min-height); /* 44px */
-  padding: var(--space-3) calc(var(--space-4) + 2px); /* ~12px 18px */
-  font-size: var(--text-body-sm); /* 16px */
-  font-weight: 850;
-}
-
-.sizeMd {
-  min-height: calc(var(--control-min-height) + var(--space-2)); /* 52px */
-  padding: var(--space-4) calc(var(--space-6) + 4px); /* ~16px 28px */
-  font-size: var(--text-body-sm); /* 16px */
-  font-weight: 900;
-}
-
-.sizeLg {
-  min-height: calc(var(--control-min-height) + 14px); /* 58px */
-  padding: calc(var(--space-4) + 2px) calc(var(--space-8) + 2px); /* ~18px 34px */
-  font-size: var(--text-control); /* 16px */
-  font-weight: 900;
-}
-
-.fullWidth {
-  width: 100%;
-}
-
-/* =========================
-   VARIANTS (Original Colors Retained)
-   ========================= */
-.primary {
-  color: rgb(255, 255, 255);
-  background:
-    radial-gradient(1000px 240px at 18% 22%,
-      rgba(24, 51, 224, 0.932) 0%,
-      rgba(0, 0, 0, 0) 58%),
-    linear-gradient(135deg,
-      #2318c2 0%,     /* نیلی تیره */
-      #403ae5 22%,    /* نیلی متوسط */
-      #1720a1 48%,    /* آبی/نیلی روشن و زنده در مرکز */
-      #4988e7 76%,
-      #4a3eee 100%);
-
-  background-size: 240% 240%;
-  background-position: 16% 24%;
-
-  box-shadow:
-    0 15px 35px -15px rgba(67, 56, 202, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-.primary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-
-.primary::before {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  pointer-events: none;
-  
-  /* برق الماسی و درخشان برای دکمه اصلی */
-  background: linear-gradient(
-    115deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.35) 50%,
-    rgba(255, 255, 255, 0) 100%
-  );
-  transform: translateX(-120%);
-  opacity: 0;
-}
+/* ── Variants ── */
+.primary { color: #ffffff; background: var(--color-midnight, #141a33); border-color: var(--color-midnight, #141a33); }
+.primary:hover { background: var(--color-action-hover, #4338e0); border-color: var(--color-action-hover, #4338e0); }
+.primary:active { background: var(--color-action-press, #372dc4); border-color: var(--color-action-press, #372dc4); }
 
 .secondary {
-  color: rgba(255, 255, 255, 0.85); 
-  background: rgba(255, 255, 255, 0.06); 
-  border: 1px solid rgba(255, 255, 255, 0.12); 
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.3);
+  color: var(--color-text-primary, #0b1020);
+  background: #ffffff;
+  border-color: #dfe3ea;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
+.secondary:hover { color: var(--color-action-hover, #4338e0); background: #f1f0ff; border-color: #cbc7fb; }
+.secondary:active { background: #e6e4ff; }
 
-.secondary::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(900px 260px at 70% 0%,
-    rgba(99, 102, 241, 0.12),
-    rgba(0, 0, 0, 0) 58%);
-  opacity: 0.35;
-}
+.ghost { color: var(--color-text-primary, #0b1020); background: transparent; border-color: #dfe3ea; }
+.ghost:hover { color: var(--color-action-hover, #4338e0); background: rgba(255, 255, 255, 0.7); border-color: #cbc7fb; }
 
-.ghost {
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0);
-  border: 1px solid rgba(15, 23, 42, 0.10);
-}
+.soft { color: var(--color-text-primary, #0b1020); background: #eef0f4; }
+.soft:hover { background: #e5e8ee; }
 
-.ghost::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(900px 280px at 50% 0%,
-    rgba(99, 102, 241, 0.12),
-    rgba(0, 0, 0, 0) 60%);
-  opacity: 0;
-  transition: opacity var(--btn-dur) var(--btn-ease);
-}
-
-.soft {
-  color: var(--ink);
-  background: linear-gradient(180deg,
-    rgba(99, 102, 241, 0.10),
-    rgba(56, 189, 248, 0.08));
-  border: 1px solid rgba(99, 102, 241, 0.18);
-  box-shadow: 0 18px 40px -30px rgba(99, 102, 241, 0.26);
-}
-
-/* =========================
-   HOVER / ACTIVE
-   ========================= */
-   
-.btn:hover {
-  transform: none; /* جابجایی حذف شد */
-}
-
-.primary:hover {
-  background-position: 78% 55%;
-  filter: brightness(1.08) saturate(1.1); /* کمی درخشان‌تر */
-  box-shadow:
-    0 25px 50px -20px rgba(24, 51, 224, 0.5),
-    0 14px 34px -24px rgba(2, 6, 23, 0.46);
-}
-
-.primary:hover::before {
-  opacity: 1;
-  animation: sheenSlide 1.2s cubic-bezier(0.25, 1, 0.5, 1) both;
-}
-
-.secondary:hover {
-  filter: brightness(1.1); 
-  background: rgba(255, 255, 255, 0.1); /* شیشه کمی روشن‌تر می‌شود */
-  border-color: rgba(255, 255, 255, 0.25);
-  color: #ffffff;
-  box-shadow:
-    0 20px 40px -15px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-
-.secondary::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  pointer-events: none;
-  
-  /* هاله بنفش/یاسی بسیار پریمیوم برای ایجاد هارمونی با دکمه اصلی */
-  background: linear-gradient(
-    115deg,
-    rgba(167, 139, 250, 0) 0%,
-    rgba(167, 139, 250, 0.4) 50%,
-    rgba(167, 139, 250, 0) 100%
-  );
-  transform: translateX(-120%);
-  opacity: 0;
-}
-
-.secondary:hover::after {
-  opacity: 1;
-  animation: sheenSlide 1.2s cubic-bezier(0.25, 1, 0.5, 1) both;
-}
-
-.ghost:hover {
-  background: rgba(255, 255, 255, 0.70);
-  border-color: rgba(99, 102, 241, 0.22);
-}
-
-.ghost:hover::before { opacity: 0.45; }
-
-.soft:hover {
-  border-color: rgba(99, 102, 241, 0.28);
-  box-shadow: 0 26px 62px -44px rgba(99, 102, 241, 0.30);
-}
-
-.btn:active {
-  transform: scale(0.97); /* افکت فشرده شدن هنگام کلیک حفظ شد اما جابجایی حذف گردید */
-}
-
-/* =========================
-   DISABLED / LOADING
-   ========================= */
-.disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-  filter: grayscale(0.15);
-}
-
+/* ── Disabled / loading ── */
+.disabled { cursor: not-allowed; opacity: 0.55; }
 .loading { cursor: progress; }
 
 .spinner {
   width: 18px;
   height: 18px;
-  border-radius: var(--radius-pill);
+  border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.35);
   border-top-color: rgba(255, 255, 255, 0.9);
-  animation: spin 900ms linear infinite;
+  animation: spin 0.75s linear infinite;
 }
-
-.secondarySpinner {
-  border-color: rgba(2, 6, 23, 0.18);
-  border-top-color: rgba(2, 6, 23, 0.62);
-}
-
-/* =========================
-   KEYFRAMES
-   ========================= */
-@keyframes sheenSlide {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(120%); }
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* =========================
-   MOBILE / REDUCED MOTION
-   ========================= */
-@media (max-width: 480px) {
-  .sizeMd {
-    min-height: 48px;
-    padding: var(--space-3) var(--space-4);
-    font-size: var(--text-caption);
-  }
-}
+.secondarySpinner { border-color: rgba(11, 16, 32, 0.18); border-top-color: rgba(11, 16, 32, 0.62); }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .btn,
-  .primary::before,
-  .secondary::after {
-    transition: none;
-    animation: none;
-  }
-
-  .btn:hover { transform: none; }
+  .btn { transition: none; }
 }

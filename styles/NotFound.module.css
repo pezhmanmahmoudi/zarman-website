@@ -1,0 +1,10 @@
+.page { display: grid; place-items: center; min-height: 100vh; min-height: 100svh; padding: 128px 20px 48px; background: #ffffff url("/images/silk/rates.webp") 50% 50% / cover no-repeat; }
+.card { width: min(100%, 560px); padding: 48px 40px 40px; border-radius: 32px; background: rgba(255, 255, 255, 0.94); box-shadow: var(--shadow-float); font-family: var(--font-primary); text-align: center; }
+.code { width: fit-content; margin: 0 auto; background: var(--silk-ink); background-clip: text; -webkit-background-clip: text; color: transparent; font-size: clamp(6rem, 18vw, 9rem); font-weight: 750; line-height: 1; letter-spacing: -0.05em; }
+.title { margin: 18px 0 10px; color: var(--color-text-primary); font-size: 30px; font-weight: 700; line-height: 1.5; }
+.text { margin: 0; color: var(--color-text-secondary); font-size: 17px; line-height: 1.95; text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
+@media (max-width: 768px) {
+  .card { padding: 36px 22px 22px; border-radius: 28px; }
+  .actions { display: grid; }
+}

@@ -14,7 +14,6 @@ import { getFinanceConfig } from "@/lib/finance-config";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { getFaqItems, getFaqAnswerText } from "@/data/faq";
 import { SITE_URL, organizationId, websiteId, getPageMetadata, serializeJsonLd } from "@/lib/seo";
-import ExchangeHighlightSection from "@/components/sections/ExchangeHighlight/ExchangeHighlightSection";
 import HomeAppPrompt from "@/components/sections/AppPrompt/HomeAppPrompt";
 
 export const revalidate = 300;
@@ -45,7 +44,10 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return getPageMetadata({ locale, path: "", ...homeCopy(locale) });
+  const copy = homeCopy(locale);
+  // The home page opens with the name, so a browser tab or a search result shows whose site it is.
+  const title = `${locale === "en" ? "Zarman Exchange" : "صرافی زرمان"} | ${copy.title}`;
+  return getPageMetadata({ locale, path: "", ...copy, title });
 }
 
 function buildHomeSchema(locale: string) {
@@ -135,7 +137,6 @@ export default async function Home({
         <HowItWorks />
         <TestimonialSection locale={locale} />
         <FAQSection locale={locale} />
-        <ExchangeHighlightSection />
         <FinalCTA />
       </div>
       <Footer />

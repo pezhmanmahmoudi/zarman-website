@@ -1,180 +1,69 @@
-/* FAQSection.module.css - Zarman Premium Standard */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 72px; }
+.header { position: sticky; top: 140px; align-self: start; }
 
-.section {
-  padding: var(--section-pad-major) 0;
-  background-color: var(--color-bg-base);
-  direction: inherit;
-}
+.faqList { display: grid; gap: 10px; }
 
-.container {
-  width: 100%;
-  max-width: 800px; /* این مقدار برای کنترل عرض خطوط (Line-length) خوانایی متون طولانی استاندارد است */
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-.header {
-  text-align: center;
-  margin-bottom: var(--space-12);
-}
-
-.eyebrow {
-  color: var(--color-accent-secondary);
-  font-family: var(--font-primary);
-  /* 👈 هماهنگ‌سازی شده با سایر سکشن‌ها */
-  font-size: var(--text-body-md);
-  font-weight: var(--font-weight-bold);
-  margin-bottom: var(--space-2);
-}
-
-.title {
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.faqList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
-.faqItem {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  transition: border-color var(--transition-normal), background-color var(--transition-normal);
-}
-
-.faqItem:hover {
-  border-color: var(--color-border-ghost-light);
-  background-color: var(--color-bg-surface-hover);
-}
-
-/* Scroll reveal: JS marks only below-the-fold content as pending, then flips it
-   to shown on entry. Opacity + transform only, so it stays on the compositor. */
-.section [data-faq-reveal="pending"] {
-  opacity: 0;
-  transform: translateY(18px);
-}
-
-.section [data-faq-reveal="shown"] {
-  transition:
-    opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-    transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
-    border-color var(--transition-normal),
-    background-color var(--transition-normal);
-}
-
-@media print {
-  .section [data-faq-reveal="pending"] {
-    opacity: 1;
-    transform: none;
-  }
-}
-
+/* White rows; the pointer tints one, the open one stands in the light of the silk. */
+.faqItem { border-radius: 24px; background: #ffffff; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.07); transition: box-shadow 0.3s ease; }
 .faqItem[open]:not([data-expanded="false"]) {
-  /* 👈 استفاده از متغیر سیستم برای حفظ یکپارچگی رنگ */
-  border-color: rgba(var(--accent-rgb), 0.4);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: radial-gradient(90% 130% at 100% 110%, rgba(6, 182, 212, 0.13), transparent 60%), radial-gradient(80% 130% at 0% 110%, rgba(192, 38, 211, 0.12), transparent 60%), #ffffff;
+  box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.16), 0 36px 60px -48px rgba(79, 70, 229, 0.8);
 }
 
 .questionBtn {
-  width: 100%;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: var(--space-6);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  text-align: right;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  min-height: 80px;
+  padding: 18px 28px;
+  border-radius: 24px;
   color: var(--color-text-primary);
+  text-align: start;
   list-style: none;
+  cursor: pointer;
+  transition: color 0.25s ease;
 }
-
 .questionBtn::-webkit-details-marker { display: none; }
+.questionBtn:focus-visible { outline: 2px solid #3848f5; outline-offset: 3px; }
 
-.questionBtn:focus-visible {
-  outline: 2px solid var(--color-accent-primary);
-  outline-offset: -4px;
+.questionText { flex: 1; min-width: 0; font-family: var(--font-primary); font-size: 19px; font-weight: 600; line-height: 1.65; }
+:global([dir="ltr"]) .questionText { line-height: 1.35; letter-spacing: -0.02em; }
+
+/* One plus that turns into a minus */
+.icon { position: relative; flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; background: #f1f2f6; color: var(--color-text-primary); transition: background-color 0.25s ease, color 0.25s ease; }
+.icon::before,
+.icon::after { content: ""; position: absolute; top: 18px; left: 12px; width: 14px; height: 2px; border-radius: 1px; background: currentColor; transition: transform 0.3s ease; }
+.icon::after { transform: rotate(90deg); }
+.faqItem[open]:not([data-expanded="false"]) .icon { background: var(--color-midnight); color: #ffffff; }
+.faqItem[open]:not([data-expanded="false"]) .icon::after { transform: rotate(0deg); }
+@media (hover: hover) {
+  .questionBtn:hover { color: var(--color-action-hover); }
+  .faqItem:not([open]) .questionBtn:hover .icon { background: var(--color-action-hover); color: #ffffff; }
 }
 
-:global([dir="ltr"]) .questionBtn {
-  text-align: left;
-  direction: ltr;
+.answerWrapper,
+.answerInner { overflow: hidden; }
+.answerText { max-width: 44em; margin: 0; padding: 0 28px 28px; padding-inline-end: 72px; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 16px; line-height: 2; }
+:global([dir="ltr"]) .answerText { line-height: 1.7; }
+.answerLink { color: var(--color-text-primary); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.answerLink:hover { text-decoration-thickness: 2px; }
+
+@media (max-width: 1023px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .header { position: static; }
 }
-
-.questionText {
-  flex: 1;
-  min-width: 0;
-  display: block;
-  font-family: var(--font-primary);
-  font-size: var(--text-body-lg);
-  font-weight: var(--font-weight-semibold);
-  line-height: var(--leading-snug);
-  padding-left: var(--space-4);
-  text-align: inherit;
-}
-
-:global([dir="ltr"]) .questionText {
-  padding-left: 0;
-  padding-right: var(--space-4);
-}
-
-.icon {
-  font-family: monospace;
-  /* 👈 هاردکد 1.5rem حذف و به متغیر متصل شد */
-  font-size: var(--text-card-title);
-  color: var(--color-text-secondary);
-  transition: color var(--transition-fast);
-}
-
-.faqItem[open]:not([data-expanded="false"]) .icon {
-  color: var(--color-accent-primary);
-}
-
-.icon::before { content: "+"; }
-.faqItem[open]:not([data-expanded="false"]) .icon::before { content: "−"; }
-
-.answerWrapper {
-  overflow: hidden;
-}
-
-.answerLink {
-  color: var(--color-accent-primary);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.answerInner {
-  overflow: hidden;
-}
-
-.answerText {
-  padding: 0 var(--space-6) var(--space-6) var(--space-6);
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-   font-weight: var(--font-weight-semibold);
-}
-
 @media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  /* 👈 تغییرات دستی سایز فونت در موبایل پاک شد. توکن‌ها خودشان این کار را می‌کنند. */
-  .questionBtn { padding: var(--space-4); }
-  .answerText { padding: 0 var(--space-4) var(--space-4); }
+  .layout { gap: 24px; }
+  .faqList { gap: 8px; }
+  .faqItem, .questionBtn { border-radius: 20px; }
+  .questionBtn { min-height: 68px; padding: 16px 20px; gap: 16px; }
+  .questionText { font-size: 16.5px; }
+  .icon { width: 34px; height: 34px; }
+  .icon::before, .icon::after { top: 16px; left: 10px; }
+  .answerText { padding: 0 20px 22px; font-size: 15.5px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .faqItem,
-  .icon {
-    transition: none;
-  }
+  .icon::after { transition: none; }
 }

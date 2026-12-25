@@ -1,271 +1,79 @@
-/* TestimonialSection.module.css - Infinite Marquee Premium */
+.section { overflow-x: clip; }
+.aside { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding-bottom: 0.6em; }
+.score { display: flex; flex-direction: column; gap: 10px; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 16px; }
+.score strong { color: var(--color-text-primary); font-weight: 700; }
+.stars { display: inline-flex; gap: 3px; color: #f5a623; direction: ltr; }
+:global([dir="rtl"]) .stars { flex-direction: row-reverse; align-self: flex-start; }
 
-.section {
-  padding: var(--section-pad-major) 0;
-  background-color: var(--color-bg-base);
-  direction: inherit;
+
+.pause { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px #dfe3ea; color: var(--color-text-primary); cursor: pointer; transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
+.pause:focus-visible { outline: 2px solid #3848f5; outline-offset: 3px; }
+@media (hover: hover) {
+  .pause:hover { background: var(--color-tint); box-shadow: 0 0 0 1px #cbc7fb; color: var(--color-action-hover); }
+}
+
+/* The reviews stand in a soft light of the four brand hues. */
+.reviews { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.reviews::before {
+  content: "";
+  position: absolute;
+  inset: -40px -120px;
+  background:
+    radial-gradient(34% 46% at 20% 34%, rgba(6, 182, 212, 0.2), transparent),
+    radial-gradient(34% 46% at 50% 62%, rgba(79, 70, 229, 0.17), transparent),
+    radial-gradient(34% 46% at 78% 32%, rgba(192, 38, 211, 0.14), transparent),
+    radial-gradient(30% 40% at 84% 76%, rgba(251, 113, 133, 0.2), transparent);
+}
+.reviews[data-count="1"] { grid-template-columns: minmax(0, 640px); }
+.reviews[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lane { position: relative; min-width: 0; }
+.stack { position: relative; display: flex; flex-direction: column; }
+
+.review {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 20px;
+  padding: 28px;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.07), 0 24px 48px -40px rgba(var(--hue), 0.7);
+  transition: box-shadow 0.3s ease;
+}
+@media (hover: hover) {
+  .review:hover { box-shadow: 0 0 0 1px rgba(var(--hue), 0.4), 0 30px 54px -34px rgba(var(--hue), 0.75); }
+}
+.quote { margin: 16px 0 26px; }
+.quote p { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 17px; line-height: 1.9; }
+:global([dir="ltr"]) .quote p { line-height: 1.6; }
+
+.author { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+.initial { display: grid; place-items: center; flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: rgba(var(--hue), 0.12); color: rgb(var(--hue)); font-family: var(--font-en-stack); font-size: 16px; font-weight: 700; }
+.name { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 15px; font-weight: 600; }
+
+/* Three columns drifting past a window, the middle one the other way */
+.reviews[data-mode="columns"] {
+  height: 660px;
   overflow: hidden;
+  margin: 0 -24px;
+  padding: 0 24px;
+  -webkit-mask-image: linear-gradient(transparent, #000 13%, #000 87%, transparent);
+  mask-image: linear-gradient(transparent, #000 13%, #000 87%, transparent);
 }
+.reviews[data-mode="columns"] .track,
+.reviews[data-mode="row"] .track { will-change: transform; }
 
-.container {
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-/* =========================================
-   هدر و آمار ستاره‌ها
-   ========================================= */
-.header {
-  text-align: center;
-  margin-bottom: var(--space-12);
-}
-
-.eyebrow {
-  color: var(--color-accent-support); 
-  font-family: var(--font-primary);
-  /* 👈 هماهنگ‌سازی با استاندارد هدرها در کل سایت */
-  font-size: var(--text-body-md);
-  font-weight: var(--font-weight-bold);
-  margin-bottom: var(--space-3);
-  display: inline-block;
-  letter-spacing: 0.5px;
-}
-
-.title {
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-section-title);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.02em;
-  margin: 0;
-}
-
-.headerStats {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-}
-
-.starsContainer {
-  display: flex;
-  gap: var(--space-1);
-  color: #fbbf24;
-}
-
-.headerStar {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.5;
-}
-
-.statsText {
-  color: var(--color-text-secondary);
-  font-family: "IRANSansX", "IRANSans", sans-serif;
-  font-size: var(--text-body-sm);
-  /* 👈 حذف هاردکد 500 */
-  font-weight: var(--font-weight-medium);
-  background: rgba(255, 255, 255, 0.03);
-  /* 👈 حذف هاردکد 6px 16px */
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-ghost);
-}
-
-.statsText strong {
-  color: var(--color-text-primary);
-  /* 👈 حذف هاردکد 800 */
-  font-weight: var(--font-weight-bold);
-}
-
-/* =========================================
-   اسکرول بی‌نهایت و کاروسل
-   ========================================= */
-.carouselMask {
-  position: relative;
-  height: 650px; 
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
-}
-
-.columnsContainer {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
-  height: 100%;
-}
-
-.column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.track {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-
-.scrollUp { animation: marqueeUp 75s linear infinite; }
-.scrollDown { animation: marqueeDown 75s linear infinite; }
-
-@keyframes marqueeUp {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(calc(-100% - var(--space-6))); }
-}
-
-@keyframes marqueeDown {
-  0% { transform: translateY(calc(-100% - var(--space-6))); }
-  100% { transform: translateY(0); }
-}
-
-/* =========================================
-   طراحی کارت‌ها (Cards UI)
-   ========================================= */
-.card {
-  margin: 0;
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-ghost);
-  border-radius: var(--radius-xl);
-  padding: var(--space-8) var(--space-6);
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  display: flex;
-  flex-direction: column;
-  transition: transform var(--transition-normal), border-color var(--transition-normal);
-  height: fit-content; 
-}
-
-.card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(124, 58, 237, 0.3);
-}
-
-.cardHeaderFlex {
-  display: flex;
-  justify-content: space-between;
-  align-items: center; 
-  margin-bottom: var(--space-6);
-}
-
-.quoteSvg {
-  width: 28px;
-  height: 28px;
-  color: rgba(124, 58, 237, 0.4); 
-  margin: 0;
-}
-
-.cardRating {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.starFilled { color: #fbbf24; }
-.starEmpty { color: var(--color-border-ghost); }
-
-.textWrap {
-  margin: 0; 
-  flex-grow: 1; 
-  /* 👈 حذف هاردکد 24px */
-  margin-bottom: var(--space-6); 
-}
-
-.text {
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-md);
-  line-height: var(--leading-relaxed);
-  margin: 0;
-  text-align: start; 
-}
-
-.authorBox {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  border-top: 1px solid var(--color-border-ghost);
-  
-  /* 👈 خط جداکننده را به پایین‌ترین حالت ممکن در کارت هل می‌دهد */
-  margin-top: auto; 
-  
-  /* 👈 ایجاد فاصله استاندارد و امن بین آواتار/اسم و خط افقی بالای آن‌ها */
-  padding-top: 24px; 
-  
-  direction: ltr; 
-  justify-content: flex-start; 
-}
-
-.name {
-  color: var(--color-text-primary);
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-  font-weight: var(--font-weight-bold);
-  margin: 0;
-  
-  /* 👈 اطمینان از چپ‌چین بودن متن */
-  text-align: left; 
-}
-
-.avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--color-accent-secondary), rgba(79, 70, 229, 0.8));
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-family: "Inter", var(--font-primary); 
-  /* 👈 حذف هاردکدهای وزن و سایز فونت */
-  font-weight: var(--font-weight-bold);
-  font-size: var(--text-body-lg);
-  flex-shrink: 0;
-  text-transform: uppercase;
-}
-
-.authorInfo {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  /* 👈 حذف هاردکد 4px */
-  gap: var(--space-1); 
-}
-
-
-/* ==================
-   Responsive
-   ================== */
-@media (max-width: 1024px) {
-  .columnsContainer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .column:nth-child(3) { display: none; }
-  .carouselMask { height: 600px; }
-}
-
-@media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  .columnsContainer { grid-template-columns: 1fr; }
-  .column:nth-child(2) { display: none; }
-  .carouselMask { height: 500px; }
-  .card { padding: var(--space-6) var(--space-5); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .track { animation: none !important; }
-  .carouselMask { overflow-y: auto; mask-image: none; height: auto; }
-}
-
-@media (max-width: 768px) {
-  .section { padding: var(--section-pad-compact) 0; }
-  .columnsContainer { grid-template-columns: 1fr; }
-  .column:nth-child(2) { display: none; }
-  .carouselMask { height: 500px; }
-  
-  /* 👈 افزایش پدینگ داخلی کارت‌ها برای جلوگیری از چسبیدگی به لبه‌ها */
-  .card { 
-    /* می‌توانید از var(--space-6) هم استفاده کنید، اما 24px فضای امن‌تری در موبایل می‌دهد */
-    padding: 24px; 
-  }
+/* Phones: one row, which a finger can push along */
+@media (max-width: 1023px) {
+  .aside { padding-bottom: 0; }
+  .reviews { display: flex; gap: 0; margin: 0 calc(-1 * var(--container-padding)); padding: 2px var(--container-padding) 6px; }
+  .reviews::before { inset: 0; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+  .track { display: flex; }
+  .stack { flex: 0 0 min(320px, 80vw); gap: 12px; margin-inline-end: 12px; }
+  .review { flex: 1 1 auto; margin: 0; padding: 24px; }
+  .quote p { font-size: 16px; }
+  .reviews[data-mode="row"] { overflow: hidden; padding-block: 24px 48px; margin-block: -22px -42px; }
+  .reviews[data-mode="row"] .track { width: max-content; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+  .reviews[data-mode="still"] { overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 var(--container-padding); scrollbar-width: none; }
+  .reviews[data-mode="still"]::-webkit-scrollbar { display: none; }
+  .reviews[data-mode="still"] .stack { scroll-snap-align: start; }
 }

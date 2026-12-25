@@ -1,225 +1,102 @@
-/* PriceChart.module.css - Guaranteed Dark & Premium Integration */
+/* The price history: a clean white sheet inset in RateSection's glass panel. The
+   line carries the silk's colours; everything around it is ink and hairlines. */
 
 .card {
-  box-sizing: border-box; /* 🚀 جلوگیری از پاره شدن عرض صفحه */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
   min-height: 520px;
-  display: flex;
-  flex-direction: column;
-  background: #090e17; 
-  padding: 0; 
-  border-radius: var(--radius-xl);
+  border-radius: 22px;
+  background: #ffffff;
   direction: inherit;
-  border: 1px solid #1d2d47;
-  box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.03);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-8);
-  padding: var(--space-8) var(--space-8) 0; 
-  flex-wrap: wrap; 
-  gap: var(--space-6);
-}
+.header { display: flex; flex-direction: column; gap: 22px; padding: 26px 28px 0; margin-bottom: 18px; }
+.titleWrapper { display: flex; flex-direction: column; gap: 4px; }
+.mainTitle { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 26px; font-weight: 700; line-height: 1.4; }
+:global([dir="ltr"]) .mainTitle { letter-spacing: -0.03em; }
+.subTitle { margin: 0; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 15px; font-weight: 400; line-height: 1.7; }
 
-.titleWrapper {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.mainTitle {
-  margin: 0;
-  color: #ffffff; 
-  font-family: var(--font-primary);
-  font-size: var(--text-card-title); 
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.5px;
-}
-
-.subTitle {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.7); 
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-   font-weight: var(--font-weight-semibold);
-}
-
-/* ========== Tabs ========== */
-.tabs {
-  display: flex;
-  background-color: rgba(255, 255, 255, 0.03); 
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: var(--radius-md);
-  padding: 4px;
-  flex-wrap: wrap; 
-  gap: 2px;
-}
-
+/* ── Range: pills, the chosen one in midnight like the main button ── */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -6px; }
 .tab {
+  min-height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
   background: transparent;
-  border: none;
-  padding: 8px 16px;
-  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
   font-family: var(--font-primary);
-  font-size: var(--text-caption); 
-  font-weight: var(--font-weight-semibold);
-  color: rgba(255, 255, 255, 0.6); 
-  cursor: pointer;
-  transition: all var(--transition-fast);
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
+.tab:hover { background: #f1f2f5; color: var(--color-text-primary); }
+.tab:focus-visible { outline: 2px solid #3848f5; outline-offset: 2px; }
+.activeTab,
+.activeTab:hover { background: var(--color-midnight); color: #ffffff; }
 
-.tab:hover {
-  color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.04);
-}
+/* ── Plot: takes the height the calculator beside it needs, so nothing is left empty ── */
+.chartContainer { position: relative; flex: 1 1 auto; width: 100%; min-height: 340px; direction: ltr !important; }
+.plot { position: absolute; inset: 0 20px 16px 12px; }
 
-.activeTab {
-  background-color: rgba(124, 58, 237, 0.15); 
-  color: #38bdf8; 
-  border: 1px solid rgba(124, 58, 237, 0.3);
-  font-weight: var(--font-weight-bold);
-}
-
-/* ========== Chart Body ========== */
-.chartContainer {
-  flex: 1;
-  width: 100%;
-  height: 380px;
-  min-height: 380px; 
-  padding: 0 var(--space-6) var(--space-6); 
-  direction: ltr !important; 
-}
-
-/* ========== Loading & Empty State ========== */
-.loadingContainer, .emptyState {
+.loadingContainer,
+.emptyState {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
+  justify-content: center;
+  gap: 16px;
   height: 100%;
-  min-height: 380px;
-  background-color: #090e17;
-  color: rgba(255, 255, 255, 0.7);
+  min-height: 340px;
+  color: var(--color-text-secondary);
   font-family: var(--font-primary);
-  font-size: var(--text-body-md);
-  gap: var(--space-4);
-  border-radius: var(--radius-lg);
-  border: 1px dashed rgba(255, 255, 255, 0.05);
-  margin: var(--space-8);
+  font-size: 16px;
 }
+:global([dir="rtl"]) .emptyState { direction: rtl; }
 
 .spinner {
-  width: 32px;
-  height: 32px;
-  border: 3px solid rgba(255, 255, 255, 0.05);
-  border-top-color: #4f46e5;
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgba(11, 16, 32, 0.12);
+  border-top-color: var(--color-text-primary);
   border-radius: 50%;
-  animation: spin 1s ease-in-out infinite;
+  animation: spin 0.75s linear infinite;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* ========== Premium Tooltip ========== */
+/* ── Tooltip ── */
 .tooltip {
-  background-color: rgba(15, 23, 42, 0.95); 
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-md);
-  padding: var(--space-4) var(--space-5);
-  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
-  direction: inherit;
   min-width: 180px;
-}
-
-.tooltipRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-3);
-  padding-bottom: 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.tooltipLabel {
-  color: rgba(255, 255, 255, 0.6);
-  font-family: var(--font-primary);
-  font-size: var(--text-caption);
-}
-
-.tooltipDate {
-  color: rgba(255, 255, 255, 0.8);
-  font-family: var(--font-primary);
-  font-size: var(--text-caption);
-  direction: ltr; 
-}
-
-.tooltipValueRow {
-  display: flex;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: 4px;
-}
-
-.tooltipValue {
-  color: #ffffff;
-  font-family: var(--font-primary);
-  font-size: var(--text-card-title); 
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.5px;
-}
-
-.tooltipCurrency {
-  color: #38bdf8;
-  font-family: var(--font-primary);
-  font-size: var(--text-body-sm);
-}
-
-:global([dir="ltr"]) .tooltip {
-  direction: ltr;
-}
-
-:global([dir="ltr"]) .tooltipValueRow {
-  justify-content: flex-start;
-}
-
-:global([dir="rtl"]) .tooltip {
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.06), 0 18px 36px -18px rgba(11, 16, 32, 0.35);
   direction: rtl;
 }
+:global([dir="ltr"]) .tooltip { direction: ltr; }
+.tooltipRow { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 4px; }
+.tooltipLabel,
+.tooltipDate { color: var(--color-text-tertiary); font-family: var(--font-primary); font-size: 13px; }
+.tooltipDate { direction: ltr; }
+.tooltipValueRow { display: flex; align-items: baseline; gap: 6px; }
+.tooltipValue { color: var(--color-text-primary); font-family: var(--font-primary); font-size: 24px; font-weight: 700; }
+.tooltipCurrency { color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 14px; }
 
-:global([dir="rtl"]) .tooltipValueRow {
-  justify-content: flex-end;
+@media (max-width: 1100px) {
+  .card { min-height: 0; }
+  .chartContainer { height: 360px; }
 }
-
-/* ========== Responsive Breakpoints ========== */
-@media (max-width: 1024px) {
-  .card {
-    min-height: auto; 
-  }
-  .header {
-    flex-direction: column;
-    align-items: stretch;
-    padding: var(--space-6) var(--space-6) 0;
-  }
-  .tabs {
-    justify-content: center;
-    overflow-x: auto;
-  }
-  .tab {
-    flex: 1 1 auto;
-    text-align: center;
-    padding: 8px 12px;
-  }
-  .chartContainer {
-    height: 320px;
-    min-height: 320px; 
-    padding: 0 var(--space-4) var(--space-4);
-  }
+@media (max-width: 768px) {
+  .header { gap: 16px; padding: 22px 18px 0; }
+  .mainTitle { font-size: 22px; }
+  .tabs { flex-wrap: nowrap; justify-content: space-between; gap: 0; margin: 0 -8px; }
+  .tab { padding: 0 11px; font-size: 13.5px; }
+  .chartContainer { height: 320px; min-height: 320px; }
+  .plot { inset: 0 8px 12px 0; }
 }

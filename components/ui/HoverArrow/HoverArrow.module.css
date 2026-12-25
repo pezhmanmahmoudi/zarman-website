@@ -1,0 +1,18 @@
+.arrow { flex-shrink: 0; overflow: visible; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+:global([dir="rtl"]) .arrow { transform: scaleX(-1); }
+
+.shaft { stroke-dasharray: 10; stroke-dashoffset: 10; transition: stroke-dashoffset 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.tip { transition: transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+@media (hover: hover) {
+  :global([data-arrow-host]):hover .shaft { stroke-dashoffset: 0; }
+  :global([data-arrow-host]):hover .tip { transform: translateX(3.5px); }
+}
+:global([data-arrow-host]):focus-visible .shaft,
+:global([data-arrow-host][data-live="true"]) .shaft { stroke-dashoffset: 0; }
+:global([data-arrow-host]):focus-visible .tip,
+:global([data-arrow-host][data-live="true"]) .tip { transform: translateX(3.5px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .shaft, .tip { transition: none; }
+}

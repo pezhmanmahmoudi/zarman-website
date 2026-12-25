@@ -2,12 +2,16 @@
 
 import { useParams } from "next/navigation";
 import styles from "./FinalCTA.module.css";
+import shared from "@/components/ui/Section/Section.module.css";
 import Button from "@/components/ui/Button/Button";
+import Frame from "@/components/ui/Frame/Frame";
+import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import {
   buildWhatsAppUrl,
   WHATSAPP_MESSAGE_SIGNUP_HELP,
 } from "@/lib/constants/contact";
 
+/** The page closes the way the login page opens: silk, one large line, one glass card. */
 export default function FinalCTA() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
@@ -17,29 +21,29 @@ export default function FinalCTA() {
 
   return (
     <section id="contact" className={styles.section} aria-label={isEn ? "Final sign up" : "ثبت نام نهایی"}>
-      <div className={styles.container}>
-        <div className={styles.card}>
-          <div className={styles.glowBg} aria-hidden="true" />
-          <div className={styles.header}>
-            <h2 className={styles.title}>
-              {isEn ? "Financial management — borderless, worry-free." : "مدیریت مالی؛ بدون مرز، بدون دغدغه."}
-            </h2>
-            <p className={styles.subtitle}>
+      <Frame split="calc(100% - 24px - 448px - 36px)" />
+      <div className={styles.wave} aria-hidden="true">
+        <SilkWave mirror={!isEn} portraitStretch={0.75} maxPixelRatio={1.5} />
+      </div>
+      <div className={`${shared.container} ${styles.layout}`}>
+        <div className={styles.pane}>
+          <h2 className={styles.title}>
+            {isEn
+              ? <>Financial management — <span className={styles.ink}><span>borderless,</span> <span>worry-free.</span></span></>
+              : <>مدیریت مالی؛ <span className={styles.ink}><span>بدون مرز،</span> <span>بدون دغدغه.</span></span></>}
+          </h2>
+
+          <div className={styles.card}>
+            <p className={styles.text}>
               {isEn
                 ? "Forget complex traditional processes. Take full control of your currency transactions in one integrated ecosystem — right now."
                 : "فرآیندهای پیچیده‌ی سنتی را فراموش کنید. همین حالا کنترل کامل تراکنش‌های ارزی خود را در یک اکوسیستم یکپارچه به دست بگیرید."}
             </p>
             <div className={styles.actions}>
-              <Button href={`/${locale}/register`} variant="primary" size="lg">
+              <Button href={`/${locale}/register`} variant="primary" size="md" fullWidth>
                 {isEn ? "Create Account" : "ایجاد حساب کاربری"}
               </Button>
-              <Button 
-                href={whatsappUrl} 
-                variant="secondary" 
-                size="lg"
-                target="_blank" 
-                rel="noopener noreferrer"
-              >
+              <Button href={whatsappUrl} variant="secondary" size="md" fullWidth target="_blank" rel="noopener noreferrer">
                 {isEn ? "I need consultation" : "نیاز به مشاوره دارم"}
               </Button>
             </div>

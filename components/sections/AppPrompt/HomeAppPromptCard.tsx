@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { BellRing, LoaderCircle, Share, SquarePlus, TrendingUp, X, Zap } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
+import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
 import { PUSH_ERRORS, usePushNotifications } from "@/hooks/usePushNotifications";
 import { useInstallApp } from "@/hooks/useInstallApp";
 import { hidePrompt, isPromptHidden, type HomePrompt } from "@/lib/notifications/prompt-preferences";
@@ -175,14 +176,14 @@ export function HomeAppPromptView({ locale, variant, push, onInstall, onLater, o
   const number = (index: number) => fa ? "۱۲۳۴"[index] : String(index + 1);
 
   const primary = variant === "install"
-    ? <button type="button" className={styles.primary} onClick={() => finish(onInstall)}>{t("Install the app", "نصب اپلیکیشن")}</button>
+    ? <button type="button" className={styles.primary} data-arrow-host="" onClick={() => finish(onInstall)}>{t("Install the app", "نصب اپلیکیشن")}<HoverArrow /></button>
     : variant === "notifications"
     ? <button type="button" className={styles.primary} disabled={!!push.busy} onClick={() => void push.enable()}>
         {push.busy === "enable" && <LoaderCircle size={18} className={styles.spin} aria-hidden="true" />}
         {push.busy === "enable" ? t("Turning on…", "در حال روشن کردن…") : t("Turn on notifications", "روشن کردن اعلان‌ها")}
       </button>
     : variant === "signin"
-    ? <Link className={styles.primary} href={signInHref}>{t("Sign in", "ورود به حساب")}</Link>
+    ? <Link className={styles.primary} data-arrow-host="" href={signInHref}>{t("Sign in", "ورود به حساب")}<HoverArrow /></Link>
     : variant === "blocked"
     ? <button type="button" className={styles.primary} onClick={() => window.location.reload()}>{t("Reload page", "بارگذاری دوباره")}</button>
     : variant === "enabled"

@@ -1,0 +1,56 @@
+.hero { position: relative; overflow: hidden; isolation: isolate; background: #ffffff; }
+.wave { position: absolute; inset: 0; pointer-events: none; }
+
+/* On a wide screen the silk steps aside for the headline. */
+@media (min-width: 1024px) {
+  .wave { --aside: 5%; transform: translateX(var(--aside)); }
+  .hero:not([data-card]) .wave { --aside: 11%; }
+  :global([dir="rtl"]) .wave { transform: translateX(calc(-1 * var(--aside))); }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  min-height: 560px;
+  padding-block: 168px 88px;
+}
+.hero[data-card] .layout { grid-template-columns: minmax(0, 1fr) 428px; gap: 56px; min-height: 640px; }
+
+.copy { position: relative; max-width: 700px; }
+.title {
+  margin: 0 0 22px;
+  color: var(--color-text-primary);
+  font-family: var(--font-primary);
+  font-size: clamp(2.375rem, 4.5vw, 4rem);
+  font-weight: 700;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+:global([dir="ltr"]) .title { font-weight: 750; line-height: 1.02; letter-spacing: -0.045em; }
+.lead { max-width: 33em; margin: 0; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 18px; line-height: 1.95; text-wrap: pretty; }
+:global([dir="ltr"]) .lead { line-height: 1.6; }
+
+.card {
+  padding: 30px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: var(--shadow-float);
+}
+
+@media (max-width: 1100px) {
+  .hero[data-card] .layout { grid-template-columns: minmax(0, 1fr) 380px; gap: 36px; }
+}
+@media (max-width: 1023px) {
+  /* One column: a shorter sweep of silk above, the words on clean white below, like the
+     home page. */
+  .wave { bottom: auto; height: calc(var(--silk-top) * 0.76); }
+  .hero .layout,
+  .hero[data-card] .layout { grid-template-columns: minmax(0, 1fr); gap: 28px; min-height: 0; padding-block: calc(var(--silk-top) * 0.66) 40px; }
+  .title { margin-bottom: 14px; }
+}
+@media (max-width: 768px) {
+  .title { font-size: 2.125rem; }
+  .lead { font-size: 17px; line-height: 1.9; }
+  .card { padding: 22px 20px; box-shadow: var(--shadow-float); }
+}

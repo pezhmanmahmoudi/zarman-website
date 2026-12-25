@@ -154,6 +154,8 @@ export default function PriceChart() {
           {tabs.map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={timeframe === tab.id}
               className={`${styles.tab} ${timeframe === tab.id ? styles.activeTab : ""}`}
               onClick={() => setTimeframe(tab.id)}
             >
@@ -167,7 +169,9 @@ export default function PriceChart() {
         {chartData.length === 0 ? (
           <div className={styles.emptyState}>{isEn ? "No data available for this range." : "داده‌ای برای این بازه یافت نشد."}</div>
         ) : (
-          <LazyPlot data={chartData} yAxis={yAxisConfig} timeframe={timeframe} isEn={isEn} />
+          <div className={styles.plot}>
+            <LazyPlot data={chartData} yAxis={yAxisConfig} timeframe={timeframe} isEn={isEn} />
+          </div>
         )}
       </div>
     </div>

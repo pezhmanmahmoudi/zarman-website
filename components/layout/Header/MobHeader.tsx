@@ -161,7 +161,7 @@ export default function MobHeader({
 
   const header = (
     <>
-      <div ref={rootRef} data-site-header="" className={`${styles.headerPill} ${open ? styles.headerPillActive : ""}`}>
+      <div ref={rootRef} className={`${styles.headerPill} ${open ? styles.headerPillActive : ""}`}>
         <a className="h-skip" href="#main-content">{t.nav.skipToContent}</a>
         <div className={`${styles.headerContent} ${isEn ? styles.headerContentLtr : styles.headerContentRtl}`}>
           <button
@@ -180,13 +180,16 @@ export default function MobHeader({
           <Link href={`/${locale}`} className={styles.logoContainer} onClick={close} aria-label={brandAriaLabel}>
             <Image 
               src={logoSrc} 
-              alt={isEn ? "Zarman Exchange" : "صرافی زرمان"}
+              alt=""
               width={38} 
               height={38} 
               className={styles.logoImg} 
               priority 
               unoptimized
             />
+            <span className={styles.logoName} data-tight={isAuthenticated || undefined}>
+              {isEn ? <>Zarman<span className={styles.logoRest}> Exchange</span></> : "صرافی زرمان"}
+            </span>
           </Link>
 
           {isAuthenticated ? (
@@ -205,9 +208,8 @@ export default function MobHeader({
 
       <div id="mobile-navigation" ref={drawerRef} className={`${styles.menuDrawer} ${isEn ? styles.menuDrawerLtr : styles.menuDrawerRtl}`} role="dialog" aria-label={t.header.mainNav} aria-hidden={!open} inert={!open} dir={isEn ? "ltr" : "rtl"}>
         <div className={styles.menuInner}>
-          <div className={styles.menuHeader}>
-            <span className={styles.menuLabel}>{locale === "fa" ? "فهرست دسترسی" : "Navigation"}</span>
-          </div>
+          {/* keeps the space under the close button; the small label above the links was removed (no eyebrows) */}
+          <div className={styles.menuHeader} aria-hidden="true" />
 
           <nav className={styles.navLinks} aria-label={t.header.mainNav}>
             <div ref={linksRef}>

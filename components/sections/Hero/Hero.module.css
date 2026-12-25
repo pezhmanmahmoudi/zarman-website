@@ -8,17 +8,6 @@
   overflow: hidden;
   isolation: isolate;
   min-height: clamp(680px, 90dvh, 880px);
-  /* The hero is a light section on an otherwise dark site: re-point the
-     semantic tokens so every child picks up light-theme colours. */
-  --color-bg-base: #ffffff;
-  --color-bg-surface: #ffffff;
-  --color-bg-surface-hover: #f8fafc;
-  --color-text-primary: #0a1a45; /* brand navy, cobalt hue */
-  --color-text-secondary: #475569;
-  --color-text-tertiary: #64748b;
-  --color-border-ghost: rgba(15, 23, 42, 0.08);
-  --color-border-ghost-light: rgba(15, 23, 42, 0.14);
-  --color-accent-secondary: #1e49e2; /* brand cobalt, the logo tile */
   color-scheme: light;
   background-color: #ffffff;
   color: var(--color-text-primary);
@@ -31,7 +20,6 @@
 /* Entrance: the same rise-and-fade sequence as before, now in pure CSS so it
    starts with the first paint instead of waiting for JavaScript. The text starts
    at 1% opacity (not 0) so browsers count it as painted right away. */
-.eyebrow,
 .title,
 .subtitle,
 .actions > *,
@@ -45,8 +33,7 @@
   animation: heroBoard 1.2s cubic-bezier(0.215, 0.61, 0.355, 1) 1s both;
 }
 
-.eyebrow { --rise: 20px; animation-delay: 0s; }
-.title { --rise: 25px; animation-delay: 0.2s; }
+.title { --rise: 25px; animation-delay: 0s; }
 .subtitle { animation-delay: 0.4s; }
 .actions > * { --rise: 15px; animation-delay: 0.6s; }
 .actions > * + * { animation-delay: 0.75s; }
@@ -68,7 +55,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .eyebrow, .title, .subtitle, .actions > *, .meta > span,
+  .title, .subtitle, .actions > *, .meta > span,
   .stripContainer, .rateWidget, .clockSlot {
     animation: none;
   }
@@ -82,18 +69,14 @@
   pointer-events: none;
 }
 
-/* Single-column layouts: the wave covers the first screen with no white wash.
-   On portrait screens SilkWave tilts it (portraitStretch) so it runs diagonally
-   behind the frosted copy panel and leaves through the side edge near the bottom
-   corner, like the desktop sweep (Dec 2026). The last few pixels fade only as a
-   safety net, in case a ripple carries the band that far down. */
+/* Single-column layouts: the silk fills the top of the screen and leaves through the
+   side edge just above the headline, so every word stands on clean white and nothing
+   needs a panel behind it. It is less than half the size of the full-screen wave it
+   replaced, so it is also lighter to draw (Dec 2026). */
 @media (max-width: 1024px) {
   .wave {
     bottom: auto;
-    height: 100vh;
-    height: 100svh;
-    -webkit-mask-image: linear-gradient(to bottom, #000 95%, transparent);
-    mask-image: linear-gradient(to bottom, #000 95%, transparent);
+    height: var(--silk-top);
   }
 }
 
@@ -121,7 +104,7 @@
 /* Content Styles */
 .content {
   text-align: start;
-  max-width: 640px;
+  max-width: 700px;
   order: 1; /* تعیین جایگاه اول در دسکتاپ */
 }
 
@@ -135,91 +118,27 @@
   margin-top: var(--space-2);
 }
 
-.eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin: 0 0 var(--space-4);
-  color: #1e49e2;
-  font-family: var(--font-primary);
-  font-size: clamp(0.96rem, 1.05vw, 1.08rem);
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  position: relative;
-  padding: 0 0 0.62rem 18px;
-  text-transform: uppercase;
-  isolation: isolate;
-}
-
-.eyebrow::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 1.5px;
-  background: linear-gradient(90deg, rgba(30, 73, 226, 0.85) 0%, rgba(30, 73, 226, 0.35) 60%, rgba(30, 73, 226, 0) 100%);
-}
-
-/* In Persian the label starts on the right, so the rule fades towards the left. */
-:global([dir="rtl"]) .eyebrow::after {
-  background: linear-gradient(270deg, rgba(30, 73, 226, 0.85) 0%, rgba(30, 73, 226, 0.35) 60%, rgba(30, 73, 226, 0) 100%);
-}
-
-:global([dir="ltr"]) .eyebrow::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.28em;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #1e49e2;
-  z-index: 1;
-}
-
-:global([dir="ltr"]) .eyebrow {
-  font-family: var(--font-en-stack);
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  color: #1e49e2;
-}
-
-:global([dir="rtl"]) .eyebrow {
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: clamp(1.02rem, 1.32vw, 1.22rem);
-  font-weight: 700;
-  padding: 0 18px 0.62rem 0;
-}
-
-:global([dir="rtl"]) .eyebrow::before {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 0.28em;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #1e49e2;
-  z-index: 1;
-}
-
 .title {
   margin: 0 0 var(--space-4);
   font-family: var(--font-primary);
-  font-size: var(--text-display-xl);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
+  font-size: clamp(2.5rem, 5.1vw, 4.75rem);
+  line-height: 1.32;
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
   position: relative;
   z-index: 20;
 }
+:global([dir="ltr"]) .title { font-weight: 750; line-height: 1.02; letter-spacing: -0.045em; }
 
+/* The login headline's silk ink */
 .titleAccent {
-  color: var(--color-accent-secondary);
+  display: inline-block;
+  background: var(--silk-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
+:global([dir="ltr"]) .titleAccent { padding: 0 0.04em 0.12em 0; }
 
 .titleAccentEn {
   font-size: 0.82em;
@@ -243,8 +162,7 @@
 }
 
 .infoIcon {
-  color: #547feb;
-  opacity: 0.95;
+  color: #6b7385;
   width: 11px !important;
   height: 11px !important;
   max-width: 11px !important;
@@ -350,12 +268,12 @@
   margin: 0 0 var(--space-8);
   font-family: var(--font-primary);
   color: var(--color-text-secondary);
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-  max-width: 90%;
+  font-size: 18px;
+  line-height: 1.95;
+  max-width: 30em;
   position: relative;
   z-index: 10;
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-medium);
 }
 
 .actions {
@@ -371,20 +289,6 @@
   font-family: var(--font-primary) !important;
 }
 
-/* The shared secondary button is styled for dark surfaces; give it a light outline here. */
-.hero .btnSecondary {
-  color: #1e49e2;
-  background: rgba(255, 255, 255, 0.85);
-  border: 1px solid rgba(30, 73, 226, 0.28);
-  box-shadow: 0 8px 20px -14px rgba(30, 41, 99, 0.35);
-}
-
-.hero .btnSecondary:hover {
-  color: #1233b1;
-  background: #ffffff;
-  border-color: rgba(30, 73, 226, 0.5);
-  box-shadow: 0 16px 32px -18px rgba(30, 41, 99, 0.45);
-}
 
 .meta {
   display: flex;
@@ -646,7 +550,7 @@
     min-height: auto;
   }
   .container {
-    padding-top: 130px;
+    padding-top: calc(var(--silk-top) * 0.78);
   }
 
   .layout {
@@ -654,10 +558,16 @@
     gap: var(--space-12);
   }
   .content {
-    text-align: center;
     max-width: 100%;
     order: 1;
   }
+  /* As large as the longest line allows in each language. */
+  .title {
+    --title-size: clamp(1.875rem, 9.7vw, 4rem);
+    margin-bottom: 14px;
+    font-size: var(--title-size);
+  }
+  :global([dir="ltr"]) .title { --title-size: clamp(2.125rem, 11.4vw, 4.5rem); }
 
   .stripContainer {
     order: 2; /* در تبلت و موبایل این کانتینر در ردیف دوم قرار می‌گیرد */
@@ -668,15 +578,22 @@
     justify-content: center;
     order: 3; /* انتقال بورد قیمت به زیر نوار پیام */
   }
+  /* As wide as the words above it, not a small card floating in the middle. */
+  .boardStack { max-width: none; }
 
-  .actions, .meta {
-    justify-content: center;
+  /* The note hangs from the headline, not from the word, so it always starts at the
+     text's edge and never runs off a narrow screen. */
+  .tooltipWrapper { position: static; }
+  .title .tooltipText {
+    inset-inline: 0 auto;
+    top: calc(var(--title-size) * 1.32 + 10px);
+    width: min(320px, 100%);
   }
-
-  .tooltipText {
-    width: min(320px, calc(100vw - 40px));
-    top: calc(100% + 12px);
+  :global([dir="ltr"]) .title .tooltipText { top: calc(var(--title-size) * 1.02 + 10px); }
+  .title .tooltipText::after {
+    inset-inline: calc(var(--title-size) * 2.1) auto;
   }
+  :global([dir="ltr"]) .title .tooltipText::after { inset-inline: calc(var(--title-size) * 3.3) auto; }
 
   .infoIcon {
     transform: translateY(-0.22em);
@@ -688,21 +605,27 @@
   .layout {
     gap: var(--space-6); /* این مقدار قبلا از رزولوشن بالاتر --space-12 به ارث می‌رسید */
   }
+  /* Two equal buttons on one row, as wide as the text. */
   .actions {
-    margin-bottom: 0; /* در حالت دسکتاپ --space-6 بود، در موبایل صفرش می‌کنیم */
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 460px;
+    margin-bottom: 0;
   }
+  .btn { width: 100%; }
   .hero {
     min-height: auto;
   }
   .container {
    margin: 0 0 var(--space-4) 0;
   }
-  .eyebrow {
-    margin-bottom: 24px;
+  .subtitle {
+    margin-bottom: 26px;
+    font-size: 17px;
+    line-height: 1.9;
   }
-  .title {
-    font-size: var(--text-display-l);
-  }
+  :global([dir="ltr"]) .subtitle { line-height: 1.6; }
   .boardBand { height: 92px; }
   .boardBody { padding: 0 18px 18px; }
   .boardLogo { width: 56px; height: 56px; margin-top: -28px; border-radius: 14px; }
@@ -713,37 +636,6 @@
   .value { font-size: 28px; }
   .lastUpdated { margin-top: 18px; padding-top: 14px; }
 
-  .tooltipText {
-    width: min(290px, calc(100vw - 28px));
-    top: calc(100% + 10px);
-  }
-
-:global([dir="ltr"]) .tooltipText {
-    right: 0 !important;
-    left: auto !important;
-    transform: none !important;
-  }
-
-  :global([dir="rtl"]) .tooltipText {
-    right: 0 !important;
-    left: auto !important;
-    transform: none !important;
-  }
-
-  :global([dir="ltr"]) .tooltipText::after {
-    right: 16px !important;
-    left: auto !important;
-  }
-
-  :global([dir="rtl"]) .tooltipText::after {
-    right: 16px !important;
-    left: auto !important;
-  }
-
-  .infoIcon {
-    transform: translateY(-0.22em);
-  }
-
   /* حذف کلمات متا در موبایل و تنظیم فاصله جایگزین (Message Strip) */
   .meta {
     display: none;
@@ -752,52 +644,14 @@
 
 
   .stripContainer {
-    margin: var(--space-4) 0 var(--space-8) 0;
+    margin: var(--space-3) 0 var(--space-6) 0;
   }
 }
 
-/* Solid brand colours, no blend modes: the text keeps its own colour over the
-   wave instead of mixing with it (Dec 2026). */
-.hero .titleAccent {
-  color: #1e49e2;
+@media (max-width: 359px) {
+  .actions { grid-template-columns: minmax(0, 1fr); }
 }
 
-.hero .subtitle {
-  color: #3b4763;
-}
-
-/* Single-column layouts put the copy over the silk. The copy sits on clear,
-   Apple-style frosted glass: light enough to see the wave move behind it, with a
-   white rim and top highlight so the panel reads as glass. The text keeps solid
-   brand colours; the subtitle is a touch darker here so it stays legible over
-   the colour showing through. */
-@media (max-width: 1024px) {
-  .content {
-    background: var(--glass-fill);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-    border: 1px solid var(--glass-rim);
-    border-radius: 28px;
-    box-shadow:
-      var(--glass-highlight),
-      0 0 0 1px rgba(11, 16, 32, 0.04),
-      0 24px 48px -24px rgba(50, 50, 93, 0.35),
-      0 12px 24px -18px rgba(0, 0, 0, 0.18);
-    padding: 28px 22px 24px;
-  }
-
-  .hero .subtitle {
-    color: #2e3852;
-  }
-
-}
-
-@media (max-width: 480px) {
-  .content {
-    border-radius: 24px;
-    padding: 24px 16px 20px;
-  }
-}
 
 /* Every rate says whether its route is taking transfers; a paused rate also steps back. */
 .rateCol[data-route-closed] .value { color: #8a93ab; }

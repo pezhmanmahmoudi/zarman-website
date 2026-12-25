@@ -1,79 +1,80 @@
-/* FinalCTA.module.css - Zarman Premium Standard */
+.section { position: relative; overflow: hidden; isolation: isolate; background: #ffffff; direction: inherit; }
+.wave { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 
-.section {
-  padding: var(--space-8) 0 var(--section-pad-major) 0;
-  background-color: var(--color-bg-base);
-  direction: inherit;
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 448px;
+  align-items: center;
+  gap: 72px;
+  min-height: 760px;
+  padding-block: 120px;
 }
 
-.container {
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
-}
-
-.card {
-  position: relative;
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  padding: var(--space-16) var(--space-6);
-  text-align: center;
-  background-color: var(--color-bg-surface);
-  /* 👈 هاردکد رنگ پاک شد و به متغیر سیستم متصل شد */
-  border: 1px solid rgba(var(--accent-rgb), 0.2);
-  /* 👈 سایه دستی حذف و توکن جایگزین شد */
-  box-shadow: var(--shadow-md), var(--highlight-top);
-  isolation: isolate;
-}
-
-.glowBg {
-  position: absolute;
-  inset: 0;
-  /* 👈 هاردکد رنگ پاک شد */
-  background: radial-gradient(circle at 50% 120%, rgba(var(--accent-rgb), 0.15) 0%, transparent 60%);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* 👈 کلاس content به header تغییر نام یافت */
-.header {
-  position: relative;
-  z-index: 2;
-  max-width: 600px;
-  margin: 0 auto;
-}
+/* Headline and card stand apart on a large screen, together on one pane on a phone. */
+.pane { display: contents; }
 
 .title {
+  margin: 0;
   color: var(--color-text-primary);
   font-family: var(--font-primary);
-  /* 👈 هاردکد Clamp کاملاً پاک شد و توکن جایگزین گردید */
-  font-size: var(--text-section-title);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--leading-tight);
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--space-4) 0;
+  font-size: clamp(2.5rem, 5.6vw, 5rem);
+  font-weight: 700;
+  line-height: 1.32;
 }
-
-.subtitle {
-  color: var(--color-text-secondary);
-  font-family: var(--font-primary);
-  /* 👈 سایز متعادل شد */
-  font-size: var(--text-body-sm);
-  line-height: var(--leading-relaxed);
-  margin: 0 0 var(--space-8) 0;
-   font-weight: var(--font-weight-semibold);
+:global([dir="ltr"]) .title { font-weight: 750; line-height: 1; letter-spacing: -0.045em; }
+.ink {
+  display: block;
+  background: var(--silk-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
+:global([dir="ltr"]) .ink { padding-bottom: 0.12em; }
+.ink > span { white-space: nowrap; }
 
-.actions {
+.card {
   display: flex;
-  justify-content: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 28px;
+  padding: 34px;
+  border-radius: 28px;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(22px) saturate(160%) brightness(1.08);
+  backdrop-filter: blur(22px) saturate(160%) brightness(1.08);
+  box-shadow: var(--shadow-float);
 }
+.text { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 18px; font-weight: 500; line-height: 2; }
+:global([dir="ltr"]) .text { line-height: 1.6; }
+.actions { display: flex; flex-direction: column; gap: 12px; }
 
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; }
+}
+@media (max-width: 1023px) {
+  /* Like login on a phone: everything on one pane of glass over the full silk. */
+  .layout { display: flex; flex-direction: column; justify-content: center; min-height: 620px; padding-block: 72px; }
+  .pane {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
+    padding: 34px 28px 24px;
+    border-radius: 28px;
+    background: var(--glass-fill);
+    -webkit-backdrop-filter: blur(22px) saturate(150%) brightness(1.08);
+    backdrop-filter: blur(22px) saturate(150%) brightness(1.08);
+    box-shadow: var(--shadow-float);
+  }
+  .card { padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  .ink { background: none; color: inherit; }
+}
 @media (max-width: 768px) {
-  .card { padding: var(--space-8) var(--space-4); }
-  .actions { flex-direction: column; width: 100%; }
-  .actions > * { width: 100%; }
+  .layout { min-height: 560px; padding-block: 56px; padding-inline: 16px; }
+  .pane { padding: 28px 16px 16px; border-radius: 26px; }
+  .title,
+  .text { padding-inline: 8px; }
+  .title { font-size: 2.375rem; }
+  .text { font-size: 16px; }
 }

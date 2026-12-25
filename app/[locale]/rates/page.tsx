@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import SilkWave from "@/components/ui/SilkWave/SilkWave";
@@ -9,7 +8,10 @@ import MarketProviders from "@/components/providers/MarketProviders";
 import RateSection from "@/components/sections/RateSection/RateSection";
 import RateBoard from "@/components/sections/RateBoard/RateBoard";
 import Button from "@/components/ui/Button/Button";
-import articleStyles from "@/styles/BlogArticle.module.css";
+import CtaPanel from "@/components/ui/CtaPanel/CtaPanel";
+import Frame from "@/components/ui/Frame/Frame";
+import shared from "@/components/ui/Section/Section.module.css";
+import faqStyles from "@/components/sections/FAQSection/FAQSection.module.css";
 import styles from "@/styles/RatesPage.module.css";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
@@ -68,7 +70,6 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
   const { locale } = await params;
   if (locale !== "fa" && locale !== "en") notFound();
   const isEn = locale === "en";
-  const ActionIcon = isEn ? ArrowRight : ArrowLeft;
   const copy = pageCopy(locale);
   const [snapshot, financeConfig, routePolicy] = await Promise.all([getRatesSnapshot(), getFinanceConfig(), getRoutePolicy()]);
   const { buyAUD, sellAUD, lastUpdated } = snapshot.currentRates;
@@ -168,61 +169,64 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(schema) }}
       />
       <Header />
-      <div className={styles.page}>
-        <section className={styles.hero} aria-labelledby="rates-title">
-          <div className={styles.wave} aria-hidden="true">
-            <SilkWave mirror={!isEn} narrowShift={-0.24} />
-          </div>
-          <div className={styles.heroInner}>
-            <div className={styles.heroContent}>
-              <span className={styles.eyebrow}>{isEn ? "Live rate" : "نرخ لحظه‌ای"}</span>
+      <section className={styles.hero} aria-labelledby="rates-title">
+        <Frame top={false} />
+        <div className={styles.wave} aria-hidden="true">
+          <SilkWave mirror={!isEn} />
+        </div>
+        <div className={`${shared.container} ${styles.heroInner}`}>
+          <div className={styles.heroContent}>
+            <div className={styles.intro}>
               <h1 id="rates-title" className={styles.title}>{copy.title}</h1>
               <p className={styles.summary}>
                 {isEn
                   ? "The latest Australian dollar to Iranian toman rates published by Zarman for transfers in both directions. Rates are in toman, not rial."
                   : "آخرین نرخ دلار استرالیا به تومان در صرافی زرمان، برای حواله در هر دو جهت. همهٔ مبلغ‌ها به تومان است، نه ریال."}
               </p>
-
-              {buyAUD && (
-                <ul className={styles.quick} aria-label={isEn ? "Quick conversions, Australia to Iran" : "تبدیل سریع، حواله استرالیا به ایران"}>
-                  {[100, 500, 1000].map((amount) => {
-                    const row = audToToman(amount, buyAUD, financeConfig);
-                    return row ? (
-                      <li key={amount}>
-                        <span className={styles.quickFrom}>{isEn ? `${num(amount)} AUD` : `${num(amount)} دلار`}</span>
-                        <span className={styles.quickArrow} aria-hidden="true">{isEn ? "→" : "←"}</span>
-                        <span className={styles.quickTo}>{num(row.toman)} {isEn ? "toman" : "تومان"}</span>
-                      </li>
-                    ) : null;
-                  })}
-                </ul>
-              )}
-
-              <div className={styles.actions}>
-                <Button href={`/${locale}/register`} variant="primary" size="md">
-                  {isEn ? "Request a transfer" : "ثبت درخواست حواله"}
-                </Button>
-                <Button href="#rates" variant="secondary" size="md" className={styles.btnSecondary}>
-                  {isEn ? "Open the calculator" : "محاسبهٔ مبلغ دلخواه"}
-                </Button>
-              </div>
             </div>
 
-            <div className={styles.boardSlot}>
-              <RateBoard
-                locale={locale}
-                buyAUD={buyAUD}
-                sellAUD={sellAUD}
-                lastUpdated={lastUpdated}
-                updatedText={updatedText ? `${updatedText}${isEn ? " (Sydney)" : " (سیدنی)"}` : null}
-                history={snapshot.chartDataDaily}
-                routePolicy={routePolicy}
-              />
+            {buyAUD && (
+              <ul className={styles.quick} aria-label={isEn ? "Quick conversions, Australia to Iran" : "تبدیل سریع، حواله استرالیا به ایران"}>
+                {[100, 500, 1000].map((amount) => {
+                  const row = audToToman(amount, buyAUD, financeConfig);
+                  return row ? (
+                    <li key={amount}>
+                      <span className={styles.quickFrom}>{isEn ? `${num(amount)} AUD` : `${num(amount)} دلار`}</span>
+                      <span className={styles.quickArrow} aria-hidden="true">{isEn ? "→" : "←"}</span>
+                      <span className={styles.quickTo}>{num(row.toman)} {isEn ? "toman" : "تومان"}</span>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            )}
+
+            <div className={styles.actions}>
+              <Button href={`/${locale}/register`} variant="primary" size="md">
+                {isEn ? "Request a transfer" : "ثبت درخواست حواله"}
+              </Button>
+              <Button href="#rates" variant="secondary" size="md">
+                {isEn ? "Open the calculator" : "محاسبهٔ مبلغ دلخواه"}
+              </Button>
             </div>
           </div>
-        </section>
 
-        <div className={styles.tables}>
+          <div className={styles.boardSlot}>
+            <RateBoard
+              locale={locale}
+              buyAUD={buyAUD}
+              sellAUD={sellAUD}
+              lastUpdated={lastUpdated}
+              updatedText={updatedText ? `${updatedText}${isEn ? " (Sydney)" : " (سیدنی)"}` : null}
+              history={snapshot.chartDataDaily}
+              routePolicy={routePolicy}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className={`${shared.section} ${styles.tables}`} aria-label={copy.title}>
+        <Frame />
+        <div className={`${shared.container} ${styles.tableGrid}`}>
           {buyAUD && (
             <section className={styles.tableSection} aria-labelledby="aud-to-toman-table">
               <h2 id="aud-to-toman-table">
@@ -302,45 +306,47 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
             </section>
           )}
         </div>
-      </div>
+      </section>
 
       <RateSection />
 
-      <div className={styles.faqArea}>
-        <div className={articleStyles.shell}>
-          <section className={styles.faq} aria-labelledby="rates-faq">
-            <h2 id="rates-faq">{isEn ? "Common questions about the AUD rate" : "سؤال‌های رایج دربارهٔ نرخ دلار استرالیا"}</h2>
-            {faqs.map((faq) => (
-              <details key={faq.q} className={styles.faqItem}>
-                <summary>{faq.q}</summary>
-                <p>{faq.a}</p>
-              </details>
-            ))}
-            <p className={styles.note}>
-              {isEn ? (
-                <>Want to know what moves the rate? Read our <Link href="/en/blog/aud-to-irt-exchange-rate-guide">AUD to toman rate guide</Link>.</>
-              ) : (
-                <>برای اینکه بدانید نرخ چطور تعیین می‌شود، <Link href="/fa/blog/rahnamaye-nerkh-aud-irt">راهنمای نرخ دلار استرالیا به تومان</Link> را بخوانید.</>
-              )}
-            </p>
-          </section>
-
-          <div className={articleStyles.ctaBox}>
-            <div className={articleStyles.ctaCopy}>
-              <span>{isEn ? "Your next step" : "گام بعدی شما"}</span>
-              <p>
-                {isEn
-                  ? "Create an account to see your personalised rate before you send."
-                  : "برای دیدن نرخ شخصی‌سازی‌شدهٔ خودتان قبل از ارسال، حساب کاربری بسازید."}
+      <section className={`${shared.section} ${shared.mist}`} aria-labelledby="rates-faq">
+        <Frame />
+        <div className={shared.container}>
+          <div className={faqStyles.layout}>
+            <div className={faqStyles.header}>
+              <h2 id="rates-faq" className={shared.title}>{isEn ? "Common questions about the AUD rate" : "سؤال‌های رایج دربارهٔ نرخ دلار استرالیا"}</h2>
+            </div>
+            <div className={faqStyles.faqList}>
+              {faqs.map((faq) => (
+                <details key={faq.q} className={faqStyles.faqItem}>
+                  <summary className={faqStyles.questionBtn}>
+                    <span className={faqStyles.questionText}>{faq.q}</span>
+                    <span className={faqStyles.icon} aria-hidden="true" />
+                  </summary>
+                  <p className={faqStyles.answerText}>{faq.a}</p>
+                </details>
+              ))}
+              <p className={styles.note}>
+                {isEn ? (
+                  <>Want to know what moves the rate? Read our <Link href="/en/blog/aud-to-irt-exchange-rate-guide">AUD to toman rate guide</Link>.</>
+                ) : (
+                  <>برای اینکه بدانید نرخ چطور تعیین می‌شود، <Link href="/fa/blog/rahnamaye-nerkh-aud-irt">راهنمای نرخ دلار استرالیا به تومان</Link> را بخوانید.</>
+                )}
               </p>
             </div>
-            <Link href={`/${locale}/register`} className={articleStyles.ctaButton}>
-              {isEn ? "Request your rate" : "درخواست نرخ شخصی"}
-              <ActionIcon size={18} strokeWidth={2.5} />
-            </Link>
+          </div>
+          <div className={styles.closing}>
+            <CtaPanel
+              title={isEn
+                ? "Create an account to see your personalised rate before you send."
+                : "برای دیدن نرخ شخصی‌سازی‌شدهٔ خودتان قبل از ارسال، حساب کاربری بسازید."}
+            >
+              <Button href={`/${locale}/register`} variant="primary" size="md">{isEn ? "Request your rate" : "درخواست نرخ شخصی"}</Button>
+            </CtaPanel>
           </div>
         </div>
-      </div>
+      </section>
       <Footer />
     </MarketProviders>
   );

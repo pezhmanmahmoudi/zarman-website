@@ -8,23 +8,20 @@
   height: 60px; /* ارتفاع ثابت برای هدر ساختاری مجاز است */
   z-index: 10000;
   
-  /* Clear light glass, the same as the hero panel and the desktop header
-     (--glass-* tokens in styles/tokens.css). */
-  background: var(--glass-fill);
-  backdrop-filter: var(--glass-filter);
-  -webkit-backdrop-filter: var(--glass-filter);
+  /* One soft pane of frosted glass with no rim, like the desktop header
+     (--glass-bar tokens in styles/tokens.css). */
+  background: rgba(255, 255, 255, var(--glass-bar));
+  backdrop-filter: var(--glass-bar-filter);
+  -webkit-backdrop-filter: var(--glass-bar-filter);
 
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-rim);
-  box-shadow: var(--glass-highlight), 0 10px 30px -12px rgba(30, 73, 226, 0.22), 0 1px 2px rgba(30, 37, 80, 0.06);
+  border-radius: 999px;
+  box-shadow: var(--glass-bar-shadow);
   
   transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .headerPillActive {
   background: transparent !important;
-  border: none !important;                  /* حذف قطعی بوردرِ مدیاکویری در حالت فعال */
-  border-color: transparent !important;
   box-shadow: 0 0 0 transparent !important; /* حل قطعی باگ رندرینگ سایه در آیفون و آیپد */
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -36,7 +33,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-4);
+  padding: 0 7px;
 }
 
 .headerContentRtl {
@@ -64,9 +61,26 @@
 }
 
 .logoImg {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
+}
+.logoName {
+  margin-inline-start: 9px;
+  color: var(--color-text-primary);
+  font-family: var(--font-primary);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:global([dir="ltr"]) .logoName { letter-spacing: -0.02em; }
+/* The bar is short on small phones: the first word stands alone, then only the mark. */
+@media (max-width: 479px) {
+  .logoRest, .logoName[data-tight] { display: none; }
+}
+@media (max-width: 339px) {
+  .logoName { display: none; }
 }
 
 /* =========================================
@@ -76,18 +90,9 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  /* Same blue fill as the primary "Log in" button (Button .primary), so the
-     two controls on the bar match. */
+  /* Same midnight fill as the "Log in" button beside it, so the two match. */
   border: 1px solid transparent;
-  background:
-    radial-gradient(1000px 240px at 18% 22%, rgba(24, 51, 224, 0.932) 0%, rgba(0, 0, 0, 0) 58%),
-    linear-gradient(135deg, #2318c2 0%, #403ae5 22%, #1720a1 48%, #4988e7 76%, #4a3eee 100%);
-  background-size: 240% 240%;
-  background-position: 16% 24%;
-  box-shadow:
-    0 15px 35px -15px rgba(67, 56, 202, 0.4),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: var(--color-midnight);
   display: inline-flex;
   flex-direction: column;
   align-items: center;
@@ -106,7 +111,7 @@
 .burgerLine {
   width: 22px;
   height: 2px;
-  background-color: #ffffff; /* white on the blue button; the open X uses the drawer's text colour */
+  background-color: #ffffff; /* white on the dark button; the open X uses the drawer's text colour */
   border-radius: var(--radius-pill);
   transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.3s ease;
   transform-origin: center;
@@ -167,7 +172,6 @@
 
 .menuDrawerRtl {
   right: 0;
-  border-left: 1px solid var(--color-border-ghost);
   border-radius: 24px 0 0 24px;
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.4);
   transform: translateX(100%);
@@ -175,7 +179,6 @@
 
 .menuDrawerLtr {
   left: 0;
-  border-right: 1px solid var(--color-border-ghost);
   border-radius: 0 24px 24px 0;
   box-shadow: 20px 0 60px rgba(0, 0, 0, 0.4);
   transform: translateX(-100%);
@@ -232,14 +235,6 @@
   direction: rtl;
 }
 
-.menuLabel {
-  font-family: var(--font-primary);
-  font-size: var(--text-caption);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-tertiary);
-  letter-spacing: 1px;
-}
-
 .navLinks {
   display: flex;
   flex-direction: column;
@@ -279,16 +274,15 @@
 .linkArrow {
   font-size: var(--text-body-md);
   color: var(--color-text-tertiary);
-  opacity: 0.4; 
-  /* 👈 مقادیر پیکسل دستی در ترنسفورم به سیستم متصل شد */
-  transform: translateX(var(--space-2)); 
+  opacity: 0.5;
+  margin-inline-start: auto; /* one column of arrows at the row's far end, in both languages */
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .bigLink:active .linkArrow {
   opacity: 1;
   color: var(--color-accent-primary);
-  transform: translateX(0); 
+  transform: translateX(-2px);
 }
 
 .bigLink:active .linkText {
@@ -305,6 +299,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding-inline: var(--space-2); /* the same edges as the links and the lines */
 }
 
 /* 👈 Force larger text size specifically for drawer buttons */
@@ -348,8 +343,7 @@
     top: var(--space-4);
     left: var(--space-4);
     right: var(--space-4);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--glass-rim);
+    border-radius: 999px;
   }
 }
 
@@ -387,26 +381,14 @@
 }
 
 /* Secondary button (Dashboard) on the light bar — scoped to beat Button's .secondary */
-:global(html:not([data-header-tone="dark"])) .headerPill .pillSecondary {
-  color: #1E2550;
+:global(html) .headerPill .pillSecondary {
+  color: #0b1020;
   background: #ffffff;
-  border: 1px solid rgba(30, 37, 80, 0.12);
-  box-shadow: 0 4px 12px -6px rgba(30, 37, 80, 0.18);
+  border: 1px solid #dfe3ea;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   backdrop-filter: none;
 }
-:global(html:not([data-header-tone="dark"])) .headerPill .pillSecondary:hover {
-  color: #1e49e2;
-  background: #ffffff;
-  border-color: rgba(30, 73, 226, 0.35);
+:global(html) .headerPill .pillSecondary:hover {
+  border-color: #c9cfda;
   filter: none;
-}
-
-/* Over dark sections (useHeaderTone): dark navy glass, as before. */
-:global(html[data-header-tone="dark"]) .headerPill {
-  background: rgba(17, 22, 34, 0.82);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25), var(--highlight-top);
-}
-:global(html[data-header-tone="dark"]) .burger:not(.burgerActive) {
-  border-color: rgba(255, 255, 255, 0.12);
 }

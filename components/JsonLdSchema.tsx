@@ -30,6 +30,11 @@ export function JsonLdSchema({ locale }: { locale: string }) {
           value: "70692742957",
           url: "https://abr.business.gov.au/ABN/View?id=70692742957",
         },
+        sameAs: [
+          "https://www.instagram.com/zarmanex",
+          "https://www.facebook.com/ZarmanEx",
+          "https://t.me/ZarmanEx",
+        ],
         email: "info@zarman.com.au",
         telephone: "+61497851631",
         contactPoint: {

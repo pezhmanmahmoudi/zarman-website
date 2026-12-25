@@ -22,7 +22,7 @@ export default function HeaderPublic({
   const navItems = getCrawlablePublicNavItems(locale);
 
   return (
-    <header className={className} role="banner" data-site-header="">
+    <header className={className} role="banner">
       <a className="h-skip" href="#main-content">
         {t.nav.skipToContent}
       </a>
@@ -31,18 +31,21 @@ export default function HeaderPublic({
         <Link href={`/${locale}`} className="h-logo-wrap" aria-label={locale === "fa" ? "صفحه اصلی صرافی زرمان" : "Zarman Exchange home"}>
           <Image
             src="/images/brand/zarman-mark-small.svg"
-            alt={locale === "fa" ? "صرافی زرمان" : "Zarman Exchange"}
+            alt=""
             className="h-logo-img"
             width={44}
             height={44}
             priority
             unoptimized
           />
+          <span className="h-logo-name">{locale === "fa" ? "صرافی زرمان" : "Zarman Exchange"}</span>
         </Link>
 
         <nav className="h-nav" aria-label={t.header.mainNav}>
           {navItems.map((item) => {
-            const isCurrentPage = pathname === item.href;
+            // Sub-pages (an article, a service) keep their section marked as current.
+            const isCurrentPage = pathname === item.href
+              || (item.href !== `/${locale}` && !item.href.includes("#") && pathname.startsWith(`${item.href}/`));
             return (
               <Link
                 key={item.href}

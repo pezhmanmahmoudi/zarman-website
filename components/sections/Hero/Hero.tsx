@@ -15,6 +15,7 @@ import {
   WHATSAPP_MESSAGE_TRANSFER_HELP,
 } from "@/lib/constants/contact";
 import MessageStrip from "@/components/sections/MessageStrip/MessageStrip";
+import Frame from "@/components/ui/Frame/Frame";
 import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import WorldClocks from "./WorldClocks";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
@@ -115,19 +116,21 @@ export default function Hero() {
 
   return (
     <section id="hero" className={styles.hero} aria-label={isEn ? "Zarman Exchange" : "معرفی زرمان"}>
+      {/* The guides come first, so the silk and the message banner pass over them. */}
+      <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
       <div className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} portraitStretch={0.75} />
+        <SilkWave mirror={!isEn} />
       </div>
 
       <div className={styles.container}>
         <div className={styles.layout}>
 
           <div className={styles.content}>
-            <h1 className={styles.eyebrow}>
-              {isEn ? "Zarman Exchange" : "صرافی زرمان · حواله استرالیا به ایران"}
-            </h1>
+            {/* No label above the headline (design rule). The headline is the page's
+                h1; its first words stay for search engines and screen readers. */}
             {isEn ? (
-              <h2 className={styles.title}>
+              <h1 className={styles.title}>
+                <span className="sr-only">Zarman Exchange: </span>
                 From{' '}
                 <span
                   className={styles.tooltipWrapper}
@@ -144,9 +147,10 @@ export default function Hero() {
                 <span className={styles.titleLineTwo}>to Damavand</span>
                 <br />
                 <span className={`${styles.titleAccent} ${styles.titleAccentEn}`}>in just a few hours...</span>
-              </h2>
+              </h1>
             ) : (
-              <h2 className={styles.title}>
+              <h1 className={styles.title}>
+                <span className="sr-only">صرافی زرمان، حواله استرالیا به ایران: </span>
                 از{' '}
                 <span
                   className={styles.tooltipWrapper}
@@ -162,7 +166,7 @@ export default function Hero() {
                 {' '}تا دماوند
                 <br />
                 <span className={styles.titleAccent}>تنها در چند ساعت...</span>
-              </h2>
+              </h1>
             )}
             <p className={styles.subtitle}>
               {isEn
@@ -174,7 +178,7 @@ export default function Hero() {
               <Button href={`/${locale}/register`} variant="primary" size="md" className={styles.btn}>
                 {isEn ? "Get Started" : "شروع ثبت‌نام"}
               </Button>
-              <Button href={whatsappUrl} variant="secondary" size="md" className={`${styles.btn} ${styles.btnSecondary}`} target="_blank" rel="noopener noreferrer">
+              <Button href={whatsappUrl} variant="secondary" size="md" className={styles.btn} target="_blank" rel="noopener noreferrer">
                 {isEn ? "Contact Us" : "تماس با ما"}
               </Button>
             </div>

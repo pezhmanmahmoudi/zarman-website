@@ -1,8 +1,14 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { Metadata } from "next";
 import Link from "next/link";
-import ContentNavigation from "@/components/layout/ContentNavigation";
-import { CalendarDays, Clock, ChevronRight, ChevronLeft } from "lucide-react";
+import Header from "@/components/layout/Header/Header";
+import Footer from "@/components/layout/Footer/Footer";
+import { CalendarDays, Clock } from "lucide-react";
+import Frame from "@/components/ui/Frame/Frame";
+import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
+import LiveCard from "@/components/ui/Live/LiveCard";
+import PageHero from "@/components/ui/PageHero/PageHero";
+import shared from "@/components/ui/Section/Section.module.css";
 import styles from "@/styles/Blog.module.css";
 import { blogPosts } from "@/data/blog-posts";
 
@@ -26,9 +32,10 @@ export default async function BlogListingPage({
 }) {
   const { locale } = await params;
   const isEn = locale === "en";
-  const ReadMoreIcon = isEn ? ChevronRight : ChevronLeft;
 
-  const posts = blogPosts.filter((p) => p.locale === locale);
+  const posts = blogPosts
+    .filter((p) => p.locale === locale)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 
   const breadcrumbSchema = {
     "@context": "https://schema.org",
@@ -87,86 +94,69 @@ export default async function BlogListingPage({
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(collectionSchema) }}
       />
 
-      <section className={styles.section} aria-labelledby="blog-heading">
-        <div className={styles.bgGrid} aria-hidden="true" />
-        <div className={styles.bgGlow} aria-hidden="true" />
-
-        <div className={styles.container}>
-          <ContentNavigation locale={locale} currentPath="/blog" />
-
-          <header className={styles.header}>
-            <div className={styles.headingGroup}>
-              <span className={styles.eyebrow}>
-                {isEn ? "Zarman knowledge desk" : "مرکز دانش زرمان"}
-              </span>
-              <h1 id="blog-heading" className={styles.title}>
-                {isEn ? "Clear guidance for every transfer" : "راهنمای روشن برای هر حواله"}
-              </h1>
-            </div>
-            <p className={styles.subtitle}>
-              {isEn
-                ? "Practical, source-led guides to AUD and toman quotes, transfer costs, identity checks and sending money between Australia and Iran."
-                : "راهنماهای کاربردی و مستند درباره نرخ دلار استرالیا و تومان، هزینه حواله، احراز هویت و انتقال پول میان استرالیا و ایران."}
-            </p>
-          </header>
-
+      <Header />
+      <PageHero
+        id="blog-heading"
+        isEn={isEn}
+        title={isEn ? "Clear guidance for every transfer" : "راهنمای روشن برای هر حواله"}
+        lead={isEn
+          ? "Practical, source-led guides to AUD and toman quotes, transfer costs, identity checks and sending money between Australia and Iran."
+          : "راهنماهای کاربردی و مستند درباره نرخ دلار استرالیا و تومان، هزینه حواله، احراز هویت و انتقال پول میان استرالیا و ایران."}
+      />
+      <section className={`${shared.section} ${shared.mist} ${styles.section}`} aria-labelledby="blog-heading">
+        <Frame />
+        <div className={shared.container}>
           {posts.length === 0 ? (
             <p className={styles.empty}>
               {isEn ? "No articles yet. Check back soon." : "هنوز مقاله‌ای منتشر نشده. به زودی برگردید."}
             </p>
           ) : (
-            <div className={styles.collection}>
-              <div className={styles.collectionHeader}>
+            <>
+              <div className={styles.head}>
                 <h2>{isEn ? "Latest guides" : "جدیدترین راهنماها"}</h2>
                 <span>{isEn ? `${posts.length} articles` : `${formatLocalizedNumber(posts.length, "fa")} مقاله`}</span>
               </div>
-              <div className={styles.grid}>
-                {posts.map((post, index) => (
-                  <article key={post.slug} className={styles.card} data-category={post.category}>
-                    <Link
-                      href={`/${locale}/blog/${post.slug}`}
-                      className={styles.cardLink}
-                      aria-label={post.title}
-                    >
-                      <div className={styles.cardTopline}>
-                        <span className={styles.categoryBadge}>{post.categoryLabel}</span>
-                        <span className={styles.cardNumber} aria-hidden="true">
-                          {formatLocalizedNumber(index + 1, isEn ? "en" : "fa", { minimumIntegerDigits: 2 })}
-                        </span>
-                      </div>
-                      <h3 className={styles.cardTitle}>{post.title}</h3>
-                      <p className={styles.cardDescription}>{post.description}</p>
-                      <div className={styles.cardFooter}>
-                        <div className={styles.cardMeta}>
-                          <span className={styles.metaItem}>
-                            <CalendarDays size={14} strokeWidth={2} />
+              {/* An odd number of guides opens with a wide one, so the rows always come out even. */}
+              <div className={styles.grid} data-lead={posts.length % 2 ? "" : undefined}>
+                {posts.map((post) => (
+                  <LiveCard key={post.slug} className={styles.card} data-category={post.category}>
+                    <div className={styles.cover} aria-hidden="true" />
+                    <div className={styles.copy}>
+                      <h3 className={styles.title}>
+                        <Link href={`/${locale}/blog/${post.slug}`} className={styles.link}>{post.title}</Link>
+                      </h3>
+                      <p className={styles.text}>{post.description}</p>
+                      <div className={styles.foot}>
+                        <div className={styles.meta}>
+                          <span className={styles.category}>{post.categoryLabel}</span>
+                          <span>
+                            <CalendarDays size={15} strokeWidth={1.9} aria-hidden="true" />
                             {new Date(post.publishedAt).toLocaleDateString(
                               isEn ? "en-AU" : "fa-IR",
                               { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }
                             )}
                           </span>
-                          <span className={styles.metaItem}>
-                            <Clock size={14} strokeWidth={2} />
+                          <span>
+                            <Clock size={15} strokeWidth={1.9} aria-hidden="true" />
                             {isEn
                               ? `${post.readingTime} min`
                               : `${formatLocalizedNumber(post.readingTime, "fa")} دقیقه`}
                           </span>
                         </div>
-                        <span className={styles.readMore} aria-hidden="true">
+                        <span className={styles.more} aria-hidden="true">
                           {isEn ? "Read guide" : "مطالعه راهنما"}
-                          <span className={styles.readMoreIcon}>
-                            <ReadMoreIcon size={16} strokeWidth={2.5} />
-                          </span>
+                          <HoverArrow />
                         </span>
                       </div>
-                    </Link>
-                  </article>
+                    </div>
+                  </LiveCard>
                 ))}
               </div>
-            </div>
+            </>
           )}
         </div>
       </section>
+      <Footer />
     </>
   );
 }
