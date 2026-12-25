@@ -47,7 +47,7 @@ float strand(float x, float freq, float offset, float perPixel) {
 }
 vec3 palette(float t) {
   t = clamp(t, 0.0, 1.0);
-  vec3 one = t < 0.5 ? mix(uTone * vec3(0.55, 0.50, 0.74), uTone, t * 2.0)
+  vec3 one = t < 0.5 ? mix(uTone * uTone * vec3(0.86, 0.80, 0.96), uTone, t * 2.0)
                      : mix(uTone, mix(uTone, vec3(1.0), 0.62), t * 2.0 - 1.0);
   float s = t * 2.9999, f = fract(s);
   f = f * f * (3.0 - 2.0 * f);
@@ -70,8 +70,8 @@ vec4 ribbon(vec2 p, float ph, float width, float c0, float c1, float px) {
 
   vec3 col = palette(mix(c0, c1, t) + 0.10 * sin(y * 1.4 + ph - T * 0.2) + 0.05 * (s - 0.5));
   col *= 1.0 + 0.55 * (s - 0.5);
-  col = mix(col, vec3(1.0), 0.42 * pow(fold, 5.0) + 0.25 * pow(s, 6.0));
   col = mix(col, col * col, 0.35 * (1.0 - fold));
+  col = mix(col, vec3(1.0), 0.42 * pow(fold, 5.0) + 0.25 * pow(s, 6.0));
   float edge = 0.012 / w;
   col = mix(col, vec3(1.0), 0.7 * exp(-0.6 * t / edge)); // the lit edge of the cloth
   float a = 0.97 * smoothstep(0.0, edge, t) * (1.0 - smoothstep(0.65, 1.0, t));
@@ -100,7 +100,7 @@ void main() {
 
   // Round it: deeper away from the light, softer towards it.
   float lit = dot(vec3(dir * r, z), LIGHT);
-  col = mix(col * col * vec3(0.62, 0.52, 0.88), col, smoothstep(-0.75, 0.42, lit));
+  col = mix(col * col * mix(vec3(0.62, 0.52, 0.88), vec3(0.82), uLive), col, smoothstep(-0.75, 0.42, lit));
   col = mix(col, vec3(1.0), 0.42 * pow(smoothstep(0.25, 1.0, lit), 2.0));
   col = mix(col, col * col, 0.25 * (1.0 - uLive));
 
