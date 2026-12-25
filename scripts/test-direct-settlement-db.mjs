@@ -116,13 +116,14 @@ before(async () => {
   await db.exec(read("supabase/migrations/20261223_77_direct_settlement_received_toman.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261223_78_direct_settlement_international.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261224_79_direct_settlement_institution_payout.APPLY_MANUALLY.sql"));
+  await db.exec(read("supabase/migrations/20261224_80_ledger_sydney_dates.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
 test("migrations add one transit account per currency and can be applied twice", async () => {
-  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout"]) {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout", "20261224_80_ledger_sydney_dates"]) {
     await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
@@ -203,6 +204,25 @@ test("one Toman payer with two AUD payers: rest paid by us is recorded from our 
   const s1 = await get(s.id), h1 = await get(h.id);
   assert.equal(totals[IRT], a.quote.funding_total - s1.quote.recipient_amount - h1.quote.recipient_amount);
   assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "settled");
+});
+
+test("ledger rows written by request steps carry the Sydney day, also before 11 AM Sydney", async () => {
+  const zones = await rows(`SELECT p.proname, p.proconfig FROM pg_proc p WHERE p.proname IN
+    ('transition_exchange_request_accounting_core','post_exchange_request_fee_cash','finalize_matched_request_funds','complete_matched_request')
+    ORDER BY 1`);
+  assert.equal(zones.length, 4);
+  for (const zone of zones) assert.ok(zone.proconfig.includes("TimeZone=Australia/Sydney"), `${zone.proname}: ${zone.proconfig}`);
+  // Same flow as above: a trade per request, a transfer to our account and one from it.
+  let a = await ali(2000), s = await sara(1500), h = await sara(300, HAMED, MINA);
+  a = await approveWithMatch(a, [s, h]);
+  a = await finalizeMatched(a, { own_account_id: IRT });
+  for (const r of [s, h]) await finalizeMatched(await approve(await get(r.id)));
+  await completeMatched(await get(a.id), { shortfall_account_id: AUD });
+  for (const r of [s, h]) await completeMatched(await get(r.id));
+  const dates = await rows(`SELECT entry_type, date_gregorian::text AS day, (now() AT TIME ZONE 'Australia/Sydney')::date::text AS sydney
+    FROM ledger ORDER BY created_at`);
+  assert.deepEqual(dates.map(d => d.entry_type).sort(), ["trade", "trade", "trade", "transfer", "transfer"]);
+  for (const d of dates) assert.equal(d.day, d.sydney);
 });
 
 test("a request is never offered twice, and stale or unsafe matches are refused", async () => {

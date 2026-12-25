@@ -749,8 +749,9 @@ const financialActions = {
 };
 
 for (const [action, payload] of Object.entries(financialActions)) {
-  test(`${action}: a committed retry across UTC midnight reuses the original accounting date and still invokes SQL`, async () => {
-    const { actions, state } = harness({ admin: true, now: "2026-09-15T23:59:59Z", commands: [] });
+  test(`${action}: a committed retry across Sydney midnight reuses the original accounting date and still invokes SQL`, async () => {
+    // 23:59:59 on 15 Sep in Sydney (AEST); the retry lands at 00:00:01 on 16 Sep.
+    const { actions, state } = harness({ admin: true, now: "2026-09-15T13:59:59Z", commands: [] });
     let commits = 0;
     state.rpc = (name, args) => {
       assert.equal(name, action === "confirm_funds" ? "confirm_exchange_request_funds" : "transition_exchange_request");
@@ -767,7 +768,8 @@ for (const [action, payload] of Object.entries(financialActions)) {
     const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 5, action, sendEmail: false, payload };
     assert.ok((await actions.mutateAdminRequest(input)).error);
     const first = state.calls.find(call => call.rpc).args;
-    state.now = "2026-09-16T00:00:01Z";
+    assert.equal(first.p_payload.date_jalali, "1405/06/24");
+    state.now = "2026-09-15T14:00:01Z";
     const replay = await actions.mutateAdminRequest(input);
     assert.equal(replay.error, undefined);
     assert.equal(replay.data.version, 6);
@@ -789,10 +791,18 @@ for (const [action, payload] of Object.entries(financialActions)) {
     // A genuinely new command receives today's date, proving the clock crossed a day.
     assert.ok((await actions.mutateAdminRequest({ ...input, commandKey: OTHER })).error);
     const fresh = state.calls.filter(call => call.rpc).at(-1).args;
-    assert.notEqual(fresh.p_payload.date_jalali, first.p_payload.date_jalali);
+    assert.equal(fresh.p_payload.date_jalali, "1405/06/25");
     assert.equal(commits, 2);
   });
 }
+
+test("the accounting date is the Sydney day, not the UTC day, in the morning hours", async () => {
+  // Completed at 10:18 AM on 24 Dec in Sydney, still 23 Dec in UTC.
+  const { actions, state } = harness({ admin: true, now: "2026-12-23T23:18:17Z", commands: [] });
+  state.rpc = () => ({ data: { id: REQUEST, version: 6 }, error: null });
+  await actions.mutateAdminRequest({ requestId: REQUEST, commandKey: COMMAND, expectedVersion: 5, action: "complete", sendEmail: false, payload: financialActions.complete });
+  assert.equal(state.calls.find(call => call.rpc).args.p_payload.date_jalali, "1405/10/03");
+});
 
 test("accounting date lookup excludes commands from another actor, request or key and preserves legacy fallback", async () => {
   const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 5, action: "confirm_funds", sendEmail: false, payload: financialActions.confirm_funds };
