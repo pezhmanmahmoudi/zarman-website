@@ -117,13 +117,14 @@ before(async () => {
   await db.exec(read("supabase/migrations/20261223_78_direct_settlement_international.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261224_79_direct_settlement_institution_payout.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261224_80_ledger_sydney_dates.APPLY_MANUALLY.sql"));
+  await db.exec(read("supabase/migrations/20261226_81_direct_settlement_edit_amounts.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
 test("migrations add one transit account per currency and can be applied twice", async () => {
-  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout", "20261224_80_ledger_sydney_dates"]) {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout", "20261224_80_ledger_sydney_dates", "20261226_81_direct_settlement_edit_amounts"]) {
     await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
@@ -577,4 +578,143 @@ test("an international payment: the Toman goes to recipients of customers whose 
   const totals = await settledCleanly();
   assert.equal(totals[IRT], school.quote.funding_total - s.quote.recipient_amount);
   assert.equal(totals[AUD], s.quote.funding_total - 2500);
+});
+
+// ---- Editable amounts (migration 81, Pezhman 26 Dec 2026) ----
+const legRows = async payer => rows("SELECT id,payee_request_id,currency,amount::float8 AS amount,agreed_amount::float8 AS agreed_amount,verified_at,ledger_id FROM exchange_request_match_legs WHERE payer_request_id=$1 ORDER BY position", [payer.id]);
+const approveEdited = (anchor, counterparts, limits) => {
+  const plan = matching.computeMatchLegs(anchor, counterparts, limits);
+  assert.ok(plan.valid);
+  return rpc("SELECT approve_exchange_request_with_match($1,$2,$3,$4,$5) AS result", [ADMIN, anchor.id, anchor.version, randomUUID(), { send_email: false, counterpart_ids: counterparts.map(r => r.id),
+    expected_legs: plan.legs.map(leg => ({ payer: leg.payerRequestId, payee: leg.payeeRequestId, currency: leg.currency, amount: leg.amount })),
+    amounts: limits.map(limit => ({ payer: limit.payerRequestId, payee: limit.payeeRequestId, amount: limit.amount })) }]);
+};
+const received = async (payer, amounts) => (await legRows(payer)).map((leg, index) => ({ id: leg.id, amount: amounts[index] ?? leg.amount }));
+async function transitEmpty() {
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0, "AUD transit account ends at 0");
+  assert.equal(totals[await clearing("IRT")] ?? 0, 0, "Toman transit account ends at 0");
+  return totals;
+}
+
+test("the admin can lower what a customer pays to each account; the rest comes to our own account", async () => {
+  let a = await ali(), s = await sara();
+  const most = matching.computeMatchLegs(a, [s]);
+  const limits = [{ payerRequestId: a.id, payeeRequestId: s.id, amount: 300000000 }, { payerRequestId: s.id, payeeRequestId: a.id, amount: 1500 }];
+  assert.ok(most.legs.find(l => l.payerRequestId === a.id && l.payeeRequestId === s.id).amount > 300000000, "the default is the most possible");
+  a = await approveEdited(a, [s], limits);
+  assert.deepEqual((await legRows(a)).map(l => l.amount), [300000000, a.quote.funding_total - 300000000]);
+  assert.deepEqual((await legRows(s)).map(l => l.amount), [1500, 500]);
+  a = await finalizeMatched(a, { own_account_id: IRT });
+  s = await approve(await get(s.id)); s = await finalizeMatched(s, { own_account_id: AUD });
+  await completeMatched(await get(a.id), { shortfall_account_id: AUD });
+  await completeMatched(await get(s.id), { shortfall_account_id: IRT });
+  const totals = await transitEmpty();
+  assert.equal(totals[AUD], s.quote.funding_total - a.quote.recipient_amount);
+  assert.equal(totals[IRT], a.quote.funding_total - s.quote.recipient_amount);
+});
+
+test("a lowered amount moves to the next recipient first, and an amount above the maximum is refused", async () => {
+  const a = await ali(3000), s = await payUs(await sara(2000)), h = await payUs(await sara(1500, HAMED, MINA));
+  const full = matching.computeMatchLegs(a, [s, h]), toSara = full.legs[0].amount, toHamed = full.legs[1].amount;
+  assert.ok(toHamed < h.quote.recipient_amount, "Hamed's recipient is only partly covered");
+  const sides = [a, s, h].map(matching.matchSide), key = matching.transferKey(a.id, [s.id]), other = matching.transferKey(a.id, [h.id]);
+  const lower = matching.editMatch(sides, { [key]: String(toSara - 10000000) });
+  assert.equal(lower.maximum[key], toSara); assert.equal(lower.maximum[other], toHamed + 10000000);
+  assert.deepEqual(lower.plan.legs.map(l => l.amount), [toSara - 10000000, toHamed + 10000000]);
+  assert.equal(matching.editMatch(sides, { [key]: String(toSara + 1) }).issues[key], "too_much");
+  for (const wrong of ["", "0", "12.5", "abc"]) assert.equal(matching.editMatch(sides, { [key]: wrong }).issues[key], "invalid");
+  const saved = await approveEdited(a, [s, h], lower.limits);
+  assert.deepEqual((await legRows(saved)).map(l => l.amount), lower.plan.legs.map(l => l.amount));
+});
+
+test("two requests with one recipient are lowered together, and neither may drop out", async () => {
+  const a = await ali(3000), s = await payUs(await sara(600)), t = await payUs(await sara(500));
+  const sides = [a, s, t].map(matching.matchSide), key = matching.transferKey(a.id, [s.id, t.id]);
+  const edited = matching.editMatch(sides, { [key]: "150000000" });
+  assert.equal(edited.maximum[key], s.quote.recipient_amount + t.quote.recipient_amount);
+  assert.deepEqual(edited.plan.legs.map(l => l.amount), [s.quote.recipient_amount, 150000000 - s.quote.recipient_amount, a.quote.funding_total - 150000000]);
+  assert.equal(matching.editMatch(sides, { [key]: "50000000" }).issues[key], "leaves_one_out");
+  assert.deepEqual(matching.splitReceived([{ id: "x", amount: 100 }, { id: "y", amount: 50 }], 80, "IRT"), [{ id: "x", amount: 80 }, { id: "y", amount: 0 }]);
+  assert.deepEqual(matching.splitReceived([{ id: "x", amount: 100 }, { id: "y", amount: 50 }], 170, "IRT"), [{ id: "x", amount: 100 }, { id: "y", amount: 70 }]);
+});
+
+test("the customer paid less than agreed: the recipients still get their amounts and we pay the rest", async () => {
+  let a = await ali(3000); const s = await payUs(await sara(600)), h = await payUs(await sara(500, HAMED, MINA));
+  a = await approveWithMatch(a, [s, h]);
+  const [toSara, toHamed, toUs] = (await legRows(a)).map(l => l.amount);
+  await rejected(async () => finalizeMatched(a, { own_account_id: IRT, leg_amounts: (await received(a, [])).slice(1) }), /MATCH_CHANGED/);
+  await rejected(async () => finalizeMatched(a, { own_account_id: IRT, leg_amounts: await received(a, [100.5]) }), /whole Toman/);
+  const key = randomUUID(), leg_amounts = await received(a, [toSara - 5000000, toHamed, toUs - 1000000]), before = a;
+  a = await finalizeMatched(before, { own_account_id: IRT, leg_amounts }, key);
+  assert.equal(a.funding_received, toSara + toHamed + toUs - 6000000); assert.equal(a.quote.recipient_amount, 3000);
+  assert.deepEqual((await legRows(a)).map(l => [l.amount, l.agreed_amount]), [[toSara - 5000000, toSara], [toHamed, null], [toUs - 1000000, toUs]]);
+  assert.equal((await finalizeMatched(before, { own_account_id: IRT, leg_amounts }, key)).version, a.version, "a retry records nothing again");
+  assert.equal((await rows("SELECT id FROM ledger")).length, 1);
+  await rejected(() => completeMatched(s), /Choose the account we paid the rest from/);
+  await completeMatched(await get(s.id), { shortfall_account_id: IRT });
+  await completeMatched(await get(h.id));
+  await completeMatched(a, { shortfall_account_id: AUD });
+  const totals = await transitEmpty();
+  assert.equal(totals[IRT], toUs - 1000000 - 5000000);
+  assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "settled");
+});
+
+test("the customer paid a recipient more than agreed: that request records it, and a later correction takes it back", async () => {
+  let a = await ali(3000); const s = await payUs(await sara(600)), agreed = s.quote.recipient_amount;
+  a = await approveWithMatch(a, [s]);
+  const [toSara, toUs] = (await legRows(a)).map(l => l.amount);
+  a = await finalizeMatched(a, { own_account_id: IRT, leg_amounts: await received(a, [toSara + 250000, toUs]) });
+  assert.equal((await get(s.id)).quote.recipient_amount, agreed + 250000); assert.equal((await get(s.id)).status, "ready");
+  a = await finalizeMatched(a, { own_account_id: IRT, leg_amounts: await received(a, [toSara, toUs + 250000]) });
+  assert.equal((await get(s.id)).quote.recipient_amount, agreed);
+  assert.equal((await rows("SELECT id FROM ledger")).length, 1, "the transfer to our account keeps one row");
+  a = await finalizeMatched(a, { own_account_id: IRT, leg_amounts: await received(a, [toSara + 100000, toUs]) });
+  await completeMatched(await get(s.id));
+  await rejected(async () => finalizeMatched(await get(a.id), { own_account_id: IRT, leg_amounts: await received(a, [toSara, toUs]) }), /already completed/);
+  await completeMatched(await get(a.id), { shortfall_account_id: AUD });
+  const totals = await transitEmpty();
+  assert.equal(totals[IRT], toUs);
+  assert.equal(Number((await one("SELECT amount_toman FROM ledger WHERE transaction_id=$1 AND entry_type='trade'", [s.transaction_id])).amount_toman), agreed + 100000);
+});
+
+test("a transfer that was not made is entered as 0 and leaves the settlement", async () => {
+  let a = await ali(3000); const s = await payUs(await sara(600));
+  a = await approveWithMatch(a, [s]);
+  const [, toUs] = (await legRows(a)).map(l => l.amount), total = a.quote.funding_total;
+  await rejected(async () => finalizeMatched(a, { own_account_id: IRT, leg_amounts: await received(a, [0, 0]) }), /Enter the amount this customer paid/);
+  a = await finalizeMatched(a, { own_account_id: IRT, leg_amounts: await received(a, [0, total]) });
+  assert.deepEqual((await legRows(a)).map(l => [l.payee_request_id, l.amount]), [[null, total]]); assert.ok(toUs < total);
+  await completeMatched(await get(s.id), { shortfall_account_id: IRT });
+  await completeMatched(a, { shortfall_account_id: AUD });
+  const totals = await transitEmpty();
+  assert.equal(totals[IRT], total - s.quote.recipient_amount);
+});
+
+test("a lower amount for this customer's recipient lowers what the next customer pays there", async () => {
+  let a = await ali(), s = await sara();
+  a = await approveWithMatch(a, [s]);
+  const legs = await legRows(a);
+  a = await finalizeMatched(a, { own_account_id: IRT, final_recipient_amount: 1900, leg_amounts: legs.map(l => ({ id: l.id, amount: l.amount })) });
+  assert.equal(a.quote.recipient_amount, 1900);
+  assert.deepEqual((await legRows(s)).map(l => [l.payee_request_id, l.amount]), [[a.id, 1900], [null, 100]]);
+  s = await approve(await get(s.id));
+  // Sara has now been shown 1,900: Neda can no longer get less than that.
+  await rejected(async () => finalizeMatched(await get(a.id), { own_account_id: IRT, final_recipient_amount: 1800 }), /cannot be lower/);
+  s = await finalizeMatched(s, { own_account_id: AUD });
+  await completeMatched(await get(a.id)); await completeMatched(s);
+  const totals = await transitEmpty();
+  assert.equal(totals[AUD], 100);
+});
+
+test("the rest we really paid can differ from the agreed one", async () => {
+  let a = await ali(300); const s = await payUs(await sara(1000));
+  a = await approveWithMatch(a, [s]); a = await finalizeMatched(a);
+  const direct = a.quote.funding_total;
+  await rejected(() => completeMatched(s, { final_recipient_amount: direct - 1 }), /cannot be lower/);
+  const done = await completeMatched(s, { final_recipient_amount: direct + 90000000, shortfall_account_id: IRT });
+  assert.equal(done.status, "completed"); assert.equal(done.quote.recipient_amount, direct + 90000000);
+  await completeMatched(a, { final_recipient_amount: 305, shortfall_account_id: AUD });
+  const totals = await transitEmpty();
+  assert.equal(totals[IRT], -90000000); assert.equal(totals[AUD], s.quote.funding_total - 305);
 });

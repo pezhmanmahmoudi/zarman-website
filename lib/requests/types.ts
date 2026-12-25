@@ -1,4 +1,5 @@
 import type { CustomerTelegramDelivery } from "@/lib/notifications/customer-telegram-types";
+import type { MatchSide } from "./matching";
 
 export type RequestLocale = "en" | "fa";
 export type ServiceTier = "standard" | "priority";
@@ -183,6 +184,10 @@ export type RequestMatchLeg = {
   account: FundingBankDetails; verifiedAt?: string | null; receivedAccountId?: string | null; receiptIds?: string[];
   /** Every request this transfer pays, when several share one recipient account. */
   payeeRequestIds?: string[];
+  /** What was agreed, once an admin recorded a different amount. */
+  agreedAmount?: number | null;
+  /** The recorded transfers behind one merged transfer. */
+  parts?: Array<{ id: string; amount: number; payeeRequestId: string | null }>;
 };
 export type RequestMatchView = {
   id: string; status: "active" | "settled" | "released"; anchorRequestId: string; releaseReason: string | null;
@@ -191,6 +196,8 @@ export type RequestMatchView = {
 export type RequestMatchOption = {
   counterpartIds: string[]; parties: RequestMatchParty[]; legs: RequestMatchLeg[];
   transfersByRequest: Record<string, number>; shortfallByRequest: Record<string, number>; transfers: number;
+  /** What each request brings, the payer first: the page recalculates the transfers when an amount is edited. */
+  sides: MatchSide[];
 };
 export type RequestMatchContext = {
   /** False until the direct settlement migration is installed. */
@@ -209,6 +216,8 @@ export type RequestMatchContext = {
   /** Approved customers who have not paid yet: their recipient can be matched once their payment is confirmed. */
   toConfirm: Array<{ requestId: string; reference: string; name: string; amount: number; currency: "AUD" | "IRT"; receiptSent: boolean }>;
   directSettlementAccounts: { AUD: string | null; IRT: string | null };
+  /** False until migration 20261226_81 is installed: the amounts are then fixed, as agreed. */
+  amountsEditable: boolean;
 };
 export type RequestMutationInput = {
   requestId: string;
@@ -241,6 +250,8 @@ export type RequestMutationInput = {
     /** Admin's two checks on a direct payment, which never shows in our own bank: who paid, and that it arrived. */
     payer_name_checked?: boolean;
     arrival_confirmed?: boolean;
+    /** Direct settlement: what really arrived in each account of this customer; 0 when a transfer was not made. */
+    leg_amounts?: Array<{ id: string; amount: number }>;
     /** Our account that received the customer's transfer to us, in a direct settlement. */
     own_account_id?: string;
     /** Our account that paid the part of the payout the other customers did not cover. */

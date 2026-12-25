@@ -25,7 +25,7 @@ import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conf
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
-import { computeMatchLegs, isPrefunded, matchIneligibility, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, recipientRemaining, sameAccountGroups, suggestMatches, type MatchLeg } from "@/lib/requests/matching";
+import { computeMatchLegs, isPrefunded, matchIneligibility, matchSide, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, recipientRemaining, sameAccountGroups, suggestMatches, type MatchLeg, type MatchLimit } from "@/lib/requests/matching";
 import { receiptsMissing, stillPaying, withMissingReceipts } from "@/lib/requests/match-receipts";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
@@ -405,6 +405,8 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     if (direct && input.action === "finalize_funds" && !membership?.paying) throw new Error("This customer's payment is already confirmed.");
     if (direct && input.action === "finalize_funds" && !membership?.paying?.anchorFunded) throw new Error("Verify the Toman payment of the matched request first.");
   }
+  // The functions before migration 81 would ignore edited amounts and record the agreed ones.
+  if (direct && (supplied.leg_amounts || supplied.final_recipient_amount !== undefined) && !(await matchAmountsEditable(db))) throw new Error(MATCH_AMOUNTS_MISSING);
   // Admins no longer type bank references. Derive one from the command key so a
   // retry of the same command sends an identical, idempotent payload.
   const generatedReference = `AUTO-${input.commandKey.slice(0, 13).toUpperCase()}`;
@@ -420,8 +422,8 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     receiver_account_id: supplied.receiver_account_id, transfer_method: supplied.transfer_method || "free",
     refund_reference: supplied.refund_reference?.trim(), refund_kind: supplied.refund_kind,
     honour_quote: supplied.honour_quote,
-    ...(direct && input.action === "finalize_funds" ? { own_account_id: supplied.own_account_id } : {}),
-    ...(direct && ["complete", "reconcile_complete"].includes(input.action) ? { shortfall_account_id: supplied.shortfall_account_id } : {}),
+    ...(direct && input.action === "finalize_funds" ? { own_account_id: supplied.own_account_id, leg_amounts: supplied.leg_amounts?.map(({ id, amount }) => ({ id, amount })) } : {}),
+    ...(direct && ["complete", "reconcile_complete"].includes(input.action) ? { shortfall_account_id: supplied.shortfall_account_id, final_recipient_amount: supplied.final_recipient_amount } : {}),
     ...(admin ? { send_email: input.sendEmail } : {}),
     ...(accountingDate ? { date_jalali: accountingDate } : {}),
   }).filter(([, value]) => value !== undefined));
@@ -683,6 +685,13 @@ function matchParty(request: ExchangeRequest, role: "anchor" | "counterpart", fu
     fundingTotal: Number(request.quote.funding_total), fundingCurrency: request.quote.funding_currency,
     recipientAmount: Number(request.quote.recipient_amount), recipientCurrency: request.quote.recipient_currency };
 }
+const MATCH_AMOUNTS_MISSING = "Nothing was saved. To edit amounts in a direct settlement, first apply migration 20261226_81_direct_settlement_edit_amounts.";
+/** The agreed amounts are kept beside the edited ones, so the column shows whether migration 81 is installed. */
+async function matchAmountsEditable(db: Db): Promise<boolean> {
+  const { error } = await db.from("exchange_request_match_legs").select("agreed_amount").limit(1);
+  if (error && !missingMatchSchema(error)) throw error;
+  return !error;
+}
 function legView(leg: MatchLeg, byId: Map<string, ExchangeRequest>): RequestMatchLeg {
   const payee = leg.payeeRequestId ? byId.get(leg.payeeRequestId) : null;
   const payer = byId.get(leg.payerRequestId);
@@ -692,7 +701,7 @@ async function loadMatchView(db: Db, matchId: string): Promise<RequestMatchView>
   const [match, members, legs] = await Promise.all([
     db.from("exchange_request_matches").select("id,status,anchor_request_id,release_reason").eq("id", matchId).single(),
     db.from("exchange_request_match_members").select("*").eq("match_id", matchId).order("position", { ascending: true }),
-    db.from("exchange_request_match_legs").select("id,payer_request_id,payee_request_id,currency,amount,position,account_snapshot,verified_at,received_account_id").eq("match_id", matchId).order("position", { ascending: true }),
+    db.from("exchange_request_match_legs").select("*").eq("match_id", matchId).order("position", { ascending: true }),
   ]);
   for (const response of [match, members, legs]) if (response.error) throw response.error;
   const requests = await db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).in("id", (members.data || []).map(member => member.request_id));
@@ -703,7 +712,8 @@ async function loadMatchView(db: Db, matchId: string): Promise<RequestMatchView>
     id: match.data!.id, status: match.data!.status, anchorRequestId: match.data!.anchor_request_id, releaseReason: match.data!.release_reason,
     parties: (members.data || []).flatMap(member => { const request = byId.get(member.request_id); return request ? [matchParty(request, member.role, member.funded_at, member.prefunded === true)] : []; }),
     legs: (legs.data || []).map(leg => ({ id: leg.id, payerRequestId: leg.payer_request_id, payeeRequestId: leg.payee_request_id, currency: leg.currency,
-      amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, verifiedAt: leg.verified_at, receivedAccountId: leg.received_account_id, receiptIds: receiptIds(leg.id) })),
+      amount: Number(leg.amount), account: leg.account_snapshot as FundingBankDetails, verifiedAt: leg.verified_at, receivedAccountId: leg.received_account_id, receiptIds: receiptIds(leg.id),
+      agreedAmount: leg.agreed_amount == null ? null : Number(leg.agreed_amount) })),
   };
 }
 type MatchCandidate = ExchangeRequest & { directPaid: number };
@@ -772,18 +782,20 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
     await requireAdmin();
     if (!isUuid(requestId)) throw new Error("Request not found.");
     const db = database();
-    const base: RequestMatchContext = { available: true, match: null, also: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null } };
-    const [requestRead, members, transit, prefundedColumn, payerColumn] = await Promise.all([
+    const base: RequestMatchContext = { available: true, match: null, also: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null }, amountsEditable: false };
+    const [requestRead, members, transit, prefundedColumn, payerColumn, amountsEditable] = await Promise.all([
       db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("id", requestId).single(),
       matchMembers(db, [requestId]),
       db.from("bank_accounts").select("id,currency").eq("direct_settlement", true),
       db.from("exchange_request_match_members").select("prefunded").limit(1),
       db.from("exchange_request_matches").select("payer_currency").limit(1),
+      matchAmountsEditable(db),
     ]);
     if (requestRead.error || !requestRead.data) throw new Error("Request not found.");
     if (!members || missingMatchSchema(transit.error)) return { ...base, available: false };
     if (transit.error) throw transit.error;
     for (const account of transit.data || []) if (account.currency === "AUD" || account.currency === "IRT") base.directSettlementAccounts[account.currency as "AUD" | "IRT"] = String(account.id);
+    base.amountsEditable = amountsEditable;
     const request = requestRead.data as unknown as ExchangeRequest;
     for (const probe of [prefundedColumn, payerColumn]) if (probe.error && !missingMatchSchema(probe.error)) throw probe.error;
     // Until migration 20261222_76 is installed, only requests waiting for approval are offered;
@@ -812,18 +824,20 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
       return { counterpartIds: option.counterparts.map(item => item.id),
         parties: [matchParty(request, "anchor"), ...option.counterparts.map(item => matchParty(item as ExchangeRequest, "counterpart"))],
         legs: option.legs.map(leg => legView(leg, byId)), transfersByRequest: option.transfersByRequest,
-        shortfallByRequest: option.shortfallByRequest, transfers: option.transfers };
+        shortfallByRequest: option.shortfallByRequest, transfers: option.transfers, sides: [request, ...option.counterparts].map(matchSide) };
     });
     return { ...base, options, lockedCount, toConfirm, possibleAnchors, waitMinutesLeft: role === "anchor" && !audPayer ? matchWaitMinutesLeft(request.created_at) : 0 };
   });
 }
 
-export async function approveRequestWithMatch(input: { requestId: string; expectedVersion: number; commandKey: string; sendEmail: boolean; counterpartIds: string[]; expectedLegs: MatchLeg[] }): Promise<ActionResult<ExchangeRequest>> {
+export async function approveRequestWithMatch(input: { requestId: string; expectedVersion: number; commandKey: string; sendEmail: boolean; counterpartIds: string[]; expectedLegs: MatchLeg[]; amounts?: MatchLimit[] }): Promise<ActionResult<ExchangeRequest>> {
   return result(async () => {
     const actor = await requireAdmin();
     if (!input || !isUuid(input.requestId) || !isUuid(input.commandKey) || !Number.isInteger(input.expectedVersion) || typeof input.sendEmail !== "boolean"
       || !Array.isArray(input.counterpartIds) || input.counterpartIds.length < 1 || input.counterpartIds.length > 3 || !input.counterpartIds.every(isUuid)
       || !Array.isArray(input.expectedLegs) || input.expectedLegs.length > 10) throw new Error("Choose the requests to match.");
+    const amounts = input.amounts ?? [];
+    if (!Array.isArray(amounts) || amounts.length > 6 || amounts.some(item => !item || !isUuid(item.payerRequestId) || !isUuid(item.payeeRequestId) || !isMoney(item.amount))) throw new Error("Enter a valid amount for each account.");
     // Every request in the match is approved for payment, so each must pass screening.
     for (const id of [input.requestId, ...input.counterpartIds]) {
       let blocked: string | null = null;
@@ -832,10 +846,12 @@ export async function approveRequestWithMatch(input: { requestId: string; expect
       if (blocked) throw new Error(id === input.requestId ? blocked : `Matched request: ${blocked}`);
     }
     const db = database();
+    if (amounts.length && !(await matchAmountsEditable(db))) throw new Error(MATCH_AMOUNTS_MISSING);
     const { data, error } = await db.rpc("approve_exchange_request_with_match", {
       p_actor_id: actor.id, p_request_id: input.requestId, p_expected_version: input.expectedVersion, p_command_key: input.commandKey,
       p_payload: { send_email: input.sendEmail, counterpart_ids: input.counterpartIds,
-        expected_legs: input.expectedLegs.map(leg => ({ payer: leg.payerRequestId, payee: leg.payeeRequestId, currency: leg.currency, amount: Number(leg.amount) })) },
+        expected_legs: input.expectedLegs.map(leg => ({ payer: leg.payerRequestId, payee: leg.payeeRequestId, currency: leg.currency, amount: Number(leg.amount) })),
+        ...(amounts.length ? { amounts: amounts.map(item => ({ payer: item.payerRequestId, payee: item.payeeRequestId, amount: item.amount })) } : {}) },
     });
     if (error?.code === "PGRST202") throw new Error("Direct settlement is not installed yet. Apply migration 20261222_75_direct_settlement_matching first.");
     if (error) throw error;

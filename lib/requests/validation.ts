@@ -195,6 +195,11 @@ export function mutationInputError(input: RequestMutationInput, admin: boolean):
   if (checksPayment && payload.arrival_confirmed !== true) return "Confirm that the money arrived first.";
   if (payload.own_account_id !== undefined && (payload.direct_settlement !== true || input.action !== "finalize_funds" || !isUuid(payload.own_account_id))) return "Choose the account that received the transfer.";
   if (payload.shortfall_account_id !== undefined && (payload.direct_settlement !== true || !["complete", "reconcile_complete"].includes(input.action) || !isUuid(payload.shortfall_account_id))) return "Choose the account we paid the rest from.";
+  const wholeOrCents = (value: unknown) => value === 0 || isMoney(value);
+  if (payload.leg_amounts !== undefined && (!checksPayment || !Array.isArray(payload.leg_amounts) || payload.leg_amounts.length < 1 || payload.leg_amounts.length > 10
+    || payload.leg_amounts.some(item => !item || !isUuid(item.id) || !wholeOrCents(item.amount)) || new Set(payload.leg_amounts.map(item => item.id)).size !== payload.leg_amounts.length
+    || payload.leg_amounts.every(item => item.amount === 0))) return "Enter the amount that arrived in each account.";
+  if (payload.direct_settlement === true && payload.final_recipient_amount !== undefined && (input.action === "complete" || !isMoney(payload.final_recipient_amount))) return "Enter a valid recipient amount.";
   if (input.action === "finalize_funds" && !payload.direct_settlement && (!isMoney(payload.final_funding_total) || !isMoney(payload.final_recipient_amount)
     || !isUuid(payload.receiver_account_id))) return "Enter the final amounts and select the receiving account.";
   if (input.action === "correct_funds") {
