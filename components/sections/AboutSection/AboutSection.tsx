@@ -9,37 +9,15 @@ import shared from "@/components/ui/Section/Section.module.css";
 import { useNearView } from "@/components/ui/Reveal/Reveal";
 import styles from "./About.module.css";
 
-const AboutGlobe = dynamic(() => import("./AboutGlobe"), {
-  ssr: false,
-  loading: () => (
-    <div
-      role="status"
-      aria-live="polite"
-      className="w-full h-full"
-      style={{ minHeight: "400px", backgroundColor: "transparent" }}
-    >
-      <span className="sr-only">Loading globe...</span>
-    </div>
-  ),
-});
+const AboutBridge = dynamic(() => import("./AboutBridge"), { ssr: false });
 
-// The globe loads only as the visitor approaches the section, not
-// with the page; the placeholder keeps the same box so nothing shifts.
-function NearbyAboutGlobe() {
+// The bridge loads only as the visitor approaches the section, not with the
+// page; its box keeps its size, so nothing shifts.
+function NearbyBridge({ mirrored }: { mirrored: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const near = useNearView(ref, { margin: "800px 0px" });
-
-  return (
-    <div ref={ref} style={{ width: "100%", height: "100%" }}>
-      {near ? (
-        <AboutGlobe />
-      ) : (
-        <div aria-hidden="true" className="w-full h-full" style={{ minHeight: "400px", backgroundColor: "transparent" }} />
-      )}
-    </div>
-  );
+  return <div ref={ref} className={styles.bridge}>{near && <AboutBridge mirrored={mirrored} />}</div>;
 }
-
 
 export default function About() {
   const { locale } = useParams<{ locale: string }>();
@@ -48,7 +26,7 @@ export default function About() {
   return (
     <section id="about" className={`${shared.section} ${styles.section}`} aria-label={isEn ? "About Zarman" : "درباره زرمان"}>
       <Frame />
-      <div className={`${shared.container} ${styles.layout}`}>
+      <div className={shared.container}>
         <div className={styles.copy}>
           <h2 className={shared.title}>
             {isEn ? "A Bridge of Trust Between Two Countries" : "پل اعتماد میان دو کشور"}
@@ -69,11 +47,8 @@ export default function About() {
             )}
           </p>
         </div>
-
-        <div className={styles.globe}>
-          <NearbyAboutGlobe />
-        </div>
       </div>
+      <NearbyBridge mirrored={!isEn} />
     </section>
   );
 }
