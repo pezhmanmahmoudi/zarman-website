@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Building2, GraduationCap, Landmark, Stethoscope, type LucideIcon } from "lucide-react";
 import Button from "@/components/ui/Button/Button";
+import Frame from "@/components/ui/Frame/Frame";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
-import { useLive } from "@/components/ui/Live/useLive";
-import NetworkGlobe from "./NetworkGlobe";
+import { useLive, useOnScreen } from "@/components/ui/Live/useLive";
+import SilkOrb, { type Rgb } from "./SilkOrb";
 import shared from "@/components/ui/Section/Section.module.css";
 import styles from "./ServiceSection.module.css";
 
@@ -64,15 +65,15 @@ const SERVICES_EN: ServiceItem[] = [
 ];
 
 /** Each service owns one of the silk's four colours. */
-const LOOKS: { Icon: LucideIcon; tone: [number, number, number] }[] = [
+const LOOKS: { Icon: LucideIcon; tone: Rgb }[] = [
   { Icon: GraduationCap, tone: [14, 165, 233] },
   { Icon: Stethoscope, tone: [79, 70, 229] },
   { Icon: Landmark, tone: [192, 38, 211] },
   { Icon: Building2, tone: [244, 84, 120] },
 ];
 
-function Service({ service, index, locale, onLive }: {
-  service: ServiceItem; index: number; locale: string; onLive: (index: number, live: boolean) => void;
+function Service({ service, index, locale, lit, onLive }: {
+  service: ServiceItem; index: number; locale: string; lit: boolean; onLive: (index: number, live: boolean) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
   const live = useLive(ref);
@@ -80,28 +81,37 @@ function Service({ service, index, locale, onLive }: {
   useEffect(() => { onLive(index, live); }, [index, live, onLive]);
 
   return (
-    <article ref={ref} className={styles.service} data-live={live} style={{ "--hue": tone.join(",") } as React.CSSProperties}>
-      <span className={styles.icon} aria-hidden="true"><Icon size={26} strokeWidth={1.7} /></span>
+    <article ref={ref} className={styles.service} data-live={lit} style={{ "--hue": tone.join(",") } as React.CSSProperties}>
+      <span className={styles.icon} aria-hidden="true"><Icon size={24} strokeWidth={1.7} /></span>
       <h3 className={styles.name}>
         <Link href={`/${locale}/services/${service.slug}`} className={styles.link}>{service.title}</Link>
       </h3>
       <p className={styles.text}>{service.text}</p>
-      <span className={styles.go} data-arrow-host data-live={live} aria-hidden="true"><HoverArrow size={16} /></span>
+      <span className={styles.go} data-arrow-host data-live={lit} aria-hidden="true"><HoverArrow size={16} /></span>
     </article>
   );
 }
 
-/** Four services in orbit around the turning globe, which takes the colour of the one being looked at. */
+/** Four services around one glass ball: faint lines part them and carry light into the
+ *  ball, which takes the colour of the service being looked at. */
 export default function Services() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
   const services = isEn ? SERVICES_EN : SERVICES_FA;
-  const [active, setActive] = useState<number | null>(null);
-  const onLive = useCallback((index: number, live: boolean) =>
-    setActive((now) => (live ? index : now === index ? null : now)), []);
+  const stage = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(stage);
+  // A tall phone can hold two services in the middle of its screen; only the latest one lights up.
+  const [looked, setLooked] = useState<number[]>([]);
+  const onLive = useCallback((index: number, live: boolean) => setLooked((now) => {
+    if (live) return [...now.filter((i) => i !== index), index];
+    return now.includes(index) ? now.filter((i) => i !== index) : now;
+  }), []);
+  const active = looked.at(-1);
+  const tone = active === undefined ? null : LOOKS[active].tone;
 
   return (
     <section id="services" className={`${shared.section} ${styles.section}`} aria-labelledby="services-title">
+      <Frame />
       <div className={shared.container}>
         <div className={shared.head}>
           <h2 id="services-title" className={shared.title}>
@@ -114,15 +124,18 @@ export default function Services() {
           </p>
         </div>
 
-        <div className={styles.stage} data-active={active ?? undefined}>
-          <div className={styles.orbit} aria-hidden="true">
-            <i className={styles.ring} /><i className={styles.ring} /><i className={styles.ring} />
-            <i className={styles.pulse} /><i className={styles.pulse} />
-            <div className={styles.orb}><NetworkGlobe tone={active === null ? null : LOOKS[active].tone} /></div>
-          </div>
+        <div
+          ref={stage}
+          className={styles.stage}
+          data-live={tone !== null}
+          data-playing={onScreen || undefined}
+          style={tone ? ({ "--hue": tone.join(",") } as React.CSSProperties) : undefined}
+        >
+          <div className={styles.lines} aria-hidden="true"><i /><i /><i /><i /></div>
           {services.map((service, index) => (
-            <Service key={service.slug} service={service} index={index} locale={locale} onLive={onLive} />
+            <Service key={service.slug} service={service} index={index} locale={locale} lit={index === active} onLive={onLive} />
           ))}
+          <div className={styles.hub} aria-hidden="true"><SilkOrb tone={tone} /></div>
         </div>
 
         <div className={styles.all}>

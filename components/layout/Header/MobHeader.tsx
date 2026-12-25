@@ -180,13 +180,16 @@ export default function MobHeader({
           <Link href={`/${locale}`} className={styles.logoContainer} onClick={close} aria-label={brandAriaLabel}>
             <Image 
               src={logoSrc} 
-              alt={isEn ? "Zarman Exchange" : "صرافی زرمان"}
+              alt=""
               width={38} 
               height={38} 
               className={styles.logoImg} 
               priority 
               unoptimized
             />
+            <span className={styles.logoName} data-tight={isAuthenticated || undefined}>
+              {isEn ? <>Zarman<span className={styles.logoRest}> Exchange</span></> : "صرافی زرمان"}
+            </span>
           </Link>
 
           {isAuthenticated ? (

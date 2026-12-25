@@ -1,124 +1,127 @@
 .section { overflow: hidden; }
 
-/* The globe in the middle, a service in each corner. */
+/* Two by two, parted by the page's own faint lines, with the ball where they meet. */
 .stage {
+  --orb: 284px;
+  --ring: calc(var(--orb) + 52px);
+  --mid: 50%;    /* the ball's centre, from the top */
+  --reach: 100%; /* where the line below the ball ends */
+  --edge: 24px;  /* from the content to the page guides (ui/Frame) */
+  --hue: 79, 70, 229;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px minmax(0, 1fr);
-  grid-template-rows: 1fr 1fr;
-  gap: 56px 0;
-  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-rows: 1fr;
+  margin-inline: calc(-1 * var(--edge));
+  border-block: 1px solid var(--color-guide);
 }
-.service:nth-of-type(odd) { grid-column: 1; }
-.service:nth-of-type(even) { grid-column: 3; }
-.service:nth-of-type(1), .service:nth-of-type(2) { grid-row: 1; }
-.service:nth-of-type(3), .service:nth-of-type(4) { grid-row: 2; }
 
-/* ── The orbit ── */
-.orbit {
-  --size: 300px;
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: 0;
-  height: 0;
-}
-.orbit > *, .orbit::before { left: 0; }
-.orbit > * { position: absolute; translate: -50% -50%; border-radius: 50%; }
-
-/* Light from behind the globe, one hue per corner. */
-.orbit::before {
+/* ── The lines, and the light that runs along them into the ball ── */
+/* Two layers over the grid, not cells of it. */
+.lines { position: absolute; inset: 0; pointer-events: none; }
+.lines i { position: absolute; overflow: hidden; background: var(--color-guide); }
+.lines i:nth-child(1) { top: 0; left: 50%; width: 1px; height: calc(var(--mid) - var(--ring) / 2); --to: to bottom; --from: 0 -100%; --end: 0 100%; --light: 14, 165, 233; --wait: 0s; }
+.lines i:nth-child(2) { top: calc(var(--mid) + var(--ring) / 2); left: 50%; width: 1px; height: calc(var(--reach) - var(--mid) - var(--ring) / 2); --to: to top; --from: 0 100%; --end: 0 -100%; --light: 244, 84, 120; --wait: 3.2s; }
+.lines i:nth-child(3) { top: var(--mid); left: 0; width: calc(50% - var(--ring) / 2); height: 1px; --to: to right; --from: -100% 0; --end: 100% 0; --light: 79, 70, 229; --wait: 4.8s; }
+.lines i:nth-child(4) { top: var(--mid); right: 0; width: calc(50% - var(--ring) / 2); height: 1px; --to: to left; --from: 100% 0; --end: -100% 0; --light: 192, 38, 211; --wait: 1.6s; }
+.lines i::after {
   content: "";
   position: absolute;
-  width: 1240px;
-  height: 1000px;
-  translate: -50% -50%;
-  -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent);
-  mask-image: radial-gradient(closest-side, #000 45%, transparent);
-  background:
-    radial-gradient(closest-side at 50% 50%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 62%),
-    radial-gradient(38% 42% at 34% 34%, rgba(6, 182, 212, 0.2), transparent),
-    radial-gradient(38% 42% at 66% 32%, rgba(79, 70, 229, 0.17), transparent),
-    radial-gradient(38% 42% at 34% 68%, rgba(192, 38, 211, 0.13), transparent),
-    radial-gradient(38% 42% at 66% 68%, rgba(251, 113, 133, 0.22), transparent);
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(var(--to), transparent, rgb(var(--light)) 70%, transparent);
 }
-
-.ring { width: calc(var(--size) * var(--k)); height: calc(var(--size) * var(--k)); border: 1px solid rgba(79, 70, 229, var(--a)); }
-.ring:nth-of-type(1) { --k: 1.34; --a: 0.2; }
-.ring:nth-of-type(2) { --k: 1.86; --a: 0.13; }
-.ring:nth-of-type(3) { --k: 2.5; --a: 0.08; }
-/* Two small bodies share the inner ring, clear of the text around it. */
-.ring:nth-of-type(1)::before,
-.ring:nth-of-type(1)::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: -5px;
-  width: 9px;
-  height: 9px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: #4f46e5;
-  box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.12);
-}
-.ring:nth-of-type(1)::after { left: auto; right: -5px; background: #e0438f; box-shadow: 0 0 0 5px rgba(224, 67, 143, 0.12); }
-
-.pulse { width: var(--size); height: var(--size); border: 1.5px solid rgba(124, 58, 237, 0.4); opacity: 0; }
-
-.orb {
-  width: var(--size);
-  height: var(--size);
-  background: radial-gradient(circle at 34% 26%, #ffffff 0%, #faf9ff 38%, #ece9ff 72%, #dcd6ff 100%);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    inset -14px -22px 50px rgba(124, 58, 237, 0.2),
-    0 40px 80px -30px rgba(79, 70, 229, 0.5),
-    0 14px 34px -18px rgba(192, 38, 211, 0.35);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .ring:nth-of-type(1) { animation: turn 26s linear infinite; }
-  .pulse { animation: pulse 5s cubic-bezier(0.2, 0.6, 0.4, 1) infinite; }
-  .pulse:nth-of-type(5) { animation-delay: -2.5s; }
+  .stage[data-playing] .lines i::after { animation: run 6.4s cubic-bezier(0.45, 0, 0.55, 1) var(--wait) infinite; }
 }
-@keyframes turn { to { rotate: 360deg; } }
-@keyframes pulse { 0% { scale: 1; opacity: 0; } 14% { opacity: 0.9; } 100% { scale: 2.3; opacity: 0; } }
+@keyframes run {
+  0% { translate: var(--from); opacity: 1; }
+  38% { translate: var(--end); opacity: 1; }
+  38.1%, 100% { translate: var(--end); opacity: 0; }
+}
+
+/* ── The ball ── */
+.hub {
+  position: absolute;
+  top: var(--mid);
+  left: 50%;
+  width: var(--ring);
+  height: var(--ring);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--color-bg-base);
+  box-shadow: 0 0 0 1px var(--color-guide);
+  pointer-events: none;
+  transition: box-shadow 0.4s ease;
+}
+.stage[data-live="true"] .hub { box-shadow: 0 0 0 1px rgba(var(--hue), 0.45); }
+.hub > * { position: absolute; inset: 26px; }
+/* The coloured shade it throws on the page. */
+.hub::before {
+  content: "";
+  position: absolute;
+  inset: 28px;
+  border-radius: 50%;
+  box-shadow: 0 34px 54px -26px rgba(var(--hue), 0.62), 0 12px 30px -14px rgba(var(--hue), 0.34);
+  transition: box-shadow 0.4s ease;
+}
 
 /* ── A service ── */
 .service {
+  --clear: max(var(--edge), calc(100% - 372px - var(--edge))); /* keeps the text to the outer side, away from the ball */
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  padding: 28px;
-  border-radius: 28px;
-  transition: background-color 0.3s ease, box-shadow 0.3s ease;
+  padding-block: 48px 40px;
 }
-.service[data-live="true"] { background: rgba(255, 255, 255, 0.86); box-shadow: 0 0 0 1px rgba(var(--hue), 0.22), 0 34px 60px -40px rgba(var(--hue), 0.75); }
+.service:nth-of-type(odd) { padding-inline: var(--edge) var(--clear); }
+.service:nth-of-type(even) { padding-inline: var(--clear) var(--edge); }
+
+/* Looked at: light spreads from the ball over this quarter and along its two lines. */
+.service::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  background:
+    linear-gradient(to var(--away-x), rgb(var(--hue)) 20%, rgba(var(--hue), 0) 88%) var(--x) var(--y) / 100% 1px no-repeat,
+    linear-gradient(to var(--away-y), rgb(var(--hue)) 30%, rgba(var(--hue), 0) 96%) var(--x) var(--y) / 1px 100% no-repeat,
+    radial-gradient(circle 580px at var(--x) var(--y), rgba(var(--hue), 0.22), rgba(var(--hue), 0.07) 54%, rgba(var(--hue), 0));
+}
+.service[data-live="true"]::before { opacity: 1; }
+.service:nth-of-type(-n + 2) { --y: 100%; --away-y: top; }
+.service:nth-of-type(n + 3) { --y: 0%; --away-y: bottom; }
+.service:nth-of-type(odd) { --x: 0%; --away-x: right; }
+.service:nth-of-type(even) { --x: 100%; --away-x: left; }
+:global([dir="ltr"]) .service:nth-of-type(odd) { --x: 100%; --away-x: left; }
+:global([dir="ltr"]) .service:nth-of-type(even) { --x: 0%; --away-x: right; }
 
 .icon {
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
   margin-bottom: 22px;
-  border-radius: 18px;
+  border-radius: 16px;
   background: #ffffff;
   color: rgb(var(--hue));
-  box-shadow: 0 0 0 1px rgba(var(--hue), 0.2), 0 14px 26px -16px rgba(var(--hue), 0.7);
+  box-shadow: 0 0 0 1px rgba(var(--hue), 0.22), 0 12px 22px -14px rgba(var(--hue), 0.7);
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 .service[data-live="true"] .icon { background: rgb(var(--hue)); color: #ffffff; }
 
-.name { margin: 0 0 10px; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 23px; font-weight: 700; line-height: 1.55; text-wrap: balance; }
+.name { margin: 0 0 10px; color: var(--color-text-primary); font-family: var(--font-primary); font-size: 22px; font-weight: 700; line-height: 1.55; text-wrap: balance; }
 :global([dir="ltr"]) .name { line-height: 1.2; letter-spacing: -0.03em; }
 
-/* The whole corner is the link. */
+/* The whole quarter is the link. */
 .link { color: inherit; text-decoration: none; }
-.link::after { content: ""; position: absolute; inset: 0; border-radius: 28px; }
+.link::after { content: ""; position: absolute; inset: 0; }
 .link:focus-visible { outline: none; }
-.link:focus-visible::after { outline: 2px solid #3848f5; outline-offset: 2px; }
+.link:focus-visible::after { outline: 2px solid #3848f5; outline-offset: -6px; border-radius: 12px; }
 
 .text { margin: 0; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 15.5px; line-height: 1.95; }
 :global([dir="ltr"]) .text { line-height: 1.65; }
@@ -128,38 +131,50 @@
 
 .all { display: flex; justify-content: center; margin-top: 56px; }
 
-@media (max-width: 1180px) {
-  .stage { grid-template-columns: minmax(0, 1fr) 300px minmax(0, 1fr); }
-  .orbit { --size: 240px; }
-  .service { padding: 22px; }
+/* The guides stand 16px from the content where the page is narrower than its container. */
+@media (max-width: 1215px) {
+  .stage { --edge: 16px; --orb: 236px; }
+  .service { --clear: max(var(--edge), calc(100% - 330px - var(--edge))); }
 }
 
+/* Tablets and phones: the ball above, its line of light leading down to the services. */
 @media (max-width: 1023px) {
-  .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 12px; }
-  .service:nth-of-type(n) { grid-column: 1; grid-row: auto; }
-  .orbit { --size: 220px; position: relative; top: auto; left: auto; justify-self: center; height: 372px; margin-top: 8px; }
-  .orbit > *, .orbit::before { top: 186px; }
-  .orbit::before { width: 720px; height: 640px; }
-  .service {
+  .stage {
+    --orb: 232px;
+    --ring: calc(var(--orb) + 44px);
+    --reach: calc(var(--ring) + 96px);
+    --mid: calc(var(--ring) / 2 + 48px);
+    --edge: var(--container-padding);
+    grid-auto-rows: auto;
+    padding-top: var(--reach);
+  }
+  .hub > * { inset: 22px; }
+  .hub::before { inset: 24px; }
+  .service, .service:nth-of-type(n) {
     display: grid;
     grid-template-columns: 52px minmax(0, 1fr) 20px;
     align-items: center;
+    align-content: start;
     gap: 14px 16px;
-    padding: 22px 20px 24px;
-    background: rgba(255, 255, 255, 0.9);
-    box-shadow: 0 0 0 1px var(--color-border-ghost);
+    padding: 28px var(--edge) 30px;
+    border-top: 1px solid var(--color-guide);
   }
-  .service[data-live="true"] { background: #ffffff; }
-  .icon { width: 52px; height: 52px; margin: 0; border-radius: 16px; }
+  .service:nth-of-type(odd) { border-inline-end: 1px solid var(--color-guide); }
+  .service::before {
+    inset: -1px 0 0;
+    background:
+      linear-gradient(to right, rgba(var(--hue), 0), rgb(var(--hue)), rgba(var(--hue), 0)) top / 100% 1px no-repeat,
+      radial-gradient(90% 100% at 50% 0%, rgba(var(--hue), 0.17), rgba(var(--hue), 0));
+  }
+  .icon { margin: 0; }
   .name { margin: 0; font-size: 19px; }
   .text { grid-column: 1 / -1; grid-row: 2; }
   .go { grid-column: 3; grid-row: 1; justify-content: center; margin: 0; }
-  .all { margin-top: 28px; }
+  .all { margin-top: 32px; }
 }
-@media (min-width: 700px) and (max-width: 1023px) {
-  .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .orbit { grid-column: 1 / -1; }
-  .service:nth-of-type(n) { grid-column: auto; align-content: start; }
+@media (max-width: 699px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .service:nth-of-type(odd) { border-inline-end: 0; }
 }
 @media (max-width: 768px) {
   .all > * { width: 100%; }

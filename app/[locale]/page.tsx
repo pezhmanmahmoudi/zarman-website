@@ -44,7 +44,10 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return getPageMetadata({ locale, path: "", ...homeCopy(locale) });
+  const copy = homeCopy(locale);
+  // The home page opens with the name, so a browser tab or a search result shows whose site it is.
+  const title = `${locale === "en" ? "Zarman Exchange" : "صرافی زرمان"} | ${copy.title}`;
+  return getPageMetadata({ locale, path: "", ...copy, title });
 }
 
 function buildHomeSchema(locale: string) {

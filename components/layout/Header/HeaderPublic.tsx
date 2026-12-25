@@ -31,13 +31,14 @@ export default function HeaderPublic({
         <Link href={`/${locale}`} className="h-logo-wrap" aria-label={locale === "fa" ? "صفحه اصلی صرافی زرمان" : "Zarman Exchange home"}>
           <Image
             src="/images/brand/zarman-mark-small.svg"
-            alt={locale === "fa" ? "صرافی زرمان" : "Zarman Exchange"}
+            alt=""
             className="h-logo-img"
             width={44}
             height={44}
             priority
             unoptimized
           />
+          <span className="h-logo-name">{locale === "fa" ? "صرافی زرمان" : "Zarman Exchange"}</span>
         </Link>
 
         <nav className="h-nav" aria-label={t.header.mainNav}>

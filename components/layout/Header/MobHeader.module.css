@@ -64,9 +64,26 @@
 }
 
 .logoImg {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
+}
+.logoName {
+  margin-inline-start: 9px;
+  color: var(--color-text-primary);
+  font-family: var(--font-primary);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+:global([dir="ltr"]) .logoName { letter-spacing: -0.02em; }
+/* The bar is short on small phones: the first word stands alone, then only the mark. */
+@media (max-width: 479px) {
+  .logoRest, .logoName[data-tight] { display: none; }
+}
+@media (max-width: 339px) {
+  .logoName { display: none; }
 }
 
 /* =========================================

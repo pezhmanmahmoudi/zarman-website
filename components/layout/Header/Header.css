@@ -137,6 +137,22 @@ html .h-inner .h-btn-light:hover {
   object-fit: contain;
 }
 
+/* The name beside the mark, where the bar has room for it and the links. */
+.h-logo-name {
+  display: none;
+  margin-inline-start: 11px;
+  color: var(--hdr-text);
+  font-family: var(--font-primary);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+[dir="ltr"] .h-logo-name { letter-spacing: -0.02em; }
+@media (min-width: 1160px) {
+  .h-logo-name { display: block; }
+}
+
 /* Auth title (dashboard) */
 .h-authTitle {
   color: var(--hdr-text);
