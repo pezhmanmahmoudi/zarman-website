@@ -1,5 +1,6 @@
-.panel { display: flex; overflow: hidden; padding: 20px; border-radius: 32px; background: url("/images/silk/rates.webp") 50% 60% / cover no-repeat; }
-.card { width: min(100%, 620px); padding: 40px; border-radius: 24px; background: #ffffff; box-shadow: 0 40px 80px -40px rgba(11, 16, 60, 0.6); }
+.panel { position: relative; display: flex; overflow: hidden; padding: 20px; border-radius: 32px; background: #6d5cf0; }
+.silk { object-fit: cover; object-position: 50% 60%; }
+.card { position: relative; width: min(100%, 620px); padding: 40px; border-radius: 24px; background: #ffffff; box-shadow: 0 40px 80px -40px rgba(11, 16, 60, 0.6); }
 .title { margin: 0; color: var(--color-text-primary); font-family: var(--font-primary); font-size: clamp(1.5rem, 2.5vw, 2.125rem); font-weight: 700; line-height: 1.5; text-wrap: balance; }
 :global([dir="ltr"]) .title { line-height: 1.12; letter-spacing: -0.035em; }
 .text { margin: 14px 0 0; color: var(--color-text-secondary); font-family: var(--font-primary); font-size: 16px; line-height: 1.95; }

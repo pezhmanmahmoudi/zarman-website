@@ -64,8 +64,7 @@ export default async function BlogArticlePage({
   if (!post) notFound();
   const relatedPosts = blogPosts
     .filter((related) => related.locale === locale && related.slug !== slug)
-    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    .slice(0, 6);
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   const articleHtml = hasLiveValues(post.content)
     ? fillLiveValues(post.content, locale, await getFinanceConfig())
     : post.content;

@@ -96,7 +96,7 @@
 .faInput::placeholder { color: #a9b0bd; }
 
 .card .faInput[data-number-locale="en"] { font-family: var(--font-en-stack) !important; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
-.card .faInput[data-number-locale="fa"] { font-family: "IRANSansX", "Peyda", sans-serif !important; }
+.card .faInput[data-number-locale="fa"] { font-family: "IRANSansX", sans-serif !important; }
 
 .divider { flex-shrink: 0; width: 1px; height: 24px; margin: 0 10px; background: var(--color-border-ghost); }
 .selectWrapper { position: relative; display: flex; flex-shrink: 0; align-items: center; }

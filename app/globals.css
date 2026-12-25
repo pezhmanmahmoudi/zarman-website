@@ -151,10 +151,12 @@ html[dir="ltr"] body {
   font-family: var(--font-en-stack);
 }
 
+/* Peyda is not a fallback here: a glyph IRANSansX lacks (←) is missing there too, and asking for it
+   cost every Persian page two extra font files. */
 html[dir="rtl"] body {
-  --font-primary: "IRANSansX", "Peyda", system-ui, -apple-system, sans-serif;
-  --font-fa-content: "IRANSansX", "Peyda", system-ui, -apple-system, sans-serif;
-  --font-fa-stack: "IRANSansX", "Peyda", system-ui, -apple-system, sans-serif;
+  --font-primary: "IRANSansX", system-ui, -apple-system, sans-serif;
+  --font-fa-content: "IRANSansX", system-ui, -apple-system, sans-serif;
+  --font-fa-stack: "IRANSansX", system-ui, -apple-system, sans-serif;
   font-family: var(--font-fa-stack);
 }
 
@@ -204,7 +206,7 @@ h1, h2, h3, h4, h5, h6 {
 
 [dir="rtl"],
 .fa-text {
-  font-family: var(--font-fa-stack, "IRANSansX", "Peyda", sans-serif) !important;
+  font-family: var(--font-fa-stack, "IRANSansX", sans-serif) !important;
 }
 
 /* ========== Scroll Margins (For Anchor Links) ========== */

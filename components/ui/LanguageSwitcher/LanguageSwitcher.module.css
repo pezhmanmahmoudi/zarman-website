@@ -103,7 +103,7 @@
 
 /* IRANSansX sits high at line-height 1; the top padding re-centres it optically. */
 .faceFa {
-  font-family: "IRANSansX", "Peyda", system-ui, sans-serif;
+  font-family: "IRANSansX", system-ui, sans-serif;
   font-size: 0.9375rem;
   font-weight: 800;
   letter-spacing: 0;
