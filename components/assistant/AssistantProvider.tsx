@@ -99,7 +99,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   return (
     <AssistantContext.Provider value={value}>
       {children}
-      {enabled && placement === "corner" && ready && !open && (
+      {enabled && !hidden && ready && !open && (
         <button
           type="button"
           className={styles.launcher}
@@ -110,6 +110,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
           aria-label={copy.launcherLabel}
           aria-haspopup="dialog"
           data-compact={compact ? "true" : "false"}
+          data-placement={placement}
           title={compact ? copy.launcher : undefined}
           data-analytics="assistant-open"
         >

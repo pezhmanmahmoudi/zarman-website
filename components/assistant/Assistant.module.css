@@ -67,10 +67,10 @@
   animation: rise 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 .panel[dir="rtl"] { transform-origin: bottom right; }
-/* In the dashboard the window opens on the side of its footer button, clear of the menu. */
+/* In the dashboard the window opens on the dashboard button's side (Persian left, English right), clear of the menu. */
 @media (min-width: 641px) {
-  .panel[data-placement="inline"] { inset-inline-start: auto; inset-inline-end: 24px; transform-origin: bottom right; }
-  .panel[data-placement="inline"][dir="rtl"] { transform-origin: bottom left; }
+  .panel[data-placement="dashboard"] { inset-inline-start: auto; inset-inline-end: 24px; transform-origin: bottom right; }
+  .panel[data-placement="dashboard"][dir="rtl"] { transform-origin: bottom left; }
 }
 .panel[hidden] { display: none; }
 
@@ -342,4 +342,18 @@
   .launcher,
   .panel { animation: none; }
   .typing i { animation-duration: 2.4s; }
+}
+
+/* ── Dashboard ──
+   The corner button sits on the other side from the public site (Persian bottom left, English
+   bottom right), above the phone menu bar, and under the dashboard's own dialogs (z-index 50). */
+.launcher[data-placement="dashboard"] { z-index: 45; inset-inline-start: auto; inset-inline-end: 24px; }
+@media (max-width: 899px) {
+  .launcher[data-placement="dashboard"] { bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 84px); }
+}
+@media (min-width: 641px) and (max-width: 899px) {
+  .panel[data-placement="dashboard"] { bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 84px); height: min(680px, calc(100dvh - 180px)); }
+}
+@media (max-width: 640px) {
+  .launcher[data-placement="dashboard"] { inset-inline-end: 16px; }
 }

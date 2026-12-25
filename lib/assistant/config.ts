@@ -39,13 +39,13 @@ export function assistantEffort(): Effort {
 
 /** Sign-in pages keep their own design: no assistant there at all. */
 const OFF_SECTIONS = ["login", "register", "forgot-password", "reset-password", "auth", "lottie-preview"];
-/** The account area opens the assistant from its own button (the dashboard footer), not from the corner. */
-const INLINE_SECTIONS = ["dashboard"];
+/** The account area keeps the corner button on the other side (Persian left, English right), above its phone menu. */
+const DASHBOARD_SECTIONS = ["dashboard"];
 
-export type AssistantPlacement = "corner" | "inline" | "off";
+export type AssistantPlacement = "corner" | "dashboard" | "off";
 
 export function assistantPlacement(pathname: string): AssistantPlacement {
   const section = pathname.split("/")[2] ?? "";
   if (OFF_SECTIONS.includes(section)) return "off";
-  return INLINE_SECTIONS.includes(section) ? "inline" : "corner";
+  return DASHBOARD_SECTIONS.includes(section) ? "dashboard" : "corner";
 }
