@@ -112,6 +112,7 @@ before(async () => {
   await db.exec(read("supabase/migrations/20261224_79_direct_settlement_institution_payout.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261224_80_ledger_sydney_dates.APPLY_MANUALLY.sql"));
   await db.exec(read(UNDO_MIGRATION));
+  await db.exec(read("supabase/migrations/20261226_83_rematch_released_requests.APPLY_MANUALLY.sql"));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
@@ -197,8 +198,10 @@ test("direct settlement: undoing the Toman payer's approval releases the match, 
   assert.equal(released.release_reason, "Approval undone: Pay our account instead");
   const audit = await one("SELECT new_value FROM audit_logs WHERE action='REQUEST_APPROVAL_UNDONE' AND target_id=$1", [a.id]);
   assert.deepEqual(audit.new_value.released_matches, [match.id]);
-  // A released request is never matched again; approving it again is an ordinary approval.
-  await rejected(async () => approveWithMatch(a, [await sara(2000, HAMED, MINA)]), /already used/);
+  // Both can be matched again (migration 83); approving without a match is an ordinary approval.
+  for (const [r, role] of [[a, "anchor"], [await get(s.id), "counterpart"]]) {
+    assert.equal((await one("SELECT exchange_request_match_ineligibility(r,$2) AS reason FROM exchange_requests r WHERE id=$1", [r.id, role])).reason, null);
+  }
   a = await approve(a);
   assert.ok(a.payment_approved_at);
   const delivery = await one("SELECT d.payload_snapshot FROM exchange_request_notification_deliveries d JOIN exchange_request_events e ON e.id=d.event_id WHERE d.request_id=$1 AND e.event_type='await_funds' ORDER BY e.sequence DESC LIMIT 1", [a.id]);
@@ -214,6 +217,25 @@ test("direct settlement with a customer whose AUD we hold: after the undo we pay
   await undo(a);
   assert.equal((await one("SELECT status FROM exchange_request_matches")).status, "released");
   assert.equal((await completeOrdinary(await get(s.id))).status, "completed");
+});
+
+test("direct settlement: after the undo the same two requests can be matched again and settle in full", async () => {
+  let a = await approveWithMatch(await ali(), [await sara()]);
+  const s = await get((await one("SELECT request_id FROM exchange_request_match_members WHERE role='counterpart'")).request_id);
+  const first = (await one("SELECT id FROM exchange_request_matches")).id;
+  a = await undo(a);
+  a = await approveWithMatch(a, [await get(s.id)]);
+  const second = (await one("SELECT id FROM exchange_request_matches WHERE status='active'")).id;
+  assert.notEqual(second, first);
+  a = await finalizeMatched(a, { own_account_id: IRT });
+  const paid = await finalizeMatched(await approve(await get(s.id)));
+  assert.equal(paid.funding_status, "confirmed");
+  for (const id of [a.id, s.id]) {
+    const r = await get(id);
+    assert.equal((await rpc("SELECT complete_matched_request($1,$2,$3,$4,'reconcile_complete',$5) AS result",
+      [ADMIN, r.id, r.version, randomUUID(), { send_email: false, date_jalali: "1405/10/01", settlement_reference: randomUUID() }])).status, "completed");
+  }
+  assert.deepEqual(Object.fromEntries((await db.query("SELECT id,status FROM exchange_request_matches")).rows.map(m => [m.id, m.status])), { [first]: "released", [second]: "settled" });
 });
 
 test("direct settlement: refused after a receipt for a direct transfer or once money moved", async () => {

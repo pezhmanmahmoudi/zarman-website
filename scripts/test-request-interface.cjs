@@ -2385,7 +2385,7 @@ test("undo approval in a direct settlement: it says the match is released, and i
     fundingCurrency: "AUD", fundingTotal: 3850, recipientCurrency: "IRT", recipientAmount: 706821500 });
   const html = open(view(anchor, prefunded));
   assert.ok(html, "offered while nobody has paid in the match");
-  assert.match(html, /The direct settlement with ZE30367 is released too: if you approve again, the customer pays our account\. Released requests are never matched again\./);
+  assert.match(html, /The direct settlement with ZE30367 is released too\. When you approve again, you can choose a new match or our account\./);
   // An AUD payer approved after the Toman payer paid their recipient: the match can no longer be released.
   const counterpart = party({ requestId: self.id, reference: self.reference_code, name: "Sara", role: "counterpart", approved: true });
   const paidAnchor = party({ requestId: "anchor", reference: "ZE11111", name: "Ali", role: "anchor", approved: true, fundedAt: "2026-09-13T00:30:00Z" });
