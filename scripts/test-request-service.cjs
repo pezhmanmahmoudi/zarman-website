@@ -20,7 +20,10 @@ function compile(path, imports = {}, env = {}, globals = {}) {
   vm.runInContext(code, context, { filename: path });
   return compiledModule.exports;
 }
-const validation = compile("lib/requests/validation.ts");
+const pricing = compile("lib/pricing.ts");
+const serviceFees = compile("lib/service-fees.ts", { "@/lib/pricing": pricing, "@/lib/numbers": compile("lib/numbers.ts") });
+const serviceKind = compile("lib/requests/service-kind.ts", { "@/lib/service-fees": serviceFees });
+const validation = compile("lib/requests/validation.ts", { "@/lib/service-fees": serviceFees });
 const upload = compile("lib/requests/receipt-upload.ts");
 const navigation = compile("lib/requests/navigation.ts");
 const notificationConfig = compile("lib/requests/notification-config.ts");
@@ -113,8 +116,7 @@ test("payment account reveal requires admin and confirmed customer funding", asy
   const result = await h.actions.getAdminPaymentAccount(REQUEST);
   assert.equal(result.data.password, account.password);
 });
-const pricing = compile("lib/pricing.ts");
-const quoteMoney = compile("lib/requests/quote-money.ts", { "@/lib/pricing": pricing });
+const quoteMoney = compile("lib/requests/quote-money.ts", { "@/lib/pricing": pricing, "@/lib/service-fees": serviceFees });
 const CUSTOMER = "10000000-0000-4000-8000-000000000001";
 const OTHER = "10000000-0000-4000-8000-000000000002";
 const RECIPIENT = "20000000-0000-4000-8000-000000000001";
@@ -206,7 +208,7 @@ function harness(overrides = {}) {
     "@supabase/supabase-js": { createClient: () => db },
     "@/lib/supabase-server": { createSupabaseServerActionClient: async () => auth },
     "@/app/actions/admin.actions": { requireAdmin: async () => { if (!state.admin) throw new Error("Administrator required"); return state.user; } },
-    "@/lib/requests/quote-money": quoteMoney,
+    "@/lib/requests/quote-money": quoteMoney, "@/lib/service-fees": serviceFees, "@/lib/requests/service-kind": serviceKind,
     "@/lib/admin-security/bank-change": { buildChangeLines: () => [], changedProtectedKeys: () => [], pickProtected: () => ({}),
       createPendingBankChange: async () => ({}), notifyAdminsOfBankChange: async () => {}, verifyAdminPassword: async () => {} },
     "@/lib/notifications/customer-telegram": { customerTelegramConfig: () => ({ enabled: false }), dispatchCustomerTelegramSafely: async () => {} },
@@ -1282,4 +1284,45 @@ test("an international request offers recipients of customers whose AUD arrived,
   assert.deepEqual(context.toConfirm.map(item => item.reference), ["ZX4003"]);
   assert.deepEqual((await run(waiting)).possibleAnchors, [], "an unpaid AUD payer is never sent to an institution");
   assert.deepEqual((await run(arrived)).possibleAnchors.map(anchor => anchor.reference), ["ZX4001"]);
+});
+
+test("hotel and flight payments add 2% up to 15 AUD to the transfer fee, never above 20 AUD together", async () => {
+  const travel = { ...input, txType: "buy_aud", recipientId: "__edu_exam__", institutionId: "travel", institutionName: "Example Hotel", serviceKind: "travel", paymentLink: "https://hotel.example.com/pay" };
+  for (const [rawAmount, rate, fee] of [[300, { fee_threshold: 500, applied_fee: 10 }, 16], [700, { fee_threshold: 500, applied_fee: 10 }, 14], [5000, { fee_threshold: 500, applied_fee: 10 }, 15],
+    [499, { fee_threshold: 500, applied_fee: 10 }, 19.98], [900, { fee_threshold: 1000, applied_fee: 10 }, 20], [100, { fee_threshold: 1000, applied_fee: 30 }, 20]]) {
+    const h = harness({ rate });
+    const result = await h.actions.createRequestQuote({ ...travel, rawAmount });
+    assert.equal(result.error, undefined);
+    const quote = result.data.snapshot;
+    assert.equal(quote.base_fee_aud, fee, `${rawAmount} AUD`);
+    assert.equal(quote.funding_total, Math.round((rawAmount + fee) * quote.applied_rate));
+    assert.equal(quote.recipient_amount, rawAmount);
+    assert.equal(quote.service_kind, "travel"); assert.equal(quote.recipient_snapshot.institution_id, "travel"); assert.equal(quote.institution_name, "Example Hotel");
+  }
+  // A hotel cannot be sent without its fee, nor the fee attached to an ordinary recipient.
+  for (const patch of [{ serviceKind: undefined }, { recipientId: RECIPIENT }, { serviceKind: "other" }, { institutionName: " " }]) {
+    const h = harness();
+    assert.ok((await h.actions.createRequestQuote({ ...travel, ...patch })).error, JSON.stringify(patch)); assert.equal(h.state.inserts.length, 0);
+  }
+});
+
+test("a refund replaces the transfer fee with 3% up to 50 AUD at the plain buy rate", async () => {
+  const refund = { ...input, serviceKind: "refund" };
+  for (const [rawAmount, fee] of [[200, 6], [1000, 30], [1666.67, 50], [8000, 50]]) {
+    const h = harness({ rate: { fee_threshold: 1000, applied_fee: 10 } });
+    const quote = (await h.actions.createRequestQuote({ ...refund, rawAmount })).data.snapshot;
+    assert.equal(quote.base_fee_aud, fee, `${rawAmount} AUD`);
+    assert.equal(quote.funding_total, rawAmount); assert.equal(quote.recipient_amount, Math.round(Math.round((rawAmount - fee) * 100) / 100 * quote.applied_rate));
+    assert.equal(quote.service_kind, "refund"); assert.equal(quote.institution_name, null);
+  }
+  for (const patch of [{ txType: "buy_aud" }, { recipientId: "__edu_exam__", institutionId: "amc", paymentLink: "https://example.com" }]) {
+    const h = harness();
+    assert.ok((await h.actions.createRequestQuote({ ...refund, ...patch })).error, JSON.stringify(patch)); assert.equal(h.state.inserts.length, 0);
+  }
+  // Only the plain buy rate, whatever the customer's loyalty level.
+  const loyal = harness({ rate: { buy_aud: 180000, sell_aud: 184000, fee_threshold: 1000, applied_fee: 10 }, volume: [{ amount_aud: 70000 }] });
+  const quote = (await loyal.actions.createRequestQuote({ ...refund, rawAmount: 800 })).data.snapshot;
+  assert.deepEqual([quote.base_fee_aud, quote.applied_rate, quote.loyalty_rate_discount, quote.recipient_amount], [24, 180000, 0, 776 * 180000]);
+  const plain = harness();
+  assert.equal("service_kind" in (await plain.actions.createRequestQuote(input)).data.snapshot, false);
 });

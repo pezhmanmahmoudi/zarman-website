@@ -1,3 +1,4 @@
+import { isServiceKind, TRAVEL_INSTITUTION_ID } from "@/lib/service-fees";
 import type { FundingBankDetails, PublicRequestSettings, QuoteInput, RequestMessageInput, RequestMutationInput, RequestRoutes, RequestSettings, TransferRoute } from "./types";
 
 export const DEFAULT_REQUEST_SETTINGS: RequestSettings = {
@@ -112,6 +113,11 @@ export function quoteInputError(input: QuoteInput, settings: RequestSettings): s
   if (input.serviceTier === "priority" && (!settings.priority_enabled || settings.priority_fee_aud <= 0 || settings.priority_capacity < 1)) return "Priority service is currently unavailable. Choose Standard.";
   if (!boundedText(input.sourceOfFunds, 200) || !boundedText(input.reasonForTransfer, 200)) return "Confirm your source of funds and reason for transfer.";
   if (input.promoCode != null && (typeof input.promoCode !== "string" || !/^[a-zA-Z0-9_-]{0,50}$/.test(input.promoCode.trim()))) return "Enter a valid promotion code.";
+  if (input.serviceKind != null && !isServiceKind(input.serviceKind)) return "Choose a supported service.";
+  if (input.serviceKind === "travel" ? input.recipientId !== "__edu_exam__" : input.institutionId === TRAVEL_INSTITUTION_ID) return "Invalid request details.";
+  if (input.serviceKind === "refund") {
+    if (input.txType !== "sell_aud" || input.recipientId === "__edu_exam__") return "A refund is paid out in Toman to one of your saved recipients.";
+  }
   if (input.recipientId === "__edu_exam__") {
     if (!boundedText(input.institutionName, 200)) return "Enter the institution name.";
     if (input.invoiceReference != null && input.invoiceReference !== "" && !boundedText(input.invoiceReference, 200)) return "Invalid invoice reference.";
@@ -196,6 +202,11 @@ export function mutationInputError(input: RequestMutationInput, admin: boolean):
   if (checksPayment && payload.arrival_confirmed !== true) return "Confirm that the money arrived first.";
   if (payload.own_account_id !== undefined && (payload.direct_settlement !== true || input.action !== "finalize_funds" || !isUuid(payload.own_account_id))) return "Choose the account that received the transfer.";
   if (payload.shortfall_account_id !== undefined && (payload.direct_settlement !== true || !["complete", "reconcile_complete"].includes(input.action) || !isUuid(payload.shortfall_account_id))) return "Choose the account we paid the rest from.";
+  const wholeOrCents = (value: unknown) => value === 0 || isMoney(value);
+  if (payload.leg_amounts !== undefined && (!checksPayment || !Array.isArray(payload.leg_amounts) || payload.leg_amounts.length < 1 || payload.leg_amounts.length > 10
+    || payload.leg_amounts.some(item => !item || !isUuid(item.id) || !wholeOrCents(item.amount)) || new Set(payload.leg_amounts.map(item => item.id)).size !== payload.leg_amounts.length
+    || payload.leg_amounts.every(item => item.amount === 0))) return "Enter the amount that arrived in each account.";
+  if (payload.direct_settlement === true && payload.final_recipient_amount !== undefined && (input.action === "complete" || !isMoney(payload.final_recipient_amount))) return "Enter a valid recipient amount.";
   if (input.action === "finalize_funds" && !payload.direct_settlement && (!isMoney(payload.final_funding_total) || !isMoney(payload.final_recipient_amount)
     || !isUuid(payload.receiver_account_id))) return "Enter the final amounts and select the receiving account.";
   if (input.action === "correct_funds") {

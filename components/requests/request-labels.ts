@@ -1,4 +1,5 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
+import type { ServiceKind } from "@/lib/service-fees";
 export type RequestLocale = "en" | "fa";
 
 const statuses: Record<string, [string, string]> = {
@@ -135,3 +136,19 @@ export function requestShortDate(value: string | null | undefined) {
 }
 
 export const isRequestTerminal = (status: string) => ["completed", "cancelled", "rejected", "expired"].includes(status);
+
+const serviceFeeLabels = {
+  travel: ["Transfer and booking fee", "کارمزد انتقال و رزرو"],
+  refund: ["Refund fee", "کارمزد بازپرداخت"],
+} as const;
+
+/** The fee line of a hotel, flight or refund request; an ordinary transfer keeps its own wording. */
+export function feeLabel(kind: ServiceKind | null | undefined, locale: RequestLocale, ordinary: string, included = false): string {
+  if (!kind) return ordinary;
+  return `${serviceFeeLabels[kind][locale === "fa" ? 1 : 0]}${included ? (locale === "fa" ? " (لحاظ‌شده)" : " (included)") : ""}`;
+}
+
+/** The customer pays nothing for a refund, so its amount is never called a payment. */
+export function fundingLabel(kind: ServiceKind | null | undefined, locale: RequestLocale, ordinary: string): string {
+  return kind === "refund" ? (locale === "fa" ? "مبلغ بازپرداخت مؤسسه" : "Refund from the institution") : ordinary;
+}

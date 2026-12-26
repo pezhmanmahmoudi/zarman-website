@@ -13,7 +13,7 @@ import { getRequestJourney } from "@/lib/requests/journey";
 import { RequestQuoteFacts } from "./RequestQuoteFacts";
 import { RequestPaymentInstructions } from "./RequestPaymentInstructions";
 import { RequestBankTiming } from "./RequestBankTiming";
-import { requestDate, requestError, requestMoney } from "./request-labels";
+import { fundingLabel, requestDate, requestError, requestMoney } from "./request-labels";
 import compact from "@/styles/requests/RequestPayment.module.css";
 import type { PaymentAccountAccess } from "@/lib/payments/account-access";
 import { trackSiteEvent } from "@/lib/analytics/track";
@@ -23,7 +23,7 @@ import { trackSiteEvent } from "@/lib/analytics/track";
 type Props = { input: Omit<QuoteInput, "serviceTier">; paymentAccount?: PaymentAccountAccess; disabled: boolean; validationMessage: string | null; onBusyChange?: (busy: boolean) => void; onSubmitted?: (request: ExchangeRequest) => void; onQuoteChange?: (quote: QuoteSnapshot | null) => void };
 
 export function OnlineRequestSubmit({ input, paymentAccount, disabled, validationMessage, onBusyChange, onSubmitted, onQuoteChange }: Props) {
-  const fa = input.locale === "fa";
+  const fa = input.locale === "fa", refund = input.serviceKind === "refund";
   const duration = (minutes: number) => {
     const hours = minutes / 60;
     const number = formatLocalizedNumber(hours, input.locale, { maximumFractionDigits: 2 });
@@ -100,7 +100,7 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
       const result = await submitExchangeRequest({ quoteId: activeQuote.id, commandKey: commandKey.current, paymentAccount });
       if (result.error) setError(result.error);
       else if (result.data) {
-        trackSiteEvent("Transfer request", { type: input.txType, kind: input.paymentLink || input.institutionId ? "institution" : "transfer" });
+        trackSiteEvent("Transfer request", { type: input.txType, kind: input.serviceKind ?? (input.paymentLink || input.institutionId ? "institution" : "transfer") });
         setSaved(result.data);
         onSubmitted?.(result.data);
       }
@@ -115,11 +115,11 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
       <StatusBadge tone={approved ? "success" : "attention"}>{approved ? (fa ? "تأیید شد" : "Approved") : (fa ? "در انتظار تأیید" : "Awaiting approval")}</StatusBadge>
       <div>
         <h2 className="m-0! text-2xl! font-semibold text-[#182027]!">{fa ? "درخواست شما ثبت شد" : "Your request is submitted"}</h2>
-        {!approved && <p className="mb-0 mt-3 text-sm leading-7 text-[#626a76]">{fa ? "پس از تأیید زرمان، مشخصات حساب برای واریز در داشبورد شما نمایش داده می‌شود." : "Once Zarman approves it, the bank details for your payment will appear in your dashboard."}</p>}
+        {!approved && <p className="mb-0 mt-3 text-sm leading-7 text-[#626a76]">{refund ? (fa ? "شما نیازی به واریز ندارید. پس از آن‌که وجه مؤسسه به زرمان برسد، مبلغ را به حساب گیرنده واریز می‌کنیم." : "You do not need to pay anything. Once the institution's money reaches Zarman, we will pay your recipient.") : fa ? "پس از تأیید زرمان، مشخصات حساب برای واریز در داشبورد شما نمایش داده می‌شود." : "Once Zarman approves it, the bank details for your payment will appear in your dashboard."}</p>}
       </div>
       <dl className="m-0 grid w-full grid-cols-1 gap-3 rounded-2xl border border-[#e4ddef] bg-[#f7f3fc] p-4 text-sm sm:grid-cols-3 sm:p-5">
         <div><dt className="text-xs text-[#756782]">{fa ? "کد تراکنش" : "Transaction code"}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]"><bdi dir="ltr" style={{ fontFamily: "var(--font-en-stack)" }}>{saved.reference_code}</bdi></dd></div>
-        <div className="border-t border-[#e4ddef] pt-3 sm:border-t-0 sm:border-s sm:pt-0"><dt className="text-xs text-[#756782]">{fa ? "مبلغ پرداخت" : "You pay"}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]" data-private-value><bdi>{requestMoney(saved.quote.funding_total, saved.quote.funding_currency, input.locale)}</bdi></dd></div>
+        <div className="border-t border-[#e4ddef] pt-3 sm:border-t-0 sm:border-s sm:pt-0"><dt className="text-xs text-[#756782]">{fundingLabel(input.serviceKind, input.locale, fa ? "مبلغ پرداخت" : "You pay")}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]" data-private-value><bdi>{requestMoney(saved.quote.funding_total, saved.quote.funding_currency, input.locale)}</bdi></dd></div>
         <div className="border-t border-[#e4ddef] pt-3 sm:border-t-0 sm:border-s sm:pt-0"><dt className="text-xs text-[#756782]">{fa ? "دریافتی گیرنده" : "Recipient gets"}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]" data-private-value><bdi>{requestMoney(saved.quote.recipient_amount, saved.quote.recipient_currency, input.locale)}</bdi></dd></div>
       </dl>
       <div className="w-full text-start"><RequestPaymentInstructions request={saved} locale={input.locale}/></div>
@@ -142,7 +142,7 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
           <p className="mb-0 mt-3 text-lg font-semibold text-[#182027]">{policy.priority_enabled ? <bdi>+ {requestMoney(policy.priority_fee_aud, "AUD", input.locale)}</bdi> : (fa ? "در حال حاضر غیرفعال" : "Currently Unavailable")}</p><p className="mb-0 mt-2 text-xs leading-5 text-[#626a76]">{fa ? `زمان تقریبی پردازش: ${duration(policy.priority_minutes)}` : `Est. Processing Time: ${duration(policy.priority_minutes)}`}</p>
         </label>
       </fieldset>
-      <RequestBankTiming review locale={input.locale} fundingCurrency={input.txType === "buy_aud" ? "IRT" : "AUD"} australianClearanceMinutes={shownPolicy?.australian_clearance_minutes}/>
+      {!refund && <RequestBankTiming review locale={input.locale} fundingCurrency={input.txType === "buy_aud" ? "IRT" : "AUD"} australianClearanceMinutes={shownPolicy?.australian_clearance_minutes}/>}
       {shownPolicy && <details className={compact.reviewDisclosure}>
         <summary className={compact.reviewTitle}><span className={compact.reviewTitleContent}><DashboardLottieScene name="announcement" size={40}/><span>{fa ? "ساعات کاری سرویس" : "Service Business Hours"}</span></span><ChevronDown className={compact.reviewChevron} size={18} aria-hidden="true"/></summary>
         <div className={compact.reviewBody}>

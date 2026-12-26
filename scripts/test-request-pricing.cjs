@@ -193,3 +193,25 @@ test("Toman entry reaches the final quote unchanged and the dashboard summary ad
     h.cleanup();
   } finally { global.requestAnimationFrame = frameBefore; }
 });
+
+test("hotel, flight and refund fees hold in both directions and never move the customer's fixed Toman side", () => {
+  const { requestFeeAud } = h.load("lib/service-fees.ts");
+  const live = { ...config, fee_threshold: 1000, applied_fee: 10 };
+  for (const [amount, kind, fee] of [[100, "travel", 12], [499.99, "travel", 20], [750, "travel", 20], [999.99, "travel", 20], [1000, "travel", 15], [20000, "travel", 15],
+    [100, "refund", 3], [1000, "refund", 30], [1666.66, "refund", 50], [9000, "refund", 50], [0, "refund", 0], [100, null, 10], [1000, null, 0]]) {
+    assert.equal(requestFeeAud(amount, live, kind), fee, `${kind} ${amount}`);
+  }
+  assert.equal(requestFeeAud(100, { ...live, applied_fee: 30 }, "travel"), 20);
+  let checked = 0;
+  for (const serviceKind of ["travel", "refund"]) for (const txType of ["buy_aud", "sell_aud"]) for (const rate of [104321, 182600.123456]) for (let amount = 9_000_000; amount < 400_000_000; amount += 7_654_321) {
+    let q;
+    try { q = money({ amount, rate, txType, serviceKind, config: live }); }
+    // Only the step where the ordinary fee stops may have no matching AUD amount.
+    catch (error) { assert.match(error.message, /threshold/); assert.equal(serviceKind, "travel"); continue; }
+    checked += 1;
+    assert.equal(txType === "buy_aud" ? q.fundingTotal : q.recipientAmount, amount);
+    const rule = requestFeeAud(q.rawAmountAud, live, serviceKind);
+    assert.ok(q.baseFeeAud <= rule && rule - q.baseFeeAud < 0.0101, `${amount} ${rule} ${q.baseFeeAud}`);
+  }
+  assert.ok(checked > 350);
+});

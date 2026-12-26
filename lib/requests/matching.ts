@@ -50,6 +50,8 @@ export type MatchOption = MatchPlan & { counterparts: MatchSource[] };
 
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const aud = (value: number) => Math.round(value * 100) / 100;
+/** Whole Toman, or AUD to the cent. */
+export const exactAmount = (value: number, currency: "AUD" | "IRT") => currency === "IRT" ? Math.round(value) : aud(value);
 
 /** The account another customer is shown: holder name, bank and numbers only. */
 export function recipientAccountForMatch(request: Pick<ExchangeRequest, "quote">): FundingBankDetails {
@@ -109,8 +111,7 @@ export function isInternational(request: Pick<MatchSource, "quote">) {
 
 /** What the recipient still has to get, after transfers from other customers. */
 export function recipientRemaining(request: MatchSource) {
-  const left = Number(request.quote.recipient_amount) - Number(request.directPaid || 0);
-  return Math.max(0, request.quote.recipient_currency === "IRT" ? Math.round(left) : aud(left));
+  return Math.max(0, exactAmount(Number(request.quote.recipient_amount) - Number(request.directPaid || 0), request.quote.recipient_currency));
 }
 
 /** Why a request cannot be matched, or null. Membership of an earlier match is checked by the caller. */
@@ -120,6 +121,7 @@ export function matchIneligibility(request: MatchSource, role: "anchor" | "count
   if (international && (role === "counterpart" || q.funding_currency !== "IRT")) return "International payments are paid out by us only.";
   if ((request.service_tier ?? q.service_tier) !== "standard" || Number(q.priority_fee_aud || 0) > 0) return "Express requests are not matched.";
   const received = role === "counterpart" && isPrefunded(request);
+  if (!received && q.service_kind === "refund") return "The institution pays this refund to us, so it cannot pay another customer's recipient.";
   if (received && recipientRemaining(request) <= 0) return "Other customers already pay this recipient.";
   if (!received) {
     if (request.status && !["submitted", "under_review", "action_required"].includes(request.status)) return "Only requests waiting for approval can be matched.";
@@ -139,52 +141,131 @@ export function matchIneligibility(request: MatchSource, role: "anchor" | "count
   return null;
 }
 
-/** Same rule as the database: counterparts in order, each covers as much as it can. */
-export function computeMatchLegs(anchor: MatchSource, counterparts: MatchSource[]): MatchPlan & { valid: boolean } {
+/** What one request brings to a match. Sent to the admin page, so amounts can be edited there with the same rule. */
+export type MatchSide = {
+  id: string; userId: string; reference: string; prefunded: boolean; international: boolean; rate: number;
+  funding: number; fundingCurrency: "AUD" | "IRT"; remaining: number; recipientCurrency: "AUD" | "IRT";
+  /** Where the recipient is paid, and where this customer pays us. */
+  account: FundingBankDetails; ourAccount: FundingBankDetails;
+};
+/** The most one customer pays to one recipient, when the admin entered less than possible. */
+export type MatchLimit = { payerRequestId: string; payeeRequestId: string; amount: number };
+
+export function matchSide(request: MatchSource): MatchSide {
+  const q = request.quote;
+  return { id: request.id, userId: request.user_id, reference: request.reference_code, prefunded: isPrefunded(request), international: isInternational(request),
+    rate: Number(q.applied_rate) || 0, funding: exactAmount(Number(q.funding_total), q.funding_currency), fundingCurrency: q.funding_currency,
+    remaining: recipientRemaining(request), recipientCurrency: q.recipient_currency, account: recipientAccountForMatch(request), ourAccount: request.payment_details ?? {} };
+}
+
+export function computeMatchLegs(anchor: MatchSource, counterparts: MatchSource[], limits: MatchLimit[] = []) {
+  return planMatch([anchor, ...counterparts].map(matchSide), limits);
+}
+
+/**
+ * Same rule as the database: counterparts in order, each covers as much as it can. An
+ * amount the admin lowered moves to the next recipient, and then to our own account.
+ */
+export function planMatch([anchor, ...counterparts]: MatchSide[], limits: MatchLimit[] = []): MatchPlan & { valid: boolean } {
   const legs: MatchLeg[] = [];
-  const paid = anchor.quote.funding_currency, back = anchor.quote.recipient_currency;
-  const exact = (value: number, currency: "AUD" | "IRT") => currency === "IRT" ? Math.round(value) : aud(value);
-  let pays = exact(Number(anchor.quote.funding_total), paid);
-  let needs = recipientRemaining(anchor);
+  const paid = anchor.fundingCurrency, back = anchor.recipientCurrency;
+  const limit = (payer: string, payee: string) => Math.min(...limits.filter(item => item.payerRequestId === payer && item.payeeRequestId === payee).map(item => item.amount));
+  let pays = anchor.funding;
+  let needs = anchor.remaining;
   let valid = counterparts.length > 0 && counterparts.length <= MAX_MATCH_COUNTERPARTS;
   const ownIn = { AUD: 0, IRT: 0 }, shortfall = { AUD: 0, IRT: 0 };
   const shortfallByRequest: Record<string, number> = {};
   const transfersByRequest: Record<string, number> = { [anchor.id]: 0 };
   const paidAccounts = new Set<string>();
   for (const counterpart of counterparts) {
-    const waiting = recipientRemaining(counterpart);
-    const funding = exact(Number(counterpart.quote.funding_total), back);
-    const prefunded = isPrefunded(counterpart);
+    const waiting = counterpart.remaining;
+    const funding = exactAmount(counterpart.funding, back);
+    const prefunded = counterpart.prefunded;
     // Nobody else can pay an institution, so an unpaid AUD payer has nothing to pay here.
-    if (!prefunded && isInternational(anchor)) valid = false;
-    const directLeg = Math.min(pays, waiting);
-    const backLeg = prefunded ? 0 : exact(Math.min(needs, funding), back);
-    if (directLeg <= 0 || (backLeg <= 0 && !prefunded) || counterpart.user_id === anchor.user_id || counterpart.quote.funding_currency === paid) valid = false;
-    pays = exact(pays - directLeg, paid); needs = exact(needs - backLeg, back);
+    if (!prefunded && anchor.international) valid = false;
+    const directLeg = Math.min(pays, waiting, limit(anchor.id, counterpart.id));
+    const backLeg = prefunded ? 0 : exactAmount(Math.min(needs, funding, limit(counterpart.id, anchor.id)), back);
+    if (directLeg <= 0 || (backLeg <= 0 && !prefunded) || counterpart.userId === anchor.userId || counterpart.fundingCurrency === paid) valid = false;
+    pays = exactAmount(pays - directLeg, paid); needs = exactAmount(needs - backLeg, back);
     transfersByRequest[counterpart.id] = 0;
     if (directLeg > 0) {
       legs.push({ payerRequestId: anchor.id, payeeRequestId: counterpart.id, currency: paid, amount: directLeg });
-      const key = accountKey(recipientAccountForMatch(counterpart)) ?? counterpart.id;
+      const key = accountKey(counterpart.account) ?? counterpart.id;
       if (!paidAccounts.has(key)) { paidAccounts.add(key); transfersByRequest[anchor.id] += 1; }
     }
     if (backLeg > 0) { legs.push({ payerRequestId: counterpart.id, payeeRequestId: anchor.id, currency: back, amount: backLeg }); transfersByRequest[counterpart.id] += 1; }
-    const rest = prefunded ? 0 : exact(funding - backLeg, back);
-    if (rest > 0) { legs.push({ payerRequestId: counterpart.id, payeeRequestId: null, currency: back, amount: rest }); transfersByRequest[counterpart.id] += 1; ownIn[back] = exact(ownIn[back] + rest, back); }
-    shortfallByRequest[counterpart.id] = exact(waiting - directLeg, paid);
-    shortfall[paid] = exact(shortfall[paid] + shortfallByRequest[counterpart.id], paid);
+    const rest = prefunded ? 0 : exactAmount(funding - backLeg, back);
+    if (rest > 0) { legs.push({ payerRequestId: counterpart.id, payeeRequestId: null, currency: back, amount: rest }); transfersByRequest[counterpart.id] += 1; ownIn[back] = exactAmount(ownIn[back] + rest, back); }
+    shortfallByRequest[counterpart.id] = exactAmount(waiting - directLeg, paid);
+    shortfall[paid] = exactAmount(shortfall[paid] + shortfallByRequest[counterpart.id], paid);
   }
   if (pays > 0) { legs.push({ payerRequestId: anchor.id, payeeRequestId: null, currency: paid, amount: pays }); transfersByRequest[anchor.id] += 1; ownIn[paid] = pays; }
   // The database counts one account per request, also when two requests share a recipient.
   if (legs.filter(leg => leg.payerRequestId === anchor.id).length > MAX_ACCOUNTS_PER_PAYER) valid = false;
   shortfallByRequest[anchor.id] = needs;
   shortfall[back] = needs;
-  const rate = Number(anchor.quote.applied_rate) || 0;
   const counts = Object.values(transfersByRequest);
   const transfers = counts.reduce((sum, count) => sum + count, 0);
   // Everyone who still has to pay makes one transfer anyway; only the rest is caused by the match.
   const extraTransfers = transfers - counts.filter(count => count > 0).length;
   return { legs, valid, transfersByRequest, transfers, extraTransfers, ownIn, shortfall, shortfallByRequest,
-    ourMoneyToman: Math.round(ownIn.IRT + shortfall.IRT + (ownIn.AUD + shortfall.AUD) * rate) };
+    ourMoneyToman: Math.round(ownIn.IRT + shortfall.IRT + (ownIn.AUD + shortfall.AUD) * anchor.rate) };
+}
+
+/** One transfer to a recipient, by the requests it pays. The admin's amounts are kept under this key. */
+export const transferKey = (payerRequestId: string, payeeRequestIds: string[]) => `${payerRequestId}>${payeeRequestIds.join("+")}`;
+const validAmount = (value: number, currency: "AUD" | "IRT") => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER / 100 && exactAmount(value, currency) === value;
+
+export type EditedMatch = {
+  plan: MatchPlan & { valid: boolean }; limits: MatchLimit[];
+  /** The most each account can get, and why an entered amount cannot be used. */
+  maximum: Record<string, number>; issues: Record<string, "invalid" | "too_much" | "leaves_one_out">;
+  /** The customer who pays first would be shown more accounts than allowed. */
+  tooManyAccounts: boolean;
+};
+
+/**
+ * The transfers of a match with the admin's own amounts (Pezhman, 26 Dec 2026). Every
+ * account starts at the most it can get; the admin can only lower it.
+ */
+export function editMatch(sides: MatchSide[], entered: Record<string, string>): EditedMatch {
+  const byId = new Map(sides.map(side => [side.id, side]));
+  const limits: MatchLimit[] = [], maximum: EditedMatch["maximum"] = {}, issues: EditedMatch["issues"] = {};
+  const directGroups = (plan: MatchPlan, payer: string) => sameAccountGroups(plan.legs.filter(leg => leg.payerRequestId === payer && leg.payeeRequestId)
+    .map(leg => ({ ...leg, account: byId.get(leg.payeeRequestId!)!.account })), () => true);
+  const base = planMatch(sides);
+  for (const side of sides) for (const { payees } of directGroups(base, side.id).map(group => ({ payees: group.map(leg => leg.payeeRequestId!) }))) {
+    const key = transferKey(side.id, payees);
+    const now = planMatch(sides, limits).legs.filter(leg => leg.payerRequestId === side.id && !!leg.payeeRequestId && payees.includes(leg.payeeRequestId));
+    const currency = side.fundingCurrency;
+    maximum[key] = exactAmount(now.reduce((sum, leg) => sum + leg.amount, 0), currency);
+    if (entered[key] === undefined) continue;
+    const amount = Number(entered[key]);
+    if (!entered[key].trim() || !validAmount(amount, currency) || amount <= 0) { issues[key] = "invalid"; continue; }
+    if (amount > maximum[key]) { issues[key] = "too_much"; continue; }
+    // Two requests with one recipient: the last one gets less first, and none may drop out.
+    let cut = exactAmount(maximum[key] - amount, currency);
+    const lowered: MatchLimit[] = [];
+    for (const leg of [...now].reverse()) {
+      const part = Math.min(cut, leg.amount);
+      if (part > 0) lowered.push({ payerRequestId: side.id, payeeRequestId: leg.payeeRequestId!, amount: exactAmount(leg.amount - part, currency) });
+      cut = exactAmount(cut - part, currency);
+    }
+    if (lowered.some(item => item.amount <= 0)) { issues[key] = "leaves_one_out"; continue; }
+    limits.push(...lowered);
+  }
+  const plan = planMatch(sides, limits);
+  return { plan, limits, maximum, issues, tooManyAccounts: plan.legs.filter(leg => leg.payerRequestId === sides[0]?.id).length > MAX_ACCOUNTS_PER_PAYER };
+}
+
+/** What arrived in one transfer, shared between the requests it pays: in order, and any extra goes to the last. */
+export function splitReceived<T extends { id: string; amount: number }>(legs: T[], received: number, currency: "AUD" | "IRT"): Array<{ id: string; amount: number }> {
+  let left = received;
+  return legs.map((leg, index) => {
+    const amount = index === legs.length - 1 ? left : Math.min(left, leg.amount);
+    left = exactAmount(left - amount, currency);
+    return { id: leg.id, amount };
+  });
 }
 
 function* orderedSubsets<T>(items: T[], size: number): Generator<T[]> {

@@ -16,7 +16,7 @@ function compile(file, imports = {}) {
   return output.exports;
 }
 const pricing = compile("lib/pricing.ts");
-const { calculateQuoteMoney } = compile("lib/requests/quote-money.ts", { "@/lib/pricing": pricing });
+const { calculateQuoteMoney } = compile("lib/requests/quote-money.ts", { "@/lib/service-fees": compile("lib/service-fees.ts", { "@/lib/pricing": pricing, "@/lib/numbers": compile("lib/numbers.ts") }) });
 const ADMIN = "00000000-0000-4000-8000-000000000003", CUSTOMER = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002";
 const RECIPIENT = "20000000-0000-4000-8000-000000000001";
 const AUD = "10000000-0000-4000-8000-000000000001", IRT = "10000000-0000-4000-8000-000000000002";
@@ -27,8 +27,8 @@ const rpc = async (sql, args) => (await one(sql, args)).result;
 async function rejected(work, pattern) {
   await db.exec("SAVEPOINT rejected_command"); await assert.rejects(work, pattern); await db.exec("ROLLBACK TO SAVEPOINT rejected_command");
 }
-async function submit({ currency = "IRT", amount = 870000000, rate = 182600, txType = "buy_aud", priority = 0, legacy = false, education = false, fee = 30 } = {}) {
-  const money = calculateQuoteMoney({ currency, amount, rate, txType, config: { ...config, applied_fee: fee }, priorityFeeAud: priority });
+async function submit({ currency = "IRT", amount = 870000000, rate = 182600, txType = "buy_aud", priority = 0, legacy = false, education = false, fee = 30, serviceKind = null } = {}) {
+  const money = calculateQuoteMoney({ currency, amount, rate, txType, config: { ...config, applied_fee: fee }, priorityFeeAud: priority, serviceKind });
   const policy = await one("SELECT version,settings FROM exchange_request_settings WHERE id");
   const recipient = await one("SELECT * FROM recipients WHERE id=$1", [RECIPIENT]);
   const q = { raw_amount_aud: money.rawAmountAud, equivalent_toman: money.equivalentToman, applied_rate: rate, base_fee_aud: money.baseFeeAud,
@@ -40,6 +40,7 @@ async function submit({ currency = "IRT", amount = 870000000, rate = 182600, txT
     recipient_id: RECIPIENT, recipient_snapshot: recipient, sender_snapshot: { name: "Synthetic Customer" },
     policy_version: policy.version, policy_snapshot: policy.settings, loyalty_discount: 1234, discount_amount: 500, promo_code: null };
   if (education) Object.assign(q, { recipient_id: null, recipient_snapshot: { institution_name: "Synthetic School" }, institution_name: "Synthetic School", payment_link: "https://example.invalid/invoice", invoice_reference: null });
+  if (serviceKind) q.service_kind = serviceKind;
   if (!legacy) Object.assign(q, { locked_amount_currency: currency, locked_amount_value: amount, rounding_adjustment_toman: money.roundingAdjustmentToman });
   const quote = await one("INSERT INTO exchange_request_quotes(user_id,snapshot,expires_at) VALUES($1,$2,now()+interval '1 hour') RETURNING id", [CUSTOMER, q]);
   return rpc("SELECT submit_exchange_request($1,$2,$3) AS result", [CUSTOMER, quote.id, randomUUID()]);
@@ -730,4 +731,15 @@ test("final amounts: a legacy revised quote needs only the admin final confirmat
   const ready = await finalizeFunds(r, 637000000, 3500);
   assert.equal(ready.status, "ready"); assert.equal(ready.pricing_pending_acceptance, false);
   assert.ok(ready.payment_approved_at); assert.equal(ready.customer_action_required, null);
+});
+
+test("requests with a hotel, flight or refund fee are accepted with their exact amounts", async () => {
+  for (const [serviceKind, txType] of [["travel", "buy_aud"], ["refund", "sell_aud"]]) for (const [currency, amount] of [["AUD", 731.37], ["IRT", 154321987]]) {
+    const request = await submit({ currency, amount, txType, fee: 10, serviceKind, education: true });
+    const fee = Number(request.quote.base_fee_aud), raw = Number(request.quote.raw_amount_aud);
+    assert.ok(fee > 0); assert.equal(request.quote.service_kind, serviceKind);
+    const row = await one("SELECT amount_aud, equivalent_toman FROM transactions WHERE id=$1", [request.transaction_id]);
+    assert.equal(Number(row.amount_aud), raw);
+    assert.equal(Number(row.equivalent_toman), Number(request.quote.equivalent_toman));
+  }
 });

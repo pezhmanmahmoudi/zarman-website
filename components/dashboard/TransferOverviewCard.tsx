@@ -9,7 +9,7 @@ import { dashboardPalette, dashboardStageTones } from "@/lib/dashboard/palette";
 import { journeyPresentation } from "@/lib/dashboard/journey-presentation";
 import { requestMilestones } from "@/lib/requests/journey";
 import type { ExchangeRequest, RequestEvent, RequestLocale } from "@/lib/requests/types";
-import { requestDate, requestMoney } from "@/components/requests/request-labels";
+import { fundingLabel, requestDate, requestMoney } from "@/components/requests/request-labels";
 import { RequestJourneyStepper } from "@/components/requests/RequestJourneyStepper";
 import TransferBrandMotif from "./TransferBrandMotif";
 import { DashboardMotionIcon } from "./DashboardMotionIcon";
@@ -86,14 +86,14 @@ export function TransferOverviewCard({ request = null, locale, loading = false, 
             </div>
             <div className={styles.summary}>
               <dl className={styles.amounts}>
-                <TransferAmount label={text("You send", "شما می‌فرستید")} amount={request.quote.funding_total} currency={request.quote.funding_currency} locale={locale} motionEnabled={animate} />
+                <TransferAmount label={fundingLabel(request.quote.service_kind, locale, text("You send", "شما می‌فرستید"))} amount={request.quote.funding_total} currency={request.quote.funding_currency} locale={locale} motionEnabled={animate} />
                 <TransferAmount label={text("Recipient gets", "گیرنده دریافت می‌کند")} amount={request.quote.recipient_amount} currency={request.quote.recipient_currency} locale={locale} motionEnabled={animate} />
               </dl>
               <p className={styles.recipient}>{text("To", "به")} <bdi className="font-medium text-[#25213e]" data-private-value>{typeof recipientName === "string" ? recipientName : text("your recipient", "گیرنده شما")}</bdi></p>
             </div>
             <div className="bg-white/85">
               <div className={styles.progressHeader}><h3>{text("Transfer progress", "مراحل انتقال")}</h3></div>
-              <RequestJourneyStepper milestones={requestMilestones(request, events)} stage={journey.stage} locale={locale} actorLabel={journey.actorLabel} motionEnabled={animate} />
+              <RequestJourneyStepper milestones={requestMilestones(request, events)} stage={journey.milestoneIndex} locale={locale} actorLabel={journey.actorLabel} motionEnabled={animate} />
               {!journey.closed && request.ready_at && request.handling_due_at && journey.stage === 3 && <p className="m-0 border-t border-[#e8e4f1] px-6 py-3 text-xs leading-relaxed text-[#66617a] sm:px-8">{text("Handling target: ", "مهلت رسیدگی: ")}<bdi dir="ltr">{requestDate(request.handling_due_at, locale)}</bdi> {text("(Sydney)", "(سیدنی)")}</p>}
             </div>
           </> : <div className={styles.emptyHero} aria-busy={loading} style={{ background: `radial-gradient(ellipse at 100% 0%, ${palette.soft}, transparent 80%)` }}>

@@ -47,9 +47,11 @@ test("recipient rows are bilingual, destination-scoped, masked and explicitly si
       assert.equal(elements(p.render(), n => String(n.props.className).includes("selectionMark")).length, 1);
       assert.ok(radios.every(n => String(n.props.className).includes("choiceInput")));
       const self = elements(tree, n => n.type === "button" && n.props.onClick === p.props.onAddSelf)[0];
-      assert.match(self.props.className, /_self/);
-      assert.equal(elements(self, n => String(n.props.className).includes("addMark") && n.props["aria-hidden"] === "true").length, 1);
-      assert.ok(renderToStaticMarkup(self).includes(locale === "fa" ? "افزودن حساب من در استرالیا" : "Add my account in Australia"));
+      // Beside "Add recipient", but never dressed like it, and it names the country.
+      assert.match(self.props.className, /_addSelf/);
+      assert.match(renderToStaticMarkup(self), locale === "fa" ? /حساب شخصی من.*در استرالیا/ : /My own account.*in Australia/);
+      const actions = elements(tree, n => String(n.props.className).includes("addActions"))[0];
+      assert.equal(elements(actions, n => n.type === "button").length, 2);
       assert.equal(elements(tree, n => n.type === "select").length, 0);
     } finally { p.h.cleanup(); }
   }
@@ -132,7 +134,7 @@ test("add-recipient uses the primary button below search; institution form uses 
     assert.match(html, /bg-\[#635bff\]/);
     const css = [...p.h.css.values()].join("\n");
     assert.match(css, /_toolbar\{display:flex;flex-direction:column/);
-    assert.match(css, /_addRecipient\{align-self:center/);
+    assert.match(css, /_addActions\{display:grid;grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   } finally { p.h.cleanup(); }
   for (const locale of ["en", "fa"]) {
     const h = dashboardHarness({ locale });
@@ -163,6 +165,142 @@ test("add-recipient uses the primary button below search; institution form uses 
       for (const link of ["http://example.com/pay", "https://user:secret@example.com/pay", "https://example.com/?password=secret", "https://example.com/#pwd=secret", "not a URL"]) assert.equal(isInstitutionPaymentLink(link), false);
     } finally { h.cleanup(); }
   }
+});
+
+test("hotel and flight name the seller instead of choosing from the list", () => {
+  for (const locale of ["en", "fa"]) {
+    const h = dashboardHarness({ locale });
+    try {
+      const { InstitutionPaymentFields } = h.load("components/dashboard/InstitutionPaymentFields.tsx");
+      const tree = h.render(InstitutionPaymentFields, { locale, travel: true, institutionId: "", paymentLink: "", companyName: "", username: "", password: "", disabled: false,
+        onInstitutionChange() {}, onPaymentLinkChange() {}, onCompanyNameChange() {}, onUsernameChange() {}, onPasswordChange() {} });
+      assert.equal(elements(tree, n => n.type === "input" && n.props.type === "radio").length, 0);
+      assert.equal(elements(tree, n => n.props.id === "request-institution")[0].type, "input");
+      assert.ok(renderToStaticMarkup(tree).includes(locale === "fa" ? "نام هتل، شرکت هواپیمایی یا سایت رزرو" : "Hotel, airline or booking site"));
+    } finally { h.cleanup(); }
+  }
+});
+
+test("refund and hotel & flight sit under the amount: optional, one at a time, and a closed direction disables its own", () => {
+  for (const locale of ["en", "fa"]) {
+    const h = dashboardHarness({ locale });
+    try {
+      const { TransferServiceOptions, SERVICE_ROUTE } = h.load("components/dashboard/TransferServiceOptions.tsx");
+      const chosen = [], onChange = service => chosen.push(service);
+      const buttons = props => elements(h.render(TransferServiceOptions, { locale, onChange, ...props }), n => n.type === "button");
+      const [refund, travel] = buttons({ value: null, closed: ["refund"] });
+      assert.deepEqual([refund, travel].map(n => [n.props["data-service"], n.props["aria-pressed"], n.props.disabled]), [["refund", false, true], ["travel", false, false]]);
+      assert.ok(renderToStaticMarkup(refund).includes(locale === "fa" ? "فعلاً در دسترس نیست" : "Not available right now"));
+      travel.props.onClick(); buttons({ value: "travel" })[1].props.onClick();
+      assert.deepEqual(chosen, ["travel", null], "pressing the chosen one again clears it");
+      assert.deepEqual({ ...SERVICE_ROUTE }, { refund: "sell_aud", travel: "buy_aud" });
+    } finally { h.cleanup(); }
+  }
+});
+
+function requestForm({ locale = "fa", amount = "750", threshold = 1000, loyalty = 0 } = {}) {
+  const OnlineRequestSubmit = () => null;
+  const h = dashboardHarness({ locale, mocks: {
+    "@/components/ui/SelectBox/SelectBox": { SelectBox: () => null },
+    "@/components/requests/OnlineRequestSubmit": { OnlineRequestSubmit },
+    "@/components/dashboard/RecipientModal": { RecipientModal: () => null },
+    "@/app/actions/transaction.actions": { getRecipients: async () => ({ data: accounts }) },
+    "@/context/FinanceConfigContext": { useFinanceConfig: () => ({ fee_threshold: threshold, applied_fee: 10 }) },
+    "@/lib/supabase": { supabase: { from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, single: async () => ({ data: { market_active: true } }) }) } },
+  } });
+  const { DashboardRequestHub } = h.load("components/dashboard/DashboardRequestHub.tsx");
+  const load = (file, name) => h.load(`components/dashboard/${file}.tsx`)[name];
+  const types = { submit: OnlineRequestSubmit, picker: load("TransferRecipientPicker", "TransferRecipientPicker"), services: load("TransferServiceOptions", "TransferServiceOptions"),
+    institution: load("InstitutionPaymentFields", "InstitutionPaymentFields") };
+  const props = { isApproved: true, txType: "buy_aud", setTxType(value) { props.txType = value; }, amountStr: amount, setAmountStr(value) { props.amountStr = value; }, loyaltyBonus: loyalty, tailoredRate: 100000 + loyalty, baseRate: 100000, profile: { id: "owner" } };
+  const render = () => h.render(DashboardRequestHub, props);
+  const find = predicate => elements(render(), predicate);
+  const button = name => find(n => n.type === "button" && String(n.props.className).split(" ").includes(name))[0];
+  return { h, props, types, render, find,
+    settle: async () => { for (let i = 0; i < 5; i += 1) { render(); h.effects(); await tick(); } },
+    one: name => find(n => n.type === types[name])[0]?.props,
+    next: () => button("wizardNext").props.onClick(), back: () => button("wizardBack").props.onClick(), nextLabel: () => button("wizardNext").props.children,
+    summary: () => renderToStaticMarkup(find(n => "data-transfer-summary" in n.props)[0]),
+    form: () => renderToStaticMarkup(find(n => "data-transfer-form" in n.props)[0]),
+    toman: () => find(n => n.props.id === "request-amount-toman")[0] };
+}
+
+test("without either service the first step is the ordinary transfer", async () => {
+  const f = requestForm();
+  const previous = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
+  try {
+    await f.settle();
+    assert.equal(f.one("services").value, null);
+    assert.equal(f.find(n => n.props.role === "group" && n.props["aria-pressed"] === undefined).length > 0, true);
+    assert.match(f.form(), /مبلغ انتقال را مشخص کنید/); assert.equal(f.toman().type, "input"); assert.equal(f.toman().props.readOnly, false);
+    assert.equal(f.nextLabel(), "مرحله بعد: اطلاعات گیرنده");
+    f.next(); await f.settle();
+    assert.equal(f.one("picker").accountsOnly, false); assert.equal(f.one("institution"), undefined);
+    f.one("picker").onSelect("__edu_exam__"); await f.settle();
+    assert.ok(f.one("picker")); assert.equal(f.one("institution").travel, false);
+  } finally { global.requestAnimationFrame = previous; f.h.cleanup(); }
+});
+
+test("a hotel or flight shows its whole price with the fee before the booking details, never above 20 dollars", async () => {
+  const f = requestForm();
+  const previous = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
+  try {
+    await f.settle();
+    f.props.txType = "sell_aud"; await f.settle();
+    f.one("services").onChange("travel"); await f.settle();
+    assert.equal(f.props.txType, "buy_aud"); assert.equal(f.one("services").value, "travel");
+    // 2% of 750 is 15, and with the 10 dollar transfer fee the total stops at 20.
+    assert.equal(f.toman().props.value, "۷۷٬۰۰۰٬۰۰۰");
+    assert.match(f.summary(), /کارمزد انتقال و رزرو/); assert.match(f.summary(), /۲۰/);
+    assert.match(f.form(), /۲ درصد مبلغ و حداکثر ۱۵ دلار/); assert.match(f.form(), /کمتر از ۱٬۰۰۰ دلار/); assert.match(f.form(), /۲۰ دلار بیشتر نمی‌شود/);
+    const before = f.summary();
+    f.next(); await f.settle();
+    assert.equal(f.summary(), before, "the amount does not change after the first step");
+    assert.equal(f.one("picker"), undefined); assert.equal(f.one("institution").travel, true); assert.match(f.form(), /اطلاعات رزرو را وارد کنید/);
+    f.next(); await f.settle();
+    assert.deepEqual(Object.keys(f.one("institution").errors).sort(), ["companyName", "paymentLink"]);
+    f.one("institution").onCompanyNameChange("Example Hotel"); f.one("institution").onPaymentLinkChange("https://hotel.example.com/pay");
+    f.next(); await f.settle();
+    assert.equal(f.summary(), before);
+    const { input } = f.one("submit");
+    assert.deepEqual([input.recipientId, input.institutionId, input.serviceKind, input.institutionName, input.reasonForTransfer, input.txType, input.amountCurrency, input.amountValue],
+      ["__edu_exam__", "travel", "travel", "Example Hotel", "Travel expenses", "buy_aud", "AUD", 750]);
+    f.back(); await f.settle(); f.back(); await f.settle();
+    // The Toman box still works both ways: 77,000,000 is the same 750 dollar booking.
+    f.toman().props.onChange({ target: { value: "77000000", selectionStart: 8 } }); await f.settle();
+    assert.equal(f.props.amountStr, "۷۵۰");
+    f.one("services").onChange(null); await f.settle();
+    assert.equal(f.one("services").value, null); assert.doesNotMatch(f.summary(), /رزرو/);
+  } finally { global.requestAnimationFrame = previous; f.h.cleanup(); }
+});
+
+test("a refund asks only for the whole amount: 3% comes off, the rest at the plain buy rate, then the account in Iran", async () => {
+  const f = requestForm({ loyalty: 500, amount: "2000" });
+  const previous = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
+  try {
+    await f.settle();
+    const fields = () => f.find(n => n.type === "input").map(n => n.props.id);
+    const ordinary = fields();
+    f.one("services").onChange("refund"); await f.settle();
+    assert.equal(f.props.txType, "sell_aud"); assert.deepEqual(fields().sort(), ordinary.sort(), "nothing more to fill in");
+    assert.match(f.summary(), /کارمزد بازپرداخت/); assert.match(f.summary(), /۵۰/); // 3% of 2,000 stops at 50
+    assert.equal(f.toman().props.value, "۱۹۵٬۰۰۰٬۰۰۰");
+    f.props.amountStr = "۸۰۰"; await f.settle();
+    assert.equal(f.toman().props.value, "۷۷٬۶۰۰٬۰۰۰", "800 less 24, at 100,000 and not the loyalty rate"); assert.equal(f.toman().props.readOnly, true);
+    assert.match(f.form(), /مابقی مبلغ با نرخ خرید دلار در زمان ثبت درخواست/);
+    f.next(); await f.settle();
+    assert.equal(f.one("picker").accountsOnly, true);
+    f.one("picker").onSelect("iran"); f.next(); await f.settle();
+    const { input, validationMessage } = f.one("submit");
+    assert.equal(validationMessage, null);
+    assert.deepEqual([input.serviceKind, input.recipientId, input.institutionId, input.txType, input.sourceOfFunds, input.amountCurrency, input.amountValue],
+      ["refund", "iran", undefined, "sell_aud", "Refund from an institution", "AUD", 800]);
+    assert.doesNotMatch(f.form(), /انتقال دهید|کد تخفیف/);
+    f.back(); await f.settle(); f.back(); await f.settle();
+    // The other direction, chosen by the customer or because this one closed, ends the refund.
+    f.props.txType = "buy_aud"; await f.settle();
+    assert.equal(f.one("services").value, null); assert.equal(f.toman().props.readOnly, false);
+  } finally { global.requestAnimationFrame = previous; f.h.cleanup(); }
 });
 
 test("transfer preserves explicit choice, validates destination, creates accounts and requires education details", async () => {

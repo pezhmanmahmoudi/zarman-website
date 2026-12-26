@@ -97,7 +97,7 @@ export default async function ServicesPage({
               <span className={styles.factIcon}><Building2 size={24} strokeWidth={1.8} aria-hidden="true" /></span>
               <span>
                 <small>{isEn ? "Service range" : "دامنه خدمات"}</small>
-                <strong>{isEn ? "4 specialised services" : "۴ خدمت تخصصی"}</strong>
+                <strong>{isEn ? `${localeServices.length} specialised services` : `${localeServices.length.toLocaleString("fa-IR")} خدمت تخصصی`}</strong>
               </span>
             </div>
             <div>

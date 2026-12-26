@@ -28,6 +28,7 @@
 .amountLabel{font-size:13px;font-weight:500;line-height:1.8;color:#625570}
 .amountControl{display:flex;align-items:center;gap:12px;min-width:0}
 .amountInput{width:100%;min-width:0;min-height:44px;padding:0;border:0;background:transparent;color:#302346;font:inherit;font-size:clamp(24px,3cqi,30px);font-weight:600;line-height:1.5;text-align:start;outline:none;font-variant-numeric:tabular-nums}
+.amountField[data-calculated]{border-color:transparent;background:#f3eefb}
 .amountInput::placeholder{color:#a49aaa}
 .form .amountInput[data-amount-input]{font-size:clamp(22px,4cqi,28px)!important;font-weight:600}
 .currency{flex-shrink:0;color:#756782;font-size:14px;font-weight:500;unicode-bidi:isolate;white-space:nowrap}

@@ -88,7 +88,7 @@ export function RequestReceiptUpload({ request, receipts, admin = false, locale,
     finally { setOpening(""); }
   }
 
-  if (!admin && !journey.approved) return null;
+  if (!admin && (!journey.approved || journey.institutionRefund)) return null;
   const receiptFiles = receipts.length > 0 && <ul className={compact.receiptFiles}>{receipts.map(receipt => <li key={receipt.id}>
       <div><FileText size={17} aria-hidden="true" /><div><strong>{receipt.original_name}</strong>{accountOf?.[receipt.id] && <small>{accountOf[receipt.id]}</small>}<small><bdi dir="ltr">{requestDate(receipt.created_at, locale)}</bdi> · {Math.ceil(receipt.size_bytes / 1024)} {fa ? "کیلوبایت" : "KB"}</small></div></div>
       <button className={`${compact.secondaryButton} ${!admin ? compact.fileAction : ""}`} type="button" aria-label={`${fa ? "مشاهده رسید" : "View receipt"}: ${receipt.original_name}`} onClick={() => void openReceipt(receipt.id)} disabled={Boolean(opening)}><Download size={14} aria-hidden="true" />{fa ? "مشاهده" : "View"}</button>

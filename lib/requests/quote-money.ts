@@ -1,4 +1,5 @@
-import { calcAppliedFee, type FinanceConfig } from "@/lib/pricing";
+import type { FinanceConfig } from "@/lib/pricing";
+import { amountFromNet, requestFeeAud, type ServiceKind } from "@/lib/service-fees";
 
 export type AmountCurrency = "AUD" | "IRT";
 const SCALE = BigInt(1_000_000);
@@ -6,9 +7,9 @@ const round = (numerator: bigint, denominator: bigint) => (numerator + denominat
 const cents = (value: number) => BigInt(Math.round(value * 100));
 
 /** Currency amounts round once, in integer minor units; the customer's chosen side stays fixed. */
-export function calculateQuoteMoney({ amount, currency, rate, txType, config, priorityFeeAud = 0 }: {
+export function calculateQuoteMoney({ amount, currency, rate, txType, config, priorityFeeAud = 0, serviceKind = null }: {
   amount: number; currency: AmountCurrency; rate: number; txType: "buy_aud" | "sell_aud";
-  config: FinanceConfig; priorityFeeAud?: number;
+  config: FinanceConfig; priorityFeeAud?: number; serviceKind?: ServiceKind | null;
 }) {
   if (!Number.isFinite(rate) || rate <= 0 || rate > 100_000_000) throw Error("A valid exchange rate is required.");
   if (!Number.isFinite(amount) || amount <= 0 || amount > Number.MAX_SAFE_INTEGER / 100
@@ -29,7 +30,7 @@ export function calculateQuoteMoney({ amount, currency, rate, txType, config, pr
   let adjustment = 0;
   if (currency === "AUD") {
     rawCents = cents(amount);
-    fee = calcAppliedFee(amount, config);
+    fee = requestFeeAud(amount, config, serviceKind);
     equivalent = convert(rawCents, cents(fee));
   } else {
     // A Toman input is the complete customer budget for buying AUD, or the exact
@@ -38,15 +39,10 @@ export function calculateQuoteMoney({ amount, currency, rate, txType, config, pr
     if (target <= 0) throw Error("The amount must cover the service fees.");
     const netCents = round(BigInt(target) * denominator, rateUnits);
     if (netCents <= BigInt(0)) throw Error("The amount is below the currency rounding limit.");
-    const candidates = [0, config.applied_fee].map(candidateFee => {
-      const raw = netCents + (txType === "buy_aud" ? -cents(candidateFee) : cents(candidateFee));
-      return { raw, fee: candidateFee };
-    }).filter(candidate => candidate.raw > BigInt(0) && calcAppliedFee(Number(candidate.raw) / 100, config) === candidate.fee);
-    // Prefer the fee-free candidate when both sides of a threshold are possible.
-    const candidate = candidates[0];
-    if (!candidate) throw Error("This Toman amount falls across the transfer-fee threshold. Adjust the amount or enter AUD.");
-    rawCents = candidate.raw;
-    fee = candidate.fee;
+    const found = amountFromNet(Number(netCents), txType, config, serviceKind);
+    if (!found) throw Error("This Toman amount falls across the transfer-fee threshold. Adjust the amount or enter AUD.");
+    rawCents = BigInt(found.rawCents);
+    fee = found.feeCents / 100;
     equivalent = target;
     adjustment = target - convert(rawCents, cents(fee));
     if (Math.abs(adjustment) > Math.ceil(rate / 200) + 1) throw Error("The amount cannot be converted within currency rounding limits.");

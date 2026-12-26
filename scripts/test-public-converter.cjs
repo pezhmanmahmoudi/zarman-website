@@ -35,8 +35,9 @@ function compile(file, localRequire) {
 
 const pricing = compile("lib/pricing.ts", require);
 const numbers = compile("lib/numbers.ts", require);
-const quoteMoney = compile("lib/requests/quote-money.ts", id => id === "@/lib/pricing" ? pricing : require(id));
-const validation = compile("lib/requests/validation.ts", require);
+const serviceFees = compile("lib/service-fees.ts", id => id === "@/lib/pricing" ? pricing : id === "@/lib/numbers" ? numbers : require(id));
+const quoteMoney = compile("lib/requests/quote-money.ts", id => id === "@/lib/service-fees" ? serviceFees : require(id));
+const validation = compile("lib/requests/validation.ts", id => id === "@/lib/service-fees" ? serviceFees : require(id));
 const routeCopy = compile("lib/requests/route-copy.ts", id => id === "./validation" ? validation : require(id));
 const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id) => {
   if (id === "react") return {

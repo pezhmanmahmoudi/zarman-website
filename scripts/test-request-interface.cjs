@@ -1978,6 +1978,73 @@ test("direct settlement: the best match is preselected and approving it sends th
   assert.equal(matched[0].expectedVersion, aliRequest.version);
 });
 
+const matchSides = [
+  { id: "ali", userId: "u1", reference: "ZX1001", prefunded: false, international: false, rate: 176000, funding: 352000000, fundingCurrency: "IRT", remaining: 2000, recipientCurrency: "AUD", account: matchLegs[2].account, ourAccount: policy.payment_details_irt },
+  { id: "sara", userId: "u2", reference: "ZX2002", prefunded: false, international: false, rate: 174000, funding: 2000, fundingCurrency: "AUD", remaining: 348000000, recipientCurrency: "IRT", account: rezaAccount, ourAccount: policy.payment_details_aud ?? {} },
+];
+const amountField = (tree, label) => elements(tree, node => node.type?.name === "AmountInput" && node.props.label.startsWith(label))[0];
+
+test("direct settlement: each account starts at its maximum and the admin can lower it before approving", async () => {
+  const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
+  const editable = { ...matchContextFixture, amountsEditable: true, options: [{ ...matchContextFixture.options[0], sides: matchSides }] };
+  const matched = [];
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: editable, actions: {
+    approveRequestWithMatch: async input => { matched.push(input); return { data: detail.request }; }, getAdminRequest: async () => ({ data: detail }),
+  } });
+  const props = { id: "ali", admin: true, locale: "en" };
+  let tree = h.rerender("RequestDetailView", props);
+  assert.match(markup(tree), /value="348,000,000"/); assert.match(markup(tree), /Up to <bdi>/);
+  const chooser = () => elements(tree, node => node.type?.name === "MatchChooser")[0];
+  chooser().props.onAmounts({ "ali>sara": "400000000" });
+  tree = h.rerender("RequestDetailView", props); confirmApproval(tree); tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(matched.length, 0, "more than the maximum is never sent");
+  chooser().props.onAmounts({ "ali>sara": "300000000" });
+  tree = h.rerender("RequestDetailView", props);
+  assert.match(markup(tree), /52,000,000/, "the rest goes to our own account"); assert.match(markup(tree), /Use the maximum/);
+  confirmApproval(tree); tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(matched[0].amounts)), [{ payerRequestId: "ali", payeeRequestId: "sara", amount: 300000000 }]);
+  assert.deepEqual(matched[0].expectedLegs.map(leg => leg.amount), [300000000, 2000, 52000000]);
+  // Before migration 81 the amounts are shown, not edited.
+  const fixed = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, matchContext: matchContextFixture });
+  assert.doesNotMatch(markup(fixed.rerender("RequestDetailView", props)), /Up to <bdi>/);
+});
+
+test("direct settlement: the payment form records what really arrived in each account", async () => {
+  const waiting = { ...aliRequest, status: "awaiting_funds", payment_approved_at: "2026-12-22T02:00:00Z", evidence_submitted_at: "2026-12-22T02:30:00Z" };
+  const detail = { request: waiting, events: [], receipts: [], messages: [] };
+  const legs = matchLegs.map((leg, index) => ({ ...leg, id: `leg-${index}`, receiptIds: [] }));
+  const saved = [];
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false },
+    matchContext: { ...noMatchContext, available: true, amountsEditable: true, match: { id: "m", status: "active", anchorRequestId: "ali", releaseReason: null, parties: matchParties, legs } },
+    actions: { mutateAdminRequest: async input => { saved.push(input); return { data: waiting }; }, getAdminRequest: async () => ({ data: detail }) } });
+  const props = { id: "ali", admin: true, locale: "en" };
+  let tree = h.rerender("RequestDetailView", props);
+  const rows = () => elements(tree, node => node.type?.name === "MatchFundingRows")[0];
+  assert.match(markup(tree), /value="348,000,000"/); assert.match(markup(tree), /value="4,000,000"/);
+  rows().props.onAmounts({ "ali>sara": "347000000" }); rows().props.onOwnAccount("own-irt");
+  tree = h.rerender("RequestDetailView", props);
+  const html = markup(tree).replace(/<[^>]+>/g, "");
+  assert.match(html, /Ali paid .*351,000,000.* in total/); assert.match(html, /We then pay Reza Test the rest from our account: .*1,000,000/); assert.match(html, /Agreed: .*348,000,000/);
+  for (const id of ["request-confirmation", "request-arrival"]) elements(tree, node => node.props?.id === id)[0].props.onChange({ target: { checked: true } });
+  tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(saved.length, 1); const { payload } = saved[0];
+  assert.deepEqual(JSON.parse(JSON.stringify(payload.leg_amounts)), [{ id: "leg-0", amount: 347000000 }, { id: "leg-1", amount: 4000000 }]);
+  assert.equal(payload.own_account_id, "own-irt"); assert.equal(payload.final_recipient_amount, undefined);
+});
+
+test("the transfer method is asked only for payouts to Iran, never when we pay AUD", () => {
+  const view = recipientCurrency => {
+    const ready = { ...aliRequest, status: "ready", payment_approved_at: "2026-12-22T02:00:00Z", funding_status: "confirmed", funding_received: 352000000, funds_confirmed_at: "2026-12-22T03:00:00Z",
+      quote: { ...aliRequest.quote, recipient_currency: recipientCurrency } };
+    const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: ready, events: [], receipts: [], messages: [] }, 1: false }, matchContext: { ...noMatchContext, available: true } });
+    return markup(h.rerender("RequestDetailView", { id: "ali", admin: true, locale: "en" }));
+  };
+  assert.match(view("IRT"), /Transfer method/); assert.doesNotMatch(view("AUD"), /Transfer method/);
+});
+
 test("direct settlement: choosing No match approves the ordinary way", async () => {
   const detail = { request: aliRequest, events: [], receipts: [], messages: [] };
   const matched = []; const plain = [];

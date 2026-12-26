@@ -1,3 +1,15 @@
+import { formatLocalizedNumber } from "@/lib/numbers";
+import { SERVICE_FEES, serviceFeeAud } from "@/lib/service-fees";
+
+const { travelBooking, refund } = SERVICE_FEES;
+const fa = (value: number) => formatLocalizedNumber(value, "fa");
+const en = (value: number) => formatLocalizedNumber(value, "en");
+/** Worked examples follow the fee rule, so the pages cannot drift from what the form charges. */
+const feeRows = (rule: { percent: number; maxAud: number }, amounts: number[], row: (amount: number, fee: number) => string) =>
+  amounts.map((amount) => `    ${row(amount, serviceFeeAud(amount, rule))}`).join("\n");
+const enRow = (amount: number, fee: number) => `<tr><td>AUD ${en(amount)}</td><td>AUD ${en(fee)}</td></tr>`;
+const faRow = (amount: number, fee: number) => `<tr><td>${fa(amount)} دلار استرالیا</td><td>${fa(fee)} دلار</td></tr>`;
+
 export interface Service {
   slug: string;
   locale: "en" | "fa";
@@ -169,6 +181,111 @@ export const services: Service[] = [
 </ul>
 `,
   },
+  {
+    slug: "hotel-and-flight-booking",
+    locale: "en",
+    title: "Hotel & Flight Payments",
+    metaTitle: "Pay for Hotels and Flights from Iran in AUD",
+    metaDescription: `Pay for a hotel booking or plane ticket from Iran. Send us the payment link and we pay in AUD. The booking fee is ${en(travelBooking.percent)}%, up to AUD ${en(travelBooking.maxAud)}.`,
+    h1: "Pay for Hotel Bookings and Flights",
+    description:
+      `If you want to book a hotel or a flight on an international website, send us its payment link and we pay for it in Australian dollars. The booking fee is ${en(travelBooking.percent)}% of the amount, up to AUD ${en(travelBooking.maxAud)}.`,
+    bodyHtml: `
+<h2>Who Is This Service For?</h2>
+<p>If you live in Iran and do not have an international bank card, or you want to pay for a family member's trip, you can leave the hotel or flight payment to Zarman.</p>
+
+<h2>Which Payments Can We Make?</h2>
+<ul>
+  <li><strong>Hotels and accommodation:</strong> on the hotel's own website or a booking website that gives you a payment link.</li>
+  <li><strong>Plane tickets:</strong> on the website of the airline or travel agency.</li>
+</ul>
+
+<h2>How Much Is the Booking Fee?</h2>
+<p>The booking fee is ${en(travelBooking.percent)}% of the amount and never more than AUD ${en(travelBooking.maxAud)}. It is added to the ordinary transfer fee: transfers under AUD {{feeThreshold}} have a flat AUD {{appliedFee}} fee, and larger transfers have none. The two fees together are never more than AUD ${en(travelBooking.maxTotalAud)}.</p>
+<table>
+  <thead>
+    <tr><th>Booking amount</th><th>Booking fee</th></tr>
+  </thead>
+  <tbody>
+${feeRows(travelBooking, [300, 500, 750, 2000], enRow)}
+  </tbody>
+</table>
+<p>You see the exchange rate and the total fee in your quote before you submit the request.</p>
+
+<h2>How to Request a Hotel or Flight Payment</h2>
+<ol>
+  <li><strong>Create an account:</strong> <a href="/en/register">register with Zarman</a> and complete identity verification.</li>
+  <li><strong>Prepare the booking:</strong> on the seller's website, take the booking as far as the payment step and copy the payment link.</li>
+  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Hotel &amp; flight" and enter the booking price. You see the amount in toman with the fee included. Then enter the seller's name and the payment link.</li>
+  <li><strong>Pay Zarman:</strong> once the request is approved, transfer the amount to the account shown in your dashboard so that we can pay for the booking.</li>
+</ol>
+
+<h2>What Should You Check First?</h2>
+<p>Hotel and flight prices can change before the payment is made. Read how long the price is held and the cancellation terms on the seller's website, and tell our team about any deadline. Enter each traveller's name exactly as it appears in their passport. If the website shows the price in a currency other than Australian dollars, confirm the final amount with our team before you submit the request.</p>
+
+<h2>Related Guides</h2>
+<ul>
+  <li><a href="/en/rates">Today's AUD to toman rate</a></li>
+  <li><a href="/en/blog/send-money-iran-to-australia">Send money from Iran to Australia: toman to AUD</a></li>
+  <li><a href="/en/services/payment-refund">Refunds of tuition, accommodation and insurance</a></li>
+</ul>
+`,
+  },
+  {
+    slug: "payment-refund",
+    locale: "en",
+    title: "Tuition, Accommodation & Insurance Refunds",
+    metaTitle: "Tuition, Housing & OSHC Refunds to Iran",
+    metaDescription: `Has your university, dormitory or insurer approved a refund? Zarman receives it and pays it to your account in Iran. The fee is ${en(refund.percent)}%, up to AUD ${en(refund.maxAud)}.`,
+    h1: "Refunds of Tuition, Accommodation and Insurance",
+    description:
+      `If a university, dormitory, insurer or other institution returns money you paid through Zarman, we receive it and pay it to your account in toman. The refund fee is ${en(refund.percent)}% of the amount, up to AUD ${en(refund.maxAud)}.`,
+    bodyHtml: `
+<h2>Who Is This Service For?</h2>
+<p>If you paid an institution through Zarman and it has agreed to refund you, you can leave receiving and transferring that money to us.</p>
+
+<h2>Which Refunds Do We Handle?</h2>
+<ul>
+  <li><strong>University or institution fees:</strong> tuition, deposits and enrolment fees.</li>
+  <li><strong>Dormitories and student accommodation:</strong> advance payments and bonds that the provider returns.</li>
+  <li><strong>OSHC student health cover:</strong> premium that the insurer returns after your policy is cancelled or changed.</li>
+</ul>
+
+<h2>How Much Is the Refund Fee?</h2>
+<p>The fee is ${en(refund.percent)}% of the refunded amount and never more than AUD ${en(refund.maxAud)}. You pay it instead of the ordinary transfer fee, and we take it from the refund itself.</p>
+<table>
+  <thead>
+    <tr><th>Refund amount</th><th>Refund fee</th></tr>
+  </thead>
+  <tbody>
+${feeRows(refund, [200, 1000, 2000, 10000], enRow)}
+  </tbody>
+</table>
+
+<h2>How to Request a Refund Transfer</h2>
+<ol>
+  <li><strong>Get the institution's approval:</strong> ask the university, dormitory or insurer to confirm the refund and its amount in writing.</li>
+  <li><strong>Talk to our team:</strong> contact us before the institution sends the money, so that it is returned to the right account.</li>
+  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Refund" and enter the whole amount the institution returns.</li>
+  <li><strong>Receive your money:</strong> you do not pay anything. Once the institution's money reaches Zarman, we take off the fee and pay the rest to your recipient's account in toman.</li>
+</ol>
+<p>What is left after the fee is converted at our AUD buying rate at the time you submit the request, and that rate does not change afterwards. You see the rate and the final amount in your quote before you submit.</p>
+
+<h2>When Does an Australian Institution Refund Tuition?</h2>
+<p>The institution decides on the refund and its amount, based on Australian law and your written agreement. If your student visa is refused before the course starts, the institution must refund the course fees, less ${en(5)}% of the fees or AUD ${en(500)}, whichever is lower. In that case it has four weeks from the date of the default to pay. If you withdraw for another reason, the refund follows your written agreement with the institution, and the four weeks start when it receives your written claim.</p>
+<p>Sources: <a href="https://www.education.gov.au/tps/international-students" target="_blank" rel="noopener noreferrer">Australian Department of Education</a>, <a href="https://ombudsman.gov.au/__data/assets/pdf_file/0037/298909/OSO-international-students-Fairness-of-refund-terms-A2260711.pdf" target="_blank" rel="noopener noreferrer">Overseas Students Ombudsman</a>.</p>
+
+<h2>What Should You Prepare?</h2>
+<p>Keep the letter or email that confirms the refund, its amount and its date, the receipt of your earlier payment, and the code of your Zarman transaction. Our team may ask for other documents depending on the payment.</p>
+
+<h2>Related Guides</h2>
+<ul>
+  <li><a href="/en/services/student-remittance">Student payments in Australia</a></li>
+  <li><a href="/en/rates">Today's AUD to toman rate</a></li>
+  <li><a href="/en/blog/send-money-australia-to-iran">Send money from Australia to Iran</a></li>
+</ul>
+`,
+  },
 
   // ──────────────────────────── PERSIAN ────────────────────────────────────
   {
@@ -328,6 +445,113 @@ export const services: Service[] = [
 <ul>
   <li><a href="/fa/blog/karmozd-va-saghf-enteghal-pool">کارمزد و سقف انتقال پول از استرالیا به ایران</a></li>
   <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
+</ul>
+`,
+  },
+  {
+    slug: "hotel-and-flight-booking",
+    locale: "fa",
+    title: "رزرو هتل و پرواز",
+    metaTitle: "پرداخت هزینه رزرو هتل و بلیت پرواز از ایران | صرافی زرمان",
+    metaDescription: `اگر می‌خواهید هتل یا پروازی را از سایت خارجی رزرو کنید، لینک پرداخت را بفرستید تا هزینه را به دلار استرالیا بپردازیم. کارمزد رزرو ${fa(travelBooking.percent)} درصد و حداکثر ${fa(travelBooking.maxAud)} دلار است.`,
+    h1: "پرداخت هزینهٔ رزرو هتل و بلیت پرواز",
+    description:
+      `اگر می‌خواهید هتل یا پروازی را از سایت خارجی رزرو کنید، لینک پرداخت آن را برای زرمان بفرستید تا هزینه را به دلار استرالیا بپردازیم. کارمزد رزرو ${fa(travelBooking.percent)} درصد مبلغ و حداکثر ${fa(travelBooking.maxAud)} دلار است.`,
+    bodyHtml: `
+<h2>این خدمت برای چه کسانی است؟</h2>
+<p>اگر در ایران زندگی می‌کنید و کارت بانکی بین‌المللی ندارید، یا می‌خواهید هزینهٔ سفر یکی از اعضای خانواده را بپردازید، می‌توانید پرداخت هتل و پرواز را به زرمان بسپارید.</p>
+
+<h2>چه پرداخت‌هایی را انجام می‌دهیم؟</h2>
+<ul>
+  <li><strong>هتل و اقامتگاه:</strong> از سایت خود هتل یا سایت رزروی که به شما لینک پرداخت می‌دهد.</li>
+  <li><strong>بلیت هواپیما:</strong> از سایت شرکت هواپیمایی یا آژانس مسافرتی.</li>
+</ul>
+
+<h2>کارمزد رزرو هتل و پرواز چقدر است؟</h2>
+<p>کارمزد رزرو ${fa(travelBooking.percent)} درصد مبلغ است و از ${fa(travelBooking.maxAud)} دلار بیشتر نمی‌شود. این کارمزد به کارمزد معمول انتقال اضافه می‌شود: اگر مبلغ کمتر از {{feeThreshold}} دلار باشد، کارمزد انتقال {{appliedFee}} دلار است و برای مبلغ‌های بالاتر کارمزد انتقال نمی‌پردازید. جمع این دو کارمزد از ${fa(travelBooking.maxTotalAud)} دلار بیشتر نمی‌شود.</p>
+<table>
+  <thead>
+    <tr><th>مبلغ رزرو</th><th>کارمزد رزرو</th></tr>
+  </thead>
+  <tbody>
+${feeRows(travelBooking, [300, 500, 750, 2000], faRow)}
+  </tbody>
+</table>
+<p>نرخ تبدیل و مجموع کارمزد را پیش از ثبت درخواست در پیش‌فاکتور می‌بینید.</p>
+
+<h2>چگونه درخواست پرداخت هتل یا پرواز ثبت کنم؟</h2>
+<ol>
+  <li><strong>ساخت حساب:</strong> در زرمان <a href="/fa/register">ثبت‌نام</a> کنید و احراز هویت را کامل کنید.</li>
+  <li><strong>آماده‌کردن رزرو:</strong> رزرو را در سایت فروشنده تا مرحلهٔ پرداخت پیش ببرید و لینک پرداخت را کپی کنید.</li>
+  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «هتل و پرواز» را انتخاب کنید و قیمت رزرو را بنویسید. مبلغ تومانی را همراه با کارمزد همان‌جا می‌بینید. سپس نام فروشنده و لینک پرداخت را وارد کنید.</li>
+  <li><strong>واریز وجه:</strong> پس از تأیید درخواست، مبلغ را به حسابی که در داشبورد می‌بینید واریز کنید تا هزینهٔ رزرو را بپردازیم.</li>
+</ol>
+
+<h2>پیش از ثبت درخواست چه چیزهایی را بررسی کنم؟</h2>
+<p>قیمت هتل و پرواز ممکن است تا زمان پرداخت تغییر کند. بهتر است مدت اعتبار قیمت و شرایط لغو رزرو را در سایت فروشنده بخوانید و مهلت پرداخت را به تیم ما بگویید. نام هر مسافر را دقیقاً مطابق گذرنامه وارد کنید. اگر سایت رزرو قیمت را با ارزی غیر از دلار استرالیا نشان می‌دهد، پیش از ثبت درخواست مبلغ نهایی را با تیم زرمان تأیید کنید.</p>
+
+<h2>راهنماهای مرتبط</h2>
+<ul>
+  <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
+  <li><a href="/fa/blog/enteghal-pool-az-iran-be-australia">انتقال پول از ایران به استرالیا؛ تومان به دلار</a></li>
+  <li><a href="/fa/blog/hazineh-viza-australia-2026">هزینه ویزای استرالیا در ۲۰۲۶؛ ارقام تازه هر ویزا</a></li>
+  <li><a href="/fa/services/payment-refund">بازپرداخت شهریه، خوابگاه و بیمه</a></li>
+</ul>
+`,
+  },
+  {
+    slug: "payment-refund",
+    locale: "fa",
+    title: "بازپرداخت شهریه، خوابگاه و بیمه",
+    metaTitle: "ریفاند شهریه دانشگاه، خوابگاه و بیمه استرالیا | صرافی زرمان",
+    metaDescription: `اگر دانشگاه، خوابگاه یا شرکت بیمه با ریفاند شما موافقت کرده است، زرمان مبلغ را دریافت و به حساب شما در ایران واریز می‌کند. کارمزد ${fa(refund.percent)} درصد و حداکثر ${fa(refund.maxAud)} دلار است.`,
+    h1: "بازپرداخت (ریفاند) شهریه، خوابگاه و بیمه",
+    description:
+      `اگر دانشگاه، خوابگاه، شرکت بیمه یا مؤسسهٔ دیگری مبلغی را که از طریق زرمان پرداخت کرده‌اید برمی‌گرداند، ما آن را دریافت می‌کنیم و به تومان به حساب شما واریز می‌کنیم. کارمزد بازپرداخت ${fa(refund.percent)} درصد مبلغ و حداکثر ${fa(refund.maxAud)} دلار است.`,
+    bodyHtml: `
+<h2>این خدمت برای چه کسانی است؟</h2>
+<p>اگر هزینه‌ای را از طریق زرمان پرداخت کرده‌اید و مؤسسه با بازپرداخت آن موافقت کرده است، می‌توانید دریافت و انتقال این مبلغ را به ما بسپارید.</p>
+
+<h2>بازپرداخت کدام هزینه‌ها را انجام می‌دهیم؟</h2>
+<ul>
+  <li><strong>دانشگاه یا مؤسسهٔ آموزشی:</strong> شهریه، پیش‌پرداخت و هزینهٔ ثبت‌نام.</li>
+  <li><strong>خوابگاه و اقامتگاه دانشجویی:</strong> پیش‌پرداخت یا ودیعه‌ای که خوابگاه برمی‌گرداند.</li>
+  <li><strong>بیمهٔ دانشجویی OSHC:</strong> بخشی از حق بیمه که شرکت بیمه پس از لغو یا تغییر بیمه‌نامه برمی‌گرداند.</li>
+</ul>
+
+<h2>کارمزد بازپرداخت چقدر است؟</h2>
+<p>کارمزد بازپرداخت ${fa(refund.percent)} درصد مبلغ است و از ${fa(refund.maxAud)} دلار بیشتر نمی‌شود. این کارمزد را به‌جای کارمزد معمول انتقال می‌پردازید و ما آن را از همان مبلغ بازپرداخت کم می‌کنیم.</p>
+<table>
+  <thead>
+    <tr><th>مبلغ بازپرداخت</th><th>کارمزد بازپرداخت</th></tr>
+  </thead>
+  <tbody>
+${feeRows(refund, [200, 1000, 2000, 10000], faRow)}
+  </tbody>
+</table>
+
+<h2>چگونه درخواست بازپرداخت ثبت کنم؟</h2>
+<ol>
+  <li><strong>موافقت مؤسسه:</strong> از دانشگاه، خوابگاه یا شرکت بیمه بخواهید بازپرداخت و مبلغ آن را کتبی تأیید کند.</li>
+  <li><strong>هماهنگی با زرمان:</strong> پیش از آن‌که مؤسسه مبلغ را بفرستد با تیم ما تماس بگیرید تا وجه به حساب درست برگردد.</li>
+  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «بازپرداخت (ریفاند)» را انتخاب کنید و کل مبلغی را که مؤسسه برمی‌گرداند بنویسید.</li>
+  <li><strong>دریافت مبلغ:</strong> شما مبلغی واریز نمی‌کنید. پس از آن‌که وجه مؤسسه به زرمان برسد، کارمزد را کم می‌کنیم و مابقی مبلغ را به تومان به حساب گیرنده واریز می‌کنیم.</li>
+</ol>
+<p>مبلغ پس از کسر کارمزد با نرخ خرید دلار در زمان ثبت درخواست به تومان تبدیل می‌شود و این نرخ بعد از آن تغییر نمی‌کند. نرخ و مبلغ نهایی را پیش از ثبت درخواست در پیش‌فاکتور می‌بینید.</p>
+
+<h2>مؤسسه‌های استرالیایی در چه شرایطی شهریه را برمی‌گردانند؟</h2>
+<p>تصمیم دربارهٔ بازپرداخت و مبلغ آن با خود مؤسسه است و بر اساس قوانین استرالیا و قرارداد شما گرفته می‌شود. اگر ویزای دانشجویی شما پیش از شروع دوره رد شود، مؤسسه باید شهریه را پس از کسر ${fa(5)} درصد آن یا ${fa(500)} دلار، هرکدام که کمتر باشد، برگرداند و چهار هفته برای پرداخت فرصت دارد. اگر به دلیل دیگری انصراف دهید، مبلغ بازپرداخت به قرارداد شما با مؤسسه بستگی دارد و این چهار هفته از زمانی شروع می‌شود که مؤسسه درخواست کتبی شما را دریافت کند.</p>
+<p>منابع: <a href="https://www.education.gov.au/tps/international-students" target="_blank" rel="noopener noreferrer">وزارت آموزش استرالیا</a> و <a href="https://ombudsman.gov.au/__data/assets/pdf_file/0037/298909/OSO-international-students-Fairness-of-refund-terms-A2260711.pdf" target="_blank" rel="noopener noreferrer">بازرس دانشجویان بین‌المللی استرالیا</a>.</p>
+
+<h2>چه مدارکی آماده کنم؟</h2>
+<p>نامه یا ایمیل تأیید بازپرداخت را که مبلغ و تاریخ در آن آمده است، رسید پرداخت قبلی و کد تراکنش خود در زرمان را آماده کنید. ممکن است تیم ما بسته به نوع پرداخت، مدارک دیگری هم بخواهد.</p>
+
+<h2>راهنماهای مرتبط</h2>
+<ul>
+  <li><a href="/fa/services/student-remittance">تسهیلات ارزی دانشجویی</a></li>
+  <li><a href="/fa/rates">قیمت دلار استرالیا به تومان امروز</a></li>
+  <li><a href="/fa/blog/havaleh-az-australia-be-iran">انتقال پول از استرالیا به ایران؛ مراحل حواله</a></li>
+  <li><a href="/fa/blog/ejareh-khaneh-va-vadieh-dar-australia">اجاره خانه در استرالیا؛ ودیعه و هزینه شروع قرارداد</a></li>
 </ul>
 `,
   },

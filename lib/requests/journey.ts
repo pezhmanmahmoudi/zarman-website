@@ -13,16 +13,20 @@ export function getRequestJourney(request: ExchangeRequest) {
   const stageKey: RequestJourneyStage = (["approval", "payment", "receipt_review", "funds_received", "completed"] as const)[stage];
   const refundable = ["refund_pending", "refunded"].includes(request.funding_status) || ["refund_pending", "refunded"].includes(request.priority_fee_status);
   const unpaid = ["unpaid", "partial"].includes(request.funding_status);
+  // The institution returns this money to us: the customer never pays and has no receipt to send.
+  const institutionRefund = request.quote?.service_kind === "refund";
   const customerActionMessage = !pricingPending && !closed && request.status !== "completed" && !["refund_pending", "refunded"].includes(request.funding_status)
     ? request.customer_action_required?.trim() || null : null;
   // Legacy revised quotes are finalized by the administrator in the payment form.
   const customerActionRequired = Boolean(customerActionMessage);
   return {
     approved, receiptSubmitted, fundsReceived, closed, stage, stageKey,
-    customerActionRequired, customerActionMessage, pricingPending,
+    // Refunds have no "bank receipt" step, so their later milestones sit one place earlier.
+    milestoneIndex: institutionRefund && stage > 1 ? stage - 1 : stage,
+    customerActionRequired, customerActionMessage, pricingPending, institutionRefund,
     readyForSettlement: request.status === "ready" && request.funding_status === "confirmed" && !customerActionRequired,
-    canPay: approved && !closed && !refundable && !fundsReceived && unpaid && request.status === "awaiting_funds",
-    canUpload: approved && !closed && !refundable && !fundsReceived && unpaid && ["submitted", "awaiting_funds", "under_review", "action_required"].includes(request.status),
+    canPay: approved && !institutionRefund && !closed && !refundable && !fundsReceived && unpaid && request.status === "awaiting_funds",
+    canUpload: approved && !institutionRefund && !closed && !refundable && !fundsReceived && unpaid && ["submitted", "awaiting_funds", "under_review", "action_required"].includes(request.status),
   };
 }
 
@@ -41,6 +45,7 @@ export function requestStageLabel(request: ExchangeRequest, locale: RequestLocal
   if (request.priority_fee_status === "refund_pending") return ["Express processing fee refund in progress", "بازپرداخت هزینه پردازش اکسپرس در حال انجام"][index];
   if (["under_review", "action_required"].includes(request.status) && journey.fundsReceived) return ["Funds received · under admin review", "وجه دریافت شد · در حال بررسی توسط مدیر"][index];
   if (request.status === "action_required" || (request.status === "under_review" && !request.evidence_submitted_at && !journey.fundsReceived)) return ["Admin review in progress", "در حال بررسی توسط مدیر"][index];
+  if (journey.institutionRefund && journey.stageKey === "payment") return ["Waiting for the institution's refund", "در انتظار دریافت وجه از مؤسسه"][index];
   const labels: Record<RequestJourneyStage, [string, string]> = {
     approval: ["Pending Approval", "در انتظار تأیید"],
     payment: ["Action Required", "نیازمند اقدام شما"],
@@ -67,7 +72,11 @@ export function requestMilestones(request: ExchangeRequest, events: RequestEvent
     ["received", ["Funds Confirmed", "تأیید دریافت وجه"], request.funds_confirmed_at || earliest(["ready", "resume_funded_request"]), journey.fundsReceived],
     ["completed", ["Transfer Completed", "تکمیل تراکنش"], completedAt, request.status === "completed"],
   ];
-  return rows.map(([key, label, at, done], index) => ({ key, label, at: at || null, done, current: !journey.closed && index === journey.stage }));
+  if (journey.institutionRefund) {
+    rows[1][1] = ["Approved (Waiting for the refund)", "تأیید درخواست (در انتظار دریافت وجه)"];
+    rows.splice(2, 1);
+  }
+  return rows.map(([key, label, at, done], index) => ({ key, label, at: at || null, done, current: !journey.closed && index === journey.milestoneIndex }));
 }
 
 export function requestActivityLabel(eventType: string, locale: RequestLocale): string {

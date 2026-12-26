@@ -1,6 +1,8 @@
 // Server only: imported by server actions and route handlers, never client components.
 import { createClient } from "@supabase/supabase-js";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { readServiceKind } from "@/lib/requests/service-kind";
+import type { ServiceKind } from "@/lib/service-fees";
 
 export function customerTelegramConfig() {
   if (process.env.CUSTOMER_TELEGRAM_ENABLED !== "true") return null;
@@ -102,9 +104,15 @@ const eventCopy: Record<string, [string, string]> = {
   expired: ["Your transfer request has expired.", "مهلت درخواست انتقال شما پایان یافت."],
 };
 
-export function customerTelegramMessage(delivery: PreparedDelivery, siteUrl: string) {
+/** The institution pays us, so a refund never talks about the customer paying. */
+const refundCopy: Record<string, [string, string]> = {
+  await_funds: ["Your refund request is approved. You do not need to pay anything; we will update you when the institution's money arrives.", "درخواست بازپرداخت شما تأیید شد. شما نیازی به واریز ندارید و پس از رسیدن وجه مؤسسه به شما خبر می‌دهیم."],
+  approval_undone: ["The approval of your refund request was withdrawn. You do not need to pay anything; we will tell you once we approve it again.", "تأیید درخواست بازپرداخت شما لغو شد. شما نیازی به واریز ندارید و پس از تأیید دوباره به شما خبر می‌دهیم."],
+};
+
+export function customerTelegramMessage(delivery: PreparedDelivery & { serviceKind?: ServiceKind | null }, siteUrl: string) {
   const fa = delivery.locale === "fa";
-  const copy = eventCopy[delivery.eventType] || ["Your transfer has an update. See your dashboard for the latest status.", "درخواست انتقال شما به‌روزرسانی شد. وضعیت را در داشبورد ببینید."];
+  const copy = (delivery.serviceKind === "refund" && refundCopy[delivery.eventType] || eventCopy[delivery.eventType]) || ["Your transfer has an update. See your dashboard for the latest status.", "درخواست انتقال شما به‌روزرسانی شد. وضعیت را در داشبورد ببینید."];
   const clean = (value: string) => value.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "");
   const date = new Intl.DateTimeFormat(fa ? "fa-IR" : "en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" }).format(new Date(delivery.createdAt));
   return {
@@ -120,6 +128,7 @@ async function dispatchCustomerTelegram(requestId: string, deliveryId?: string) 
   if (!config) return { processed: 0 };
   const db = telegramDatabase(), workerId = randomUUID(), started = Date.now();
   let processed = 0;
+  const serviceKind = await readServiceKind(db, requestId);
   while (processed < 12 && Date.now() - started < 18_000) {
     const claim = await db.rpc("claim_customer_telegram_delivery", { p_bot_id: config.botId, p_worker_id: workerId, p_request_id: requestId, p_delivery_id: deliveryId || null });
     if (claim.error) throw new Error("telegram_queue_unavailable");
@@ -130,7 +139,7 @@ async function dispatchCustomerTelegram(requestId: string, deliveryId?: string) 
     let outcome: SendResult | { status: "cancelled"; error: string };
     if (!delivery) outcome = { status: "cancelled", error: "connection_changed" };
     else {
-      const message = customerTelegramMessage(delivery, config.siteUrl);
+      const message = customerTelegramMessage({ ...delivery, serviceKind }, config.siteUrl);
       outcome = await sendCustomerTelegram(config, delivery.chatId, message.text, message.button);
     }
     const finished = await db.rpc("finish_customer_telegram_delivery", {
