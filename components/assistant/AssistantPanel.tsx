@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowUp, SquarePen, Square, X } from "lucide-react";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
+import SilkOrbCanvas from "@/components/ui/SilkOrb/SilkOrbCanvas";
 import { ASSISTANT_LIMITS, assistantPlacement } from "@/lib/assistant/config";
 import { buildWhatsAppUrl } from "@/lib/constants/contact";
 import { formatLocalizedNumber } from "@/lib/numbers";
@@ -175,7 +176,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
       lang={locale}
     >
       <header className={styles.head}>
-        <span className={styles.avatar} data-busy={busy || undefined} aria-hidden="true" />
+        <span className={styles.avatar} aria-hidden="true"><SilkOrbCanvas small busy={busy} /></span>
         <div className={styles.headText}>
           <h2 id={titleId}>{copy.title}</h2>
           <p>{busy ? copy.writing : copy.subtitle}</p>

@@ -10,6 +10,7 @@ import styles from "./Assistant.module.css";
 
 const loadPanel = () => import("./AssistantPanel");
 const AssistantPanel = dynamic(loadPanel, { ssr: false });
+const SilkOrbCanvas = dynamic(() => import("@/components/ui/SilkOrb/SilkOrbCanvas"), { ssr: false });
 
 type Question = { text: string; id: number };
 type AssistantContextValue = {
@@ -64,7 +65,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
     };
   }, [enabled]);
 
-  // Past the top of the page the corner button shrinks to the orb alone, so it never sits over the page's own buttons.
+  // Past the top of the page the orb stays without its words, so it never sits over the page's own buttons.
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     if (!enabled || !ready) return;
@@ -137,7 +138,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
           title={compact ? (unread ? copy.launcherReady : copy.launcher) : undefined}
           data-analytics="assistant-open"
         >
-          <span className={styles.launcherOrb} aria-hidden="true" />
+          <span className={styles.launcherOrb} aria-hidden="true"><SilkOrbCanvas small /></span>
           <span className={styles.launcherText}>{unread ? copy.launcherReady : copy.launcher}</span>
         </button>
       )}

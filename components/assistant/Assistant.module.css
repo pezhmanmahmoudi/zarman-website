@@ -4,49 +4,63 @@
 
 .srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
-/* ── Corner button ── */
+/* ── Corner button ──
+   The silk orb on its own: its silk streams (SilkOrbCanvas) and it floats a little. At the top
+   of a page, where there is room, the words sit beside it in a white pill. */
 .launcher {
   position: fixed;
   z-index: 9000;
-  bottom: max(22px, calc(env(safe-area-inset-bottom) + 12px));
+  bottom: max(24px, calc(env(safe-area-inset-bottom) + 14px));
   /* Persian: bottom right; English: bottom left (the side a reader starts from). */
-  inset-inline-start: 24px;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  height: 56px;
-  padding-block: 0;
-  padding-inline: 8px 22px;
+  inset-inline-start: 26px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: var(--color-midnight);
-  color: #ffffff;
+  border-radius: 50%;
+  background: none;
   font-family: var(--font-primary);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  box-shadow: 0 22px 44px -18px rgba(20, 26, 51, 0.62), 0 3px 10px rgba(20, 26, 51, 0.14);
   cursor: pointer;
   animation: fadeIn 480ms ease-out both;
-  transition: background-color 0.25s ease;
   -webkit-tap-highlight-color: transparent;
 }
-.launcher:focus-visible { outline: 2px solid #3848f5; outline-offset: 3px; }
+.launcher:focus-visible { outline: 2px solid #3848f5; outline-offset: 4px; }
 .launcherOrb,
 .avatar,
 .askOrb,
-.dashboardOrb { flex-shrink: 0; border-radius: 50%; background: url("/images/silk/orb-small.webp") 50% 50% / cover no-repeat; }
-.launcherOrb { width: 40px; height: 40px; }
-.launcherText { padding-bottom: 1px; }
+.dashboardOrb { position: relative; flex-shrink: 0; border-radius: 50%; background: url("/images/silk/orb-small.webp") 50% 50% / cover no-repeat; }
+.launcherOrb {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 16px 30px -10px rgba(79, 70, 229, 0.5), 0 5px 14px -4px rgba(192, 38, 211, 0.26);
+  animation: float 2.6s ease-in-out infinite alternate;
+  transition: box-shadow 0.25s ease;
+}
+.launcherText {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(100% + 12px);
+  height: 44px;
+  margin-top: -22px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--color-text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 43px;
+  white-space: nowrap;
+  box-shadow: 0 16px 32px -14px rgba(20, 26, 51, 0.34), 0 0 0 1px rgba(11, 16, 32, 0.07);
+  transition: opacity 0.25s ease, visibility 0.25s, background-color 0.25s ease, color 0.25s ease;
+}
+/* Past the top of the page: the orb alone. */
+.launcher[data-compact="true"] .launcherText { visibility: hidden; opacity: 0; }
+/* An answer is waiting in the closed window. */
+.launcher[data-unread] .launcherOrb::after { content: ""; position: absolute; top: 1px; inset-inline-end: 1px; width: 15px; height: 15px; border-radius: 50%; background: #f43f5e; }
 .dashboardOrb { width: 22px; height: 22px; }
 .dashboardButton { transition: color 0.2s ease, border-color 0.2s ease; }
 .dashboardButton:focus-visible { outline: 2px solid #3848f5; outline-offset: 2px; }
-/* An answer is waiting in the closed window. */
-.launcher[data-unread]::after { content: ""; position: absolute; top: 5px; inset-inline-start: 38px; width: 13px; height: 13px; border-radius: 50%; background: #fb7185; }
-/* Past the top of the page: the orb alone, in a midnight circle. */
-.launcher[data-compact="true"] { padding-inline: 8px; }
-.launcher[data-compact="true"] .launcherText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ── Chat window ── */
 .panel {
@@ -87,9 +101,8 @@
   border-bottom: 1px solid var(--color-border-ghost);
   background: radial-gradient(70% 160% at 100% -40%, rgba(6, 182, 212, 0.13), transparent 62%), radial-gradient(70% 160% at 0% -40%, rgba(192, 38, 211, 0.11), transparent 62%), #ffffff;
 }
+/* The silk streams faster while an answer is being written. */
 .avatar { width: 44px; height: 44px; }
-/* The silk turns slowly while an answer is being written. */
-.avatar[data-busy] { animation: turn 5s linear infinite; }
 .headText { flex: 1; min-width: 0; margin-inline-start: 4px; }
 .headText h2 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.45; }
 .headText p { margin: 0; overflow: hidden; color: var(--color-text-secondary); font-size: 13px; line-height: 1.7; text-overflow: ellipsis; white-space: nowrap; }
@@ -375,7 +388,8 @@
 .askService .askForm { max-width: 560px; }
 
 @media (hover: hover) {
-  .launcher:hover,
+  .launcher:hover .launcherOrb { box-shadow: 0 16px 34px -8px rgba(79, 70, 229, 0.78), 0 5px 16px -4px rgba(192, 38, 211, 0.4); }
+  .launcher:hover .launcherText { background: var(--color-tint); color: var(--color-action-hover); }
   .sendButton:not(:disabled):hover,
   .estimateAction:hover,
   .askButton:hover { background: var(--color-action-hover); }
@@ -392,9 +406,8 @@
 /* Phones, upright or on their side (phone.ts asks the same question): the button is always the orb
    alone, so it never covers the page's words, and the window fills the screen and follows the keyboard. */
 @media (max-width: 640px), (max-height: 520px) {
-  .launcher,
-  .launcher[data-compact="true"] { inset-inline-start: 16px; bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px)); height: 52px; padding-inline: 6px; }
-  .launcherText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .launcher { inset-inline-start: 16px; bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px)); width: 58px; height: 58px; }
+  .launcherText { display: none; }
   .panel {
     z-index: 10005;
     top: var(--vv-top, 0px);
@@ -426,6 +439,10 @@
   .panel[data-keyboard] .avatar { width: 34px; height: 34px; }
   .panel[data-keyboard] .headText p { display: none; }
 }
+/* A short window: the greeting moves up, so the line about passwords is still read in full. */
+@media (min-width: 641px) and (max-height: 760px) {
+  .welcome { padding-top: 24px; }
+}
 /* No room to spare: the greeting starts right under the bar. */
 @media (max-height: 620px) {
   .panel[data-welcome]::before { display: none; }
@@ -450,21 +467,22 @@
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes float { from { transform: translateY(1px); } to { transform: translateY(-4px); } }
 @keyframes blink { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .launcher,
+  .launcherOrb,
   .panel,
-  .jump,
-  .avatar[data-busy] { animation: none; }
+  .jump { animation: none; }
   .typing i { animation-duration: 2.4s; }
 }
 
 /* ── Dashboard ──
    The corner button sits on the other side from the public site (Persian bottom left, English
    bottom right), above the phone menu bar, and under the dashboard's own dialogs (z-index 50). */
-.launcher[data-placement="dashboard"] { z-index: 45; inset-inline-start: auto; inset-inline-end: 24px; }
+.launcher[data-placement="dashboard"] { z-index: 45; inset-inline-start: auto; inset-inline-end: 26px; }
+.launcher[data-placement="dashboard"] .launcherText { inset-inline-start: auto; inset-inline-end: calc(100% + 12px); }
 @media (max-width: 899px) {
   .launcher[data-placement="dashboard"] { bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 84px); }
 }
@@ -472,8 +490,7 @@
   .panel[data-placement="dashboard"] { bottom: calc(max(0.5rem, env(safe-area-inset-bottom)) + 84px); height: min(680px, calc(100dvh - 180px)); }
 }
 @media (max-width: 640px), (max-height: 520px) {
-  .launcher[data-placement="dashboard"],
-  .launcher[data-placement="dashboard"][data-compact="true"] { inset-inline-start: auto; inset-inline-end: 16px; }
+  .launcher[data-placement="dashboard"] { inset-inline-start: auto; inset-inline-end: 16px; }
 }
 
 /* A printed page, such as a receipt, has no use for the button. */

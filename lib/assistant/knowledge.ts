@@ -5,6 +5,7 @@ import { blogPosts } from "@/data/blog-posts";
 import { fillLiveValues } from "@/lib/blog-live-values";
 import type { FinanceConfig } from "@/lib/pricing";
 import type { AssistantLocale } from "./config";
+import { documentFacts } from "./documents";
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", mdash: "—", ndash: "–" };
 
@@ -65,8 +66,8 @@ function sitePages(locale: AssistantLocale): string {
 
 const PROCESS = `## How a request works (the real customer flow)
 1. Create an account on the website and confirm the email address.
-2. Complete the profile in the dashboard, including the residential address, and complete identity verification (KYC) with a valid identity document. Some requests need more documents (for example source of funds or an invoice).
-3. In the dashboard, submit a transaction request: choose the direction, the amount and the recipient. For payments to an organisation (university, exam body, registration body, insurer, landlord) attach the organisation's payment link or invoice and give the deadline.
+2. Complete the profile in the dashboard, including the residential address, and complete identity verification (KYC). The exact documents are listed under "Documents".
+3. In the dashboard, submit a transaction request: choose the direction, the amount and the recipient. For payments to an organisation (university, exam body, registration body, insurer, landlord) give the organisation's payment link or invoice and the deadline.
 4. The request is reviewed. The dashboard shows the final rate, any fee and the amount before the customer confirms. A quote is valid only for a limited time (see the live facts).
 5. After approval the dashboard shows the account details for the deposit. The customer pays within the payment window and uploads the receipt.
 6. Once the funds are confirmed the transfer is processed and settled. The customer follows the status and receipt in the dashboard, and can turn on notifications.
@@ -111,6 +112,7 @@ export function buildKnowledge(locale: AssistantLocale, config: FinanceConfig): 
     companyFacts(locale),
     sitePages(locale),
     PROCESS,
+    documentFacts(),
     serviceTexts(locale, config),
     faqText(locale),
     guides(locale),

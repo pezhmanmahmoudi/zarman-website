@@ -44,6 +44,10 @@ const { FollowUpFilter } = source("lib/assistant/follow-ups.ts");
 const { maskBankNumbers } = source("lib/assistant/mask.ts");
 const { runEstimate, parseEstimateInput } = source("lib/assistant/estimate.ts");
 const { describeLiveFacts } = source("lib/assistant/live-facts.ts");
+const { documentFacts } = source("lib/assistant/documents.ts");
+const { buildKnowledge } = source("lib/assistant/knowledge.ts");
+const { assistantRules } = source("lib/assistant/prompt.ts");
+const { KYC_ID_DOCUMENTS, KYC_ADDRESS_DOCUMENTS } = source("lib/kyc/evidence.ts");
 const answer = source("components/assistant/AnswerText.tsx");
 const EstimateCard = source("components/assistant/EstimateCard.tsx").default;
 
@@ -177,4 +181,18 @@ test("live facts say when the team is back and when the rate was set", () => {
   assert.match(text, /outside business hours; it opens again Tuesday 2026-12-29 at 9:00 Sydney time/);
   assert.match(text, /last updated Friday 2026-12-25, 11:35 Sydney time/);
   assert.match(text, /۵ دی ۱۴۰۵|۱۴۰۵ دی ۵/);
+});
+
+test("the assistant knows every document the identity form asks for", () => {
+  const facts = documentFacts();
+  for (const { label } of [...KYC_ID_DOCUMENTS, ...KYC_ADDRESS_DOCUMENTS]) assert.ok(facts.includes(`- ${label} («`), `${label}, with its Persian name`);
+  assert.match(facts, /Living in Iran: a current, unexpired Iranian passport, and nothing else/);
+  assert.match(facts, /Medicare card «?.*: type its details in the form; no photo or scan is needed\./);
+  assert.match(facts, /- Foreign passport .*: upload the page with the photo and personal details and a proof of address \(below\)\./);
+  assert.match(facts, /- Birth certificate .*: upload a clear copy and a proof of address \(below\)\./);
+  assert.match(facts, /- Bank statement .*, issued in the last 90 days/);
+  for (const locale of ["fa", "en"]) {
+    assert.ok(buildKnowledge(locale, data.finance).includes(facts), locale);
+    assert.match(assistantRules(locale), /name the exact ones from "Documents"/);
+  }
 });
