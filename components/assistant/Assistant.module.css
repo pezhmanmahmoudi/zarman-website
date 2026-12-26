@@ -271,26 +271,31 @@
   transition: color 0.2s ease;
 }
 
+/* The box wears the violet of the silk, so it is never taken for the browser's own bar, which lies right under it on phones. */
 .composer {
+  --silk-edge: linear-gradient(100deg, #4f46e5, #7c3aed 38%, #c026d3 74%, #f472b6);
+  --silk-lit: 0 12px 28px -14px rgba(124, 58, 237, 0.38);
   display: flex;
   flex-shrink: 0;
   align-items: flex-end;
   gap: 8px;
   margin: 4px 14px 0;
-  padding: 6px;
+  padding: 5px;
   padding-inline-start: 18px;
-  border-radius: 26px;
-  background: var(--color-bg-mist);
-  box-shadow: inset 0 0 0 1px rgba(11, 16, 32, 0.06);
-  transition: box-shadow 0.2s ease, background-color 0.2s ease;
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #ffffff, #f6f1ff) padding-box, var(--silk-edge) border-box;
+  box-shadow: var(--silk-lit);
+  transition: box-shadow 0.25s ease;
 }
-.composer:focus-within { background: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(67, 56, 224, 0.5); }
+.panel[dir="rtl"] .composer { --silk-edge: linear-gradient(-100deg, #4f46e5, #7c3aed 38%, #c026d3 74%, #f472b6); }
+.composer:focus-within { box-shadow: 0 0 0 4px rgba(139, 61, 240, 0.13), var(--silk-lit); }
 .input {
   flex: 1;
   min-width: 0;
-  min-height: 40px;
+  min-height: 42px;
   max-height: 132px;
-  padding: 7px 0;
+  padding: 8px 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -301,22 +306,30 @@
   resize: none;
   overscroll-behavior: contain;
 }
-.input::placeholder { color: var(--color-text-tertiary); }
+.input::placeholder { color: #655f83; }
 .count { align-self: center; color: var(--color-text-tertiary); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .sendButton {
+  position: relative;
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-midnight);
+  background: linear-gradient(140deg, #6d5cf6, #7c3aed 48%, #c026d3);
   color: #ffffff;
   cursor: pointer;
-  transition: background-color 0.2s ease;
 }
-.sendButton:disabled { background: #d5d9e2; cursor: default; }
+/* Under the pointer the button turns to the site's indigo; a gradient can't fade, so the colour lies over it. */
+.sendButton::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--color-action-hover); opacity: 0; transition: opacity 0.2s ease; }
+.sendButton svg { position: relative; }
+/* The plane flies the way the page reads. */
+.plane { width: 22px; height: 22px; margin-inline-start: 2px; }
+.panel[dir="rtl"] .plane { scale: -1 1; }
+.plane path:last-child { stroke: #8b3df0; }
+.sendButton:disabled { background: #e9e1ff; color: #7c4be8; cursor: default; }
+.sendButton:disabled .plane path:last-child { stroke: #e9e1ff; }
 
 .support { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; padding: 10px 16px 14px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
 .support span { margin-inline-end: 4px; }
@@ -390,7 +403,8 @@
 @media (hover: hover) {
   .launcher:hover .launcherOrb { box-shadow: 0 16px 34px -8px rgba(79, 70, 229, 0.78), 0 5px 16px -4px rgba(192, 38, 211, 0.4); }
   .launcher:hover .launcherText { background: var(--color-tint); color: var(--color-action-hover); }
-  .sendButton:not(:disabled):hover,
+  .sendButton:not(:disabled):hover::before { opacity: 1; }
+  .sendButton:not(:disabled):hover .plane path:last-child { stroke: var(--color-action-hover); }
   .estimateAction:hover,
   .askButton:hover { background: var(--color-action-hover); }
   .iconButton:hover { background: var(--color-action-hover); color: #ffffff; }
@@ -441,7 +455,7 @@
   .panel[data-keyboard] .support { opacity: 0; }
   /* The box waits, unseen, where the keyboard will leave it, while its copy makes the way up. */
   .composer[data-ahead] { position: absolute; z-index: 1; inset-inline: 0; margin-block: 0; opacity: 0; }
-  .panel[data-keyboard] .composer[data-copy] { background: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(67, 56, 224, 0.5); }
+  .panel[data-keyboard] .composer[data-copy] { box-shadow: 0 0 0 4px rgba(139, 61, 240, 0.13), var(--silk-lit); }
   /* The greeting fades out above the box instead of being cut in half. */
   .panel[data-keyboard][data-welcome] .body::after { content: ""; position: absolute; inset: auto 0 0; height: 44px; background: linear-gradient(rgba(255, 255, 255, 0), #ffffff 88%); pointer-events: none; }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import { ArrowDown, ArrowUp, SquarePen, Square, X } from "lucide-react";
+import { ArrowDown, SquarePen, Square, X } from "lucide-react";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
 import SmallSilkOrb from "@/components/ui/SilkOrb/SmallSilkOrb";
 import { ASSISTANT_LIMITS, assistantPlacement } from "@/lib/assistant/config";
@@ -297,11 +297,14 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
         )}
         {busy ? (
           <button type="button" className={styles.sendButton} onClick={stop} aria-label={copy.stop} title={copy.stop}>
-            <Square size={14} strokeWidth={0} fill="currentColor" />
+            <Square size={15} rx={4} strokeWidth={0} fill="currentColor" />
           </button>
         ) : (
           <button type="submit" className={styles.sendButton} disabled={!draft.trim()} aria-label={copy.send} title={copy.send}>
-            <ArrowUp size={19} strokeWidth={2.2} />
+            <svg className={styles.plane} viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20.6 12 4.4 4.6 7.3 12l-2.9 7.4Z" fill="currentColor" stroke="currentColor" strokeWidth="2" />
+              <path d="M4.8 12h8" strokeWidth="1.7" />
+            </svg>
           </button>
         )}
       </form>
