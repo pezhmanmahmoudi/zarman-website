@@ -70,7 +70,7 @@ export function serviceFeeNote(kind: ServiceKind, locale: string, config: Financ
   if (kind === "refund") {
     const rule = SERVICE_FEES.refund;
     return locale === "fa"
-      ? `کارمزد بازپرداخت ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا است و از همان مبلغ کم می‌شود. بقیه با نرخ خرید دلار در زمان ثبت درخواست به تومان تبدیل می‌شود و این نرخ تغییر نمی‌کند.`
+      ? `کارمزد بازپرداخت ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا است و از همان مبلغ کم می‌شود. مابقی مبلغ با نرخ خرید دلار در زمان ثبت درخواست به تومان تبدیل می‌شود و این نرخ تغییر نمی‌کند.`
       : `The refund fee is ${n(rule.percent)}% of the amount, up to AUD ${n(rule.maxAud)}, and is taken from the refund itself. The rest is converted at our AUD buying rate when you submit the request, and that rate does not change.`;
   }
   const rule = SERVICE_FEES.travelBooking;

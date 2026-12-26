@@ -66,14 +66,9 @@ export type QuoteInput = {
   invoiceReference?: string;
   /** A hotel or flight payment, or money an institution returns for a payment we made. */
   serviceKind?: ServiceKind;
-  refundFrom?: string;
-  /** Code of the earlier Zarman transaction this refund belongs to, if the customer has it. */
-  refundReference?: string;
   serviceTier: ServiceTier;
   locale: RequestLocale;
 };
-/** An institution payment Zarman already completed for this customer, so a refund can name it. */
-export type InstitutionPayment = { id: string; reference_code: string; institution: string; amount_aud: number; paid_at: string };
 export type QuoteSnapshot = {
   locale: RequestLocale;
   customer_request_type: "buy_aud" | "sell_aud";
@@ -112,8 +107,6 @@ export type QuoteSnapshot = {
   promo_rate_discount?: number;
   admin_adjusted?: boolean;
   service_kind?: ServiceKind | null;
-  refund_from?: string | null;
-  refund_reference?: string | null;
 };
 export type RequestQuote = { id: string; user_id: string; snapshot: QuoteSnapshot; expires_at: string; created_at: string };
 export type ExchangeRequest = {

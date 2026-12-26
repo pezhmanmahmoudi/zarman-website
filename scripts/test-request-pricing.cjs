@@ -172,7 +172,6 @@ test("Toman entry reaches the final quote unchanged and the dashboard summary ad
       "@/components/ui/SelectBox/SelectBox": { SelectBox: () => null },
       "@/components/dashboard/dashboard-ui": { DashboardCard: Wrap, DashboardMagicCard: Wrap, DashboardButton: Wrap, DashboardPageHeader: () => null,
         DashboardReveal: Wrap, StatusBadge: Wrap, dashboardInputClass: "" },
-      "@/app/actions/request.actions": { listMyInstitutionPayments: async () => ({ data: [] }) },
       "@/app/actions/transaction.actions": { getRecipients: async () => ({ data: [{ id: "recipient", direction: "aud", account_name: "Sample", bsb: "000001", account_number: "123456" }] }) },
       "@/lib/supabase": { supabase: { from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, single: async () => ({ data: { market_active: true } }) }) } },
     } });

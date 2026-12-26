@@ -266,7 +266,7 @@ ${feeRows(refund, [200, 1000, 2000, 10000], enRow)}
 <ol>
   <li><strong>Get the institution's approval:</strong> ask the university, dormitory or insurer to confirm the refund and its amount in writing.</li>
   <li><strong>Talk to our team:</strong> contact us before the institution sends the money, so that it is returned to the right account.</li>
-  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Refund", select the payment that is coming back from the list of your earlier payments, and enter the amount.</li>
+  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Refund" and enter the whole amount the institution returns.</li>
   <li><strong>Receive your money:</strong> you do not pay anything. Once the institution's money reaches Zarman, we take off the fee and pay the rest to your recipient's account in toman.</li>
 </ol>
 <p>What is left after the fee is converted at our AUD buying rate at the time you submit the request, and that rate does not change afterwards. You see the rate and the final amount in your quote before you submit.</p>
@@ -534,8 +534,8 @@ ${feeRows(refund, [200, 1000, 2000, 10000], faRow)}
 <ol>
   <li><strong>موافقت مؤسسه:</strong> از دانشگاه، خوابگاه یا شرکت بیمه بخواهید بازپرداخت و مبلغ آن را کتبی تأیید کند.</li>
   <li><strong>هماهنگی با زرمان:</strong> پیش از آن‌که مؤسسه مبلغ را بفرستد با تیم ما تماس بگیرید تا وجه به حساب درست برگردد.</li>
-  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «بازپرداخت (ریفاند)» را انتخاب کنید، پرداختی را که برمی‌گردد از فهرست پرداخت‌های قبلی خود انتخاب کنید و مبلغ آن را بنویسید.</li>
-  <li><strong>دریافت مبلغ:</strong> شما مبلغی واریز نمی‌کنید. پس از آن‌که وجه مؤسسه به زرمان برسد، کارمزد را کم می‌کنیم و بقیه را به تومان به حساب گیرنده واریز می‌کنیم.</li>
+  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «بازپرداخت (ریفاند)» را انتخاب کنید و کل مبلغی را که مؤسسه برمی‌گرداند بنویسید.</li>
+  <li><strong>دریافت مبلغ:</strong> شما مبلغی واریز نمی‌کنید. پس از آن‌که وجه مؤسسه به زرمان برسد، کارمزد را کم می‌کنیم و مابقی مبلغ را به تومان به حساب گیرنده واریز می‌کنیم.</li>
 </ol>
 <p>مبلغ پس از کسر کارمزد با نرخ خرید دلار در زمان ثبت درخواست به تومان تبدیل می‌شود و این نرخ بعد از آن تغییر نمی‌کند. نرخ و مبلغ نهایی را پیش از ثبت درخواست در پیش‌فاکتور می‌بینید.</p>
 

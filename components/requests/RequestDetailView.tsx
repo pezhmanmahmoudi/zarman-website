@@ -629,7 +629,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           <ul className={workspace.summaryMeta}>
             <li data-tone={request.funding_status === "confirmed" ? "good" : request.funding_status === "partial" ? "warn" : undefined}>{request.funding_status === "confirmed" ? <><Check size={14} aria-hidden="true" />Funds received</> : request.funding_status === "partial" ? <><Clock3 size={14} aria-hidden="true" /><bdi>{requestMoney(request.funding_received, request.quote.funding_currency, locale)}</bdi>&nbsp;of&nbsp;<bdi>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}</bdi>&nbsp;received</> : <><Clock3 size={14} aria-hidden="true" />{request.funding_status === "unpaid" ? "Awaiting payment" : requestLabel(request.funding_status, locale)}</>}</li>
             {request.handling_due_at && <li>Due <time dir="ltr" dateTime={request.handling_due_at}>{requestDate(request.handling_due_at, locale)}</time>&nbsp;(Sydney)</li>}
-            {request.quote.service_kind === "refund" && <li>Refund from&nbsp;<bdi>{request.quote.refund_from}</bdi>{request.quote.refund_reference && <>&nbsp;· earlier code&nbsp;<bdi dir="ltr">{request.quote.refund_reference}</bdi></>}</li>}
+            {request.quote.service_kind === "refund" && <li>Refund from an institution</li>}
             {request.quote.service_kind === "travel" && <li>Hotel or flight booking</li>}
             {request.service_tier === "priority" && <li>Express fee <bdi>{requestMoney(request.quote.priority_fee_amount, request.quote.funding_currency, locale)}</bdi>&nbsp;· {requestLabel(request.priority_fee_status, locale)}</li>}
           </ul>

@@ -32,7 +32,7 @@ export function newRequestTelegramMessage(request: ExchangeRequest, siteUrl = pr
     "",
     `👤 Customer: ${escapeHtml(quote.sender_snapshot?.name || "Unknown")}${quote.sender_snapshot?.email ? ` (${escapeHtml(quote.sender_snapshot.email)})` : ""}`,
     `💱 ${(quote.company_trade_type ?? toCompanyTradeType(quote.customer_request_type)) === "buy_aud" ? "Buy AUD" : "Sell AUD"}${request.service_tier === "priority" ? " · ⚡ Express" : " · Standard"}`,
-    ...(quote.service_kind === "refund" ? [`↩️ Refund from ${escapeHtml(quote.refund_from || "an institution")}${quote.refund_reference ? ` · earlier code ${escapeHtml(quote.refund_reference)}` : ""}`] : quote.service_kind === "travel" ? ["🧳 Hotel or flight booking"] : []),
+    ...(quote.service_kind === "refund" ? ["↩️ Refund from an institution"] : quote.service_kind === "travel" ? ["🧳 Hotel or flight booking"] : []),
     `💰 ${quote.service_kind === "refund" ? "Institution returns" : "Customer pays"}: ${amount(quote.funding_total, quote.funding_currency)}`,
     `🎯 Recipient receives: ${amount(quote.recipient_amount, quote.recipient_currency)}`,
     `👥 Recipient: ${escapeHtml(typeof recipientName === "string" ? recipientName : "—")}`,

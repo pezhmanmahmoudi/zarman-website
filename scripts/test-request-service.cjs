@@ -1306,16 +1306,16 @@ test("hotel and flight payments add 2% up to 15 AUD to the transfer fee, never a
   }
 });
 
-test("a refund replaces the transfer fee with 3% up to 50 AUD and records the institution", async () => {
-  const refund = { ...input, serviceKind: "refund", refundFrom: " Example University ", refundReference: "ZE123" };
+test("a refund replaces the transfer fee with 3% up to 50 AUD at the plain buy rate", async () => {
+  const refund = { ...input, serviceKind: "refund" };
   for (const [rawAmount, fee] of [[200, 6], [1000, 30], [1666.67, 50], [8000, 50]]) {
     const h = harness({ rate: { fee_threshold: 1000, applied_fee: 10 } });
     const quote = (await h.actions.createRequestQuote({ ...refund, rawAmount })).data.snapshot;
     assert.equal(quote.base_fee_aud, fee, `${rawAmount} AUD`);
     assert.equal(quote.funding_total, rawAmount); assert.equal(quote.recipient_amount, Math.round(Math.round((rawAmount - fee) * 100) / 100 * quote.applied_rate));
-    assert.equal(quote.service_kind, "refund"); assert.equal(quote.refund_from, "Example University"); assert.equal(quote.refund_reference, "ZE123"); assert.equal(quote.institution_name, null);
+    assert.equal(quote.service_kind, "refund"); assert.equal(quote.institution_name, null);
   }
-  for (const patch of [{ refundFrom: "" }, { refundFrom: undefined }, { txType: "buy_aud" }, { recipientId: "__edu_exam__", institutionId: "amc", paymentLink: "https://example.com" }, { refundReference: "x".repeat(81) }]) {
+  for (const patch of [{ txType: "buy_aud" }, { recipientId: "__edu_exam__", institutionId: "amc", paymentLink: "https://example.com" }]) {
     const h = harness();
     assert.ok((await h.actions.createRequestQuote({ ...refund, ...patch })).error, JSON.stringify(patch)); assert.equal(h.state.inserts.length, 0);
   }
@@ -1325,14 +1325,4 @@ test("a refund replaces the transfer fee with 3% up to 50 AUD and records the in
   assert.deepEqual([quote.base_fee_aud, quote.applied_rate, quote.loyalty_rate_discount, quote.recipient_amount], [24, 180000, 0, 776 * 180000]);
   const plain = harness();
   assert.equal("service_kind" in (await plain.actions.createRequestQuote(input)).data.snapshot, false);
-});
-
-test("earlier institution payments are the customer's own completed ones, with the code and amount a refund needs", async () => {
-  const queries = [];
-  const h = harness({ tables: { exchange_requests: query => { queries.push(query); return [{ id: REQUEST, reference_code: "ZX2104", created_at: "2026-11-18T03:00:00Z", institution: "Example University", amount: 4200 }]; } } });
-  const listed = await h.actions.listMyInstitutionPayments();
-  assert.deepEqual(JSON.parse(JSON.stringify(listed.data)), [{ id: REQUEST, reference_code: "ZX2104", institution: "Example University", amount_aud: 4200, paid_at: "2026-11-18T03:00:00Z" }]);
-  assert.equal(queries[0].filters.user_id, CUSTOMER); assert.equal(queries[0].filters.status, "completed");
-  h.state.user = null;
-  assert.ok((await h.actions.listMyInstitutionPayments()).error); assert.equal(queries.length, 1);
 });

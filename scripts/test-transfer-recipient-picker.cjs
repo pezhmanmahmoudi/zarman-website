@@ -198,25 +198,20 @@ test("refund and hotel & flight sit under the amount: optional, one at a time, a
   }
 });
 
-const earlierPayments = [
-  { id: "p1", reference_code: "ZX1", institution: "Example University", amount_aud: 2000, paid_at: "2026-11-01T00:00:00Z" },
-  { id: "p2", reference_code: "ZX2", institution: "Example Dormitory", amount_aud: 640.5, paid_at: "2026-10-01T00:00:00Z" },
-];
-function requestForm({ locale = "fa", payments = { data: earlierPayments }, amount = "750", threshold = 1000, loyalty = 0 } = {}) {
+function requestForm({ locale = "fa", amount = "750", threshold = 1000, loyalty = 0 } = {}) {
   const OnlineRequestSubmit = () => null;
   const h = dashboardHarness({ locale, mocks: {
     "@/components/ui/SelectBox/SelectBox": { SelectBox: () => null },
     "@/components/requests/OnlineRequestSubmit": { OnlineRequestSubmit },
     "@/components/dashboard/RecipientModal": { RecipientModal: () => null },
     "@/app/actions/transaction.actions": { getRecipients: async () => ({ data: accounts }) },
-    "@/app/actions/request.actions": { listMyInstitutionPayments: async () => payments },
     "@/context/FinanceConfigContext": { useFinanceConfig: () => ({ fee_threshold: threshold, applied_fee: 10 }) },
     "@/lib/supabase": { supabase: { from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, single: async () => ({ data: { market_active: true } }) }) } },
   } });
   const { DashboardRequestHub } = h.load("components/dashboard/DashboardRequestHub.tsx");
   const load = (file, name) => h.load(`components/dashboard/${file}.tsx`)[name];
   const types = { submit: OnlineRequestSubmit, picker: load("TransferRecipientPicker", "TransferRecipientPicker"), services: load("TransferServiceOptions", "TransferServiceOptions"),
-    institution: load("InstitutionPaymentFields", "InstitutionPaymentFields"), refund: load("RefundFields", "RefundFields") };
+    institution: load("InstitutionPaymentFields", "InstitutionPaymentFields") };
   const props = { isApproved: true, txType: "buy_aud", setTxType(value) { props.txType = value; }, amountStr: amount, setAmountStr(value) { props.amountStr = value; }, loyaltyBonus: loyalty, tailoredRate: 100000 + loyalty, baseRate: 100000, profile: { id: "owner" } };
   const render = () => h.render(DashboardRequestHub, props);
   const find = predicate => elements(render(), predicate);
@@ -235,7 +230,7 @@ test("without either service the first step is the ordinary transfer", async () 
   const previous = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
   try {
     await f.settle();
-    assert.equal(f.one("services").value, null); assert.equal(f.one("refund"), undefined);
+    assert.equal(f.one("services").value, null);
     assert.equal(f.find(n => n.props.role === "group" && n.props["aria-pressed"] === undefined).length > 0, true);
     assert.match(f.form(), /مبلغ انتقال را مشخص کنید/); assert.equal(f.toman().type, "input"); assert.equal(f.toman().props.readOnly, false);
     assert.equal(f.nextLabel(), "مرحله بعد: اطلاعات گیرنده");
@@ -279,54 +274,33 @@ test("a hotel or flight shows its whole price with the fee before the booking de
   } finally { global.requestAnimationFrame = previous; f.h.cleanup(); }
 });
 
-test("a refund takes the whole amount, less 3%, at the plain buy rate, then the account in Iran", async () => {
-  const f = requestForm({ loyalty: 500 });
+test("a refund asks only for the whole amount: 3% comes off, the rest at the plain buy rate, then the account in Iran", async () => {
+  const f = requestForm({ loyalty: 500, amount: "2000" });
   const previous = global.requestAnimationFrame; global.requestAnimationFrame = () => 1;
   try {
     await f.settle();
+    const fields = () => f.find(n => n.type === "input").map(n => n.props.id);
+    const ordinary = fields();
     f.one("services").onChange("refund"); await f.settle();
-    assert.equal(f.props.txType, "sell_aud"); assert.equal(f.props.amountStr, "", "the amount belongs to the payment that is coming back");
-    assert.deepEqual(f.one("refund").payments, earlierPayments);
-    f.next(); await f.settle(); assert.ok(f.one("refund").error); assert.equal(f.one("picker"), undefined);
-    f.one("refund").onSelect("p1"); await f.settle();
-    assert.equal(f.one("refund").error, undefined); assert.equal(f.props.amountStr, "۲٬۰۰۰");
+    assert.equal(f.props.txType, "sell_aud"); assert.deepEqual(fields().sort(), ordinary.sort(), "nothing more to fill in");
     assert.match(f.summary(), /کارمزد بازپرداخت/); assert.match(f.summary(), /۵۰/); // 3% of 2,000 stops at 50
     assert.equal(f.toman().props.value, "۱۹۵٬۰۰۰٬۰۰۰");
     f.props.amountStr = "۸۰۰"; await f.settle();
     assert.equal(f.toman().props.value, "۷۷٬۶۰۰٬۰۰۰", "800 less 24, at 100,000 and not the loyalty rate"); assert.equal(f.toman().props.readOnly, true);
-    assert.match(f.form(), /نرخ خرید دلار در زمان ثبت درخواست/);
+    assert.match(f.form(), /مابقی مبلغ با نرخ خرید دلار در زمان ثبت درخواست/);
     f.next(); await f.settle();
     assert.equal(f.one("picker").accountsOnly, true);
     f.one("picker").onSelect("iran"); f.next(); await f.settle();
-    const refund = f.one("submit");
-    assert.equal(refund.validationMessage, null);
-    assert.deepEqual([refund.input.serviceKind, refund.input.refundFrom, refund.input.refundReference, refund.input.recipientId, refund.input.institutionId, refund.input.txType, refund.input.sourceOfFunds, refund.input.amountValue],
-      ["refund", "Example University", "ZX1", "iran", undefined, "sell_aud", "Refund from an institution", 800]);
+    const { input, validationMessage } = f.one("submit");
+    assert.equal(validationMessage, null);
+    assert.deepEqual([input.serviceKind, input.recipientId, input.institutionId, input.txType, input.sourceOfFunds, input.amountCurrency, input.amountValue],
+      ["refund", "iran", undefined, "sell_aud", "Refund from an institution", "AUD", 800]);
     assert.doesNotMatch(f.form(), /انتقال دهید|کد تخفیف/);
     f.back(); await f.settle(); f.back(); await f.settle();
-    f.one("refund").onSelect("other"); await f.settle();
-    assert.equal(f.one("refund").institution, ""); assert.equal(f.one("refund").reference, "");
-    f.one("refund").onInstitutionChange("Another institute"); await f.settle(); f.next(); await f.settle();
-    assert.ok(f.one("picker"));
-    f.back(); await f.settle();
-    f.one("services").onChange(null); await f.settle();
-    assert.equal(f.one("refund"), undefined); assert.equal(f.toman().props.readOnly, false);
+    // The other direction, chosen by the customer or because this one closed, ends the refund.
+    f.props.txType = "buy_aud"; await f.settle();
+    assert.equal(f.one("services").value, null); assert.equal(f.toman().props.readOnly, false);
   } finally { global.requestAnimationFrame = previous; f.h.cleanup(); }
-});
-
-test("without earlier payments the customer names the institution, and a closed route takes the refund with it", async () => {
-  for (const payments of [{ data: [] }, { error: "unavailable" }]) {
-    const f = requestForm({ locale: "en", payments });
-    try {
-      await f.settle(); f.one("services").onChange("refund"); await f.settle();
-      const { RefundFields } = f.h.load("components/dashboard/RefundFields.tsx");
-      const tree = RefundFields(f.one("refund"));
-      assert.equal(elements(tree, n => n.props.type === "radio").length, 0);
-      assert.equal(elements(tree, n => n.props.id === "request-refund-institution").length, 1);
-      f.props.txType = "buy_aud"; await f.settle();
-      assert.equal(f.one("services").value, null);
-    } finally { f.h.cleanup(); }
-  }
 });
 
 test("transfer preserves explicit choice, validates destination, creates accounts and requires education details", async () => {

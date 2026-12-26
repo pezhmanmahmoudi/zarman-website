@@ -117,8 +117,6 @@ export function quoteInputError(input: QuoteInput, settings: RequestSettings): s
   if (input.serviceKind === "travel" ? input.recipientId !== "__edu_exam__" : input.institutionId === TRAVEL_INSTITUTION_ID) return "Invalid request details.";
   if (input.serviceKind === "refund") {
     if (input.txType !== "sell_aud" || input.recipientId === "__edu_exam__") return "A refund is paid out in Toman to one of your saved recipients.";
-    if (!boundedText(input.refundFrom, 200)) return "Enter the institution that is returning the money.";
-    if (input.refundReference != null && input.refundReference !== "" && !boundedText(input.refundReference, 80)) return "Enter a valid transaction code for the earlier payment.";
   }
   if (input.recipientId === "__edu_exam__") {
     if (!boundedText(input.institutionName, 200)) return "Enter the institution name.";

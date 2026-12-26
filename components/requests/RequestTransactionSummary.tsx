@@ -27,8 +27,6 @@ export function RequestTransactionSummary({ request, locale }: { request: Exchan
         {quote.priority_fee_amount > 0 && <div><dt>{fa ? "هزینه پردازش اکسپرس (لحاظ‌شده)" : "Express processing fee (included)"}</dt><dd>{money(quote.priority_fee_amount, quote.funding_currency)}</dd></div>}
         <div><dt>{fa ? "تخفیف وفاداری" : "Loyalty savings"}</dt><dd>{money(Number(quote.loyalty_discount || 0), "IRT")}</dd></div>
         {quote.promo_code && <div><dt>{fa ? "تخفیف با کد" : "Promo code savings"} <bdi dir="ltr">{quote.promo_code}</bdi></dt><dd>{money(Number(quote.discount_amount || 0), "IRT")}</dd></div>}
-        {quote.refund_from && <div><dt>{fa ? "مؤسسهٔ بازپرداخت‌کننده" : "Institution returning the money"}</dt><dd><bdi dir="auto">{quote.refund_from}</bdi></dd></div>}
-        {quote.refund_reference && <div><dt>{fa ? "کد تراکنش قبلی" : "Earlier transaction code"}</dt><dd><bdi dir="ltr">{quote.refund_reference}</bdi></dd></div>}
       </dl></div>
     </details>
     <details className={styles.accordion}>
