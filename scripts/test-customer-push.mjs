@@ -60,7 +60,7 @@ test("notifications are English, link to the transfer in the customer's site lan
 });
 
 test("every customer-facing event has its own English title and body, with no amounts", () => {
-  const events = ["reopened","admin_message","review","await_funds","request_info","funds_recorded","ready","confirm_funds","resume_funded_request",
+  const events = ["reopened","approval_undone","admin_message","review","await_funds","request_info","funds_recorded","ready","confirm_funds","resume_funded_request",
     "start_processing","record_uncertain_payout","complete","reconcile_complete","reject","cancel","refund_pending","refund_returned","expired"];
   for (const eventType of events) {
     for (const siteLocale of ["en", "fa"]) {

@@ -134,3 +134,10 @@ test("two requests with one recipient: the approval email lists one transfer for
   assert.match(text, /Transfer 1: [^\n]*200,930,000/); assert.match(text, /Transfer 2: [^\n]*99,070,000/);
   assert.doesNotMatch(text, /Transfer 3|100,650,000|100,280,000/);
 });
+
+test("an undone approval tells the customer not to pay, without bank details", () => {
+  const mail = templates.renderRequestNotification(delivery({ event_type: "approval_undone", workflow_status: "under_review", payload_snapshot: {} }), settings);
+  assert.match(mail.subject, /Payment approval withdrawn/);
+  assert.match(mail.text, /Please don't make a payment for now\. We'll let you know once your request is approved again\./);
+  assert.doesNotMatch(mail.text, /Amount to transfer|BSB|IBAN/);
+});
