@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
-import { ArrowDown, ArrowUp, SquarePen, Square, X } from "lucide-react";
+import { ArrowDown, SquarePen, Square, X } from "lucide-react";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
 import SmallSilkOrb from "@/components/ui/SilkOrb/SmallSilkOrb";
 import { ASSISTANT_LIMITS, assistantPlacement } from "@/lib/assistant/config";
@@ -12,6 +12,7 @@ import AnswerText from "./AnswerText";
 import { assistantCopy, suggestionsFor } from "./copy";
 import EstimateCard from "./EstimateCard";
 import { isPhone, usePhone } from "./phone";
+import { followKeyboard } from "./phone-keyboard";
 import { SILK_CURTAIN } from "./silk-curtain";
 import { useConversation } from "./useConversation";
 import { playClosing, playOpening } from "./window-motion";
@@ -122,24 +123,24 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
     return () => watcher.destroy();
   }, [open, phone, onClose]);
 
-  // On phones the window follows the visible area, and gives its space to the answers while the keyboard is up.
+  // On phones the window's lower edge travels with the keyboard, and the page behind stays still.
   useEffect(() => {
-    const panel = panelRef.current;
-    const viewport = window.visualViewport;
-    if (!open || !panel || !viewport) return;
-    const fit = () => {
-      panel.style.setProperty("--vv-height", `${viewport.height}px`);
-      panel.style.setProperty("--vv-top", `${viewport.offsetTop}px`);
-      panel.toggleAttribute("data-keyboard", viewport.scale < 1.05 && viewport.height < Math.max(window.innerHeight, document.documentElement.clientHeight) * 0.8);
-    };
-    fit();
-    viewport.addEventListener("resize", fit);
-    viewport.addEventListener("scroll", fit);
-    return () => {
-      viewport.removeEventListener("resize", fit);
-      viewport.removeEventListener("scroll", fit);
-    };
-  }, [open]);
+    const panel = panelRef.current, log = logRef.current, input = inputRef.current;
+    if (open && phone && panel && log && input) return followKeyboard({ panel, log, input });
+  }, [open, phone]);
+
+  // When the keyboard or a longer question takes room from the conversation, its last lines stay in sight above the box.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!open || !started || !log) return;
+    let height = log.clientHeight;
+    const observer = new ResizeObserver(() => {
+      log.scrollTop += height - log.clientHeight;
+      height = log.clientHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [open, started]);
 
   // The box grows with the question, up to a few lines.
   useLayoutEffect(() => {
@@ -222,6 +223,7 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
         <div ref={logRef} className={styles.log} role="log" aria-busy={busy} onWheel={letGo} onTouchMove={letGo}>
           {!started && (
             <div className={styles.welcome}>
+              <div className={styles.bridges} data-rise="" aria-hidden="true" />
               <p className={styles.welcomeTitle} data-rise="">{copy.welcomeTitle}</p>
               <p className={styles.welcomeText} data-rise="">{copy.welcomeText}</p>
               <ul className={styles.starters} aria-label={copy.ask.suggestions}>
@@ -295,11 +297,13 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
         )}
         {busy ? (
           <button type="button" className={styles.sendButton} onClick={stop} aria-label={copy.stop} title={copy.stop}>
-            <Square size={14} strokeWidth={0} fill="currentColor" />
+            <Square size={15} rx={4} strokeWidth={0} fill="currentColor" />
           </button>
         ) : (
           <button type="submit" className={styles.sendButton} disabled={!draft.trim()} aria-label={copy.send} title={copy.send}>
-            <ArrowUp size={19} strokeWidth={2.2} />
+            <svg className={styles.plane} viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+              <path d="M3.4 2.3 17.7 9a1.1 1.1 0 0 1 0 2L3.4 17.7a1 1 0 0 1-1.4-1.2l1.7-5.2 7.6-1.3-7.6-1.3L2 3.5a1 1 0 0 1 1.4-1.2Z" />
+            </svg>
           </button>
         )}
       </form>

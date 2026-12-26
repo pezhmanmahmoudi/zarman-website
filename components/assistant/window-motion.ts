@@ -100,10 +100,6 @@ export function playOpening(panel: HTMLElement, button: Box | null): () => void 
     running[running.length - 1].onfinish = () => { silk.style.display = ""; };
   }
 
-  // The silk in the window's corner stays behind when the sheet has gone.
-  if (panel.hasAttribute("data-welcome")) {
-    play(panel, [{ opacity: 0, transform: "translateY(-34px)" }, { opacity: 1, transform: "none" }], { pseudoElement: "::before", delay: duration * 0.56, duration: duration * 0.5, easing: "cubic-bezier(0.2, 0.7, 0.2, 1)" });
-  }
   // The words follow the hem: the lowest come first.
   for (const part of panel.querySelectorAll("[data-rise]")) {
     const place = part.getBoundingClientRect();
