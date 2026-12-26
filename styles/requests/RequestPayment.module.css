@@ -126,7 +126,7 @@
 .invoiceTotal dt { color: #302346; font-size: 14px; font-weight: 650; }
 .invoiceTotal dd { font-size: clamp(19px, 2.4vw, 25px); font-weight: 700; line-height: 1.5; }
 .invoiceTotal .invoiceCurrency { font-size: .65em; font-weight: 600; }
-.invoiceDetails { margin-block-start: 18px; border-top: 1px dashed #e5deef; }
+.invoiceDetails { margin-block-start: 18px; border-top: 1px solid #e5deef; }
 .invoiceDetails > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding-block: 12px 0; list-style: none; color: #665780; font-size: 12px; }
 .invoiceDetails > summary::-webkit-details-marker { display: none; }
 .invoiceDetails > summary > svg { flex-shrink: 0; }
