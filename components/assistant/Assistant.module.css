@@ -115,7 +115,7 @@
   height: 40px;
   border: 0;
   border-radius: 50%;
-  background: var(--icon-paper, #f1f2f6);
+  background: #f1f2f6;
   color: var(--ink);
   cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease;
@@ -128,12 +128,6 @@
 .estimateAction:focus-visible,
 .support a:focus-visible,
 .askButton:focus-visible { outline: 2px solid #3848f5; outline-offset: 2px; }
-
-/* The first screen carries the site's silk: it comes in at the top and leaves by the side, clear of the words. */
-.panel[data-welcome]::before { content: ""; position: absolute; top: 0; right: 0; width: min(260px, calc(100vw - 148px)); aspect-ratio: 8 / 5; background: url("/images/silk/landscape.webp") 100% 0 / 100% auto no-repeat; }
-.panel[data-welcome][dir="rtl"]::before { right: auto; left: 0; background-image: url("/images/silk/landscape-rtl.webp"); background-position: 0 0; }
-.panel[data-welcome] .head { position: relative; border-color: transparent; background: none; }
-.panel[data-welcome] { --icon-paper: #ffffff; }
 
 .body { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .log {
@@ -155,8 +149,13 @@
 .panel[dir="rtl"] .body[data-away]::after { inset-inline: 0 12px; }
 .end { height: 1px; margin-top: -1px; }
 
-/* The first screen: a greeting and three questions as plain rows, like the site's own list of questions. */
-.welcome { display: flex; flex: 1 0 auto; flex-direction: column; align-items: flex-start; padding-top: 54px; }
+/* The first screen: the site's bridge from Isfahan to Sydney as a still picture, a greeting, and
+   three questions as plain rows, like the site's own list of questions. */
+.panel[data-welcome] .head { border-color: transparent; background: #ffffff; }
+.panel[data-welcome] .log { padding-top: 0; }
+.welcome { display: flex; flex: 1 0 auto; flex-direction: column; align-items: flex-start; }
+.bridges { flex-shrink: 0; align-self: stretch; height: 144px; margin: 0 -18px 8px; background: url("/images/silk/bridges.webp") 50% 100% / cover no-repeat; }
+.panel[dir="rtl"] .bridges { background-image: url("/images/silk/bridges-rtl.webp"); }
 .welcome p { margin: 0; }
 .welcome .welcomeTitle { font-size: 23px; font-weight: 700; line-height: 1.55; }
 .panel[dir="ltr"] .welcomeTitle { font-size: 24px; line-height: 1.3; letter-spacing: -0.025em; }
@@ -300,6 +299,7 @@
   font-size: 16px;
   line-height: 1.65;
   resize: none;
+  overscroll-behavior: contain;
 }
 .input::placeholder { color: var(--color-text-tertiary); }
 .count { align-self: center; color: var(--color-text-tertiary); font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -410,43 +410,50 @@
   .launcherText { display: none; }
   .panel {
     z-index: 10005;
-    top: var(--vv-top, 0px);
+    top: var(--slid, 0px);
     right: 0;
     bottom: auto;
     left: 0;
     width: 100%;
-    height: var(--vv-height, 100dvh);
+    height: 100dvh;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     border-radius: 0;
-    box-shadow: none;
+    /* White paper far past every edge: the page never shows, not even while the keyboard is on its way. */
+    box-shadow: 0 0 0 100vmax #ffffff;
   }
   .head { padding: 10px 14px; padding-inline-start: 16px; }
   .iconButton { width: 44px; height: 44px; }
   .log { padding: 18px 16px 12px; }
+  .bridges { height: 122px; margin: 0 -16px; }
+  .welcome .safety { padding-top: 14px; }
   .actions button { width: 40px; height: 40px; }
   .actions { margin-inline-start: -12px; }
   .pill { min-height: 44px; }
   .support { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .support a { min-height: 36px; }
   :global(html):has(.panel:not([hidden], [data-leaving])) { overflow: hidden; }
-  /* The keyboard is up: the space goes to the answers. */
-  .panel[data-keyboard]::before,
-  .panel[data-keyboard] .support { display: none; }
-  .panel[data-keyboard] .welcome { padding-top: 0; }
-  .panel[data-keyboard] .composer { margin-bottom: 10px; }
-  .panel[data-keyboard] .head { padding-block: 6px; }
-  .panel[data-keyboard] .avatar { width: 34px; height: 34px; }
-  .panel[data-keyboard] .headText p { display: none; }
+  /* The keyboard is up (phone-keyboard.ts): everything above stays in its place, the question box sits
+     on the keyboard, and the line of contacts waits behind it. */
+  .panel { --contacts: calc(36px + 10px + max(12px, env(safe-area-inset-bottom))); }
+  .panel[data-keyboard] { height: calc(var(--visible) + var(--contacts) - 10px); }
+  .panel[data-glide] { transition: height 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  .support { flex-wrap: nowrap; height: var(--contacts); transition: opacity 0.2s ease; }
+  .panel[data-keyboard] .support { opacity: 0; }
+  /* The greeting fades out above the box instead of being cut in half. */
+  .panel[data-keyboard][data-welcome] .body::after { content: ""; position: absolute; inset: auto 0 0; height: 44px; background: linear-gradient(rgba(255, 255, 255, 0), #ffffff 88%); pointer-events: none; }
 }
-/* A short window: the greeting moves up, so the line about passwords is still read in full. */
-@media (min-width: 641px) and (max-height: 760px) {
-  .welcome { padding-top: 24px; }
+/* A short window takes the whole height, over the site's bar, and draws closer together, so the line about passwords is still read in full. */
+@media (min-width: 641px) and (min-height: 521px) and (max-height: 760px) {
+  .panel { z-index: 10005; height: min(660px, calc(100dvh - 40px)); }
+  .bridges { height: 92px; margin-bottom: 0; }
+  .starters { margin-top: 12px; }
+  .starters button { min-height: 50px; padding-block: 6px; }
+  .welcome .safety { padding-top: 12px; }
 }
 /* No room to spare: the greeting starts right under the bar. */
-@media (max-height: 620px) {
-  .panel[data-welcome]::before { display: none; }
-  .panel[data-welcome] { --icon-paper: #f1f2f6; }
-  .welcome { padding-top: 0; }
+@media (max-height: 600px) {
+  .bridges { display: none; }
+  .panel[data-welcome] .log { padding-top: 12px; }
 }
 /* A phone on its side has little height: one slim bar on top, and lines short enough to read. */
 @media (max-height: 520px) {
@@ -456,6 +463,16 @@
   .log { padding-inline: max(16px, calc(50% - 300px)); }
   .composer { width: min(100% - 28px, 628px); margin-inline: auto; }
   .support { padding-block: 6px 8px; }
+  .panel { --contacts: calc(36px + 6px + 8px); }
+  .panel[data-keyboard] .head { display: none; }
+}
+
+/* The narrowest phones: the name and the contacts stay on one line. */
+@media (max-width: 350px) {
+  .head { gap: 6px; }
+  .headText h2 { font-size: 15px; white-space: nowrap; }
+  .support { gap: 5px; padding-inline: 8px; white-space: nowrap; }
+  .support a { padding-inline: 12px; }
 }
 
 @media (max-width: 640px) {
@@ -473,6 +490,7 @@
   .launcherOrb,
   .jump { animation: none; }
   .typing i { animation-duration: 2.4s; }
+  .panel[data-glide] { transition: none; }
 }
 
 /* ── Dashboard ──

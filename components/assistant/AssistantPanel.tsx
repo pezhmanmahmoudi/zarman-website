@@ -12,6 +12,7 @@ import AnswerText from "./AnswerText";
 import { assistantCopy, suggestionsFor } from "./copy";
 import EstimateCard from "./EstimateCard";
 import { isPhone, usePhone } from "./phone";
+import { followKeyboard } from "./phone-keyboard";
 import { SILK_CURTAIN } from "./silk-curtain";
 import { useConversation } from "./useConversation";
 import { playClosing, playOpening } from "./window-motion";
@@ -122,24 +123,24 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
     return () => watcher.destroy();
   }, [open, phone, onClose]);
 
-  // On phones the window follows the visible area, and gives its space to the answers while the keyboard is up.
+  // On phones the window's lower edge travels with the keyboard, and the page behind stays still.
   useEffect(() => {
-    const panel = panelRef.current;
-    const viewport = window.visualViewport;
-    if (!open || !panel || !viewport) return;
-    const fit = () => {
-      panel.style.setProperty("--vv-height", `${viewport.height}px`);
-      panel.style.setProperty("--vv-top", `${viewport.offsetTop}px`);
-      panel.toggleAttribute("data-keyboard", viewport.scale < 1.05 && viewport.height < Math.max(window.innerHeight, document.documentElement.clientHeight) * 0.8);
-    };
-    fit();
-    viewport.addEventListener("resize", fit);
-    viewport.addEventListener("scroll", fit);
-    return () => {
-      viewport.removeEventListener("resize", fit);
-      viewport.removeEventListener("scroll", fit);
-    };
-  }, [open]);
+    const panel = panelRef.current, log = logRef.current, input = inputRef.current;
+    if (open && phone && panel && log && input) return followKeyboard({ panel, log, input });
+  }, [open, phone]);
+
+  // When the keyboard or a longer question takes room from the conversation, its last lines stay in sight above the box.
+  useEffect(() => {
+    const log = logRef.current;
+    if (!open || !started || !log) return;
+    let height = log.clientHeight;
+    const observer = new ResizeObserver(() => {
+      log.scrollTop += height - log.clientHeight;
+      height = log.clientHeight;
+    });
+    observer.observe(log);
+    return () => observer.disconnect();
+  }, [open, started]);
 
   // The box grows with the question, up to a few lines.
   useLayoutEffect(() => {
@@ -222,6 +223,7 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
         <div ref={logRef} className={styles.log} role="log" aria-busy={busy} onWheel={letGo} onTouchMove={letGo}>
           {!started && (
             <div className={styles.welcome}>
+              <div className={styles.bridges} data-rise="" aria-hidden="true" />
               <p className={styles.welcomeTitle} data-rise="">{copy.welcomeTitle}</p>
               <p className={styles.welcomeText} data-rise="">{copy.welcomeText}</p>
               <ul className={styles.starters} aria-label={copy.ask.suggestions}>

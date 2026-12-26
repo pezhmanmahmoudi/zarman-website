@@ -32,6 +32,7 @@ const prefetch = () => {
   prefetched = true;
   void loadPanel();
   new Image().src = SILK_CURTAIN;
+  new Image().src = `/images/silk/bridges${document.documentElement.dir === "rtl" ? "-rtl" : ""}.webp`;
 };
 
 /**
