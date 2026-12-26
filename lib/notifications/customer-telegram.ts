@@ -104,12 +104,15 @@ const eventCopy: Record<string, [string, string]> = {
   expired: ["Your transfer request has expired.", "مهلت درخواست انتقال شما پایان یافت."],
 };
 
-/** The institution pays us, so an approved refund never mentions payment details. */
-const refundApprovedCopy: [string, string] = ["Your refund request is approved. You do not need to pay anything; we will update you when the institution's money arrives.", "درخواست بازپرداخت شما تأیید شد. شما نیازی به واریز ندارید و پس از رسیدن وجه مؤسسه به شما خبر می‌دهیم."];
+/** The institution pays us, so a refund never talks about the customer paying. */
+const refundCopy: Record<string, [string, string]> = {
+  await_funds: ["Your refund request is approved. You do not need to pay anything; we will update you when the institution's money arrives.", "درخواست بازپرداخت شما تأیید شد. شما نیازی به واریز ندارید و پس از رسیدن وجه مؤسسه به شما خبر می‌دهیم."],
+  approval_undone: ["The approval of your refund request was withdrawn. You do not need to pay anything; we will tell you once we approve it again.", "تأیید درخواست بازپرداخت شما لغو شد. شما نیازی به واریز ندارید و پس از تأیید دوباره به شما خبر می‌دهیم."],
+};
 
 export function customerTelegramMessage(delivery: PreparedDelivery & { serviceKind?: ServiceKind | null }, siteUrl: string) {
   const fa = delivery.locale === "fa";
-  const copy = (delivery.serviceKind === "refund" && delivery.eventType === "await_funds" ? refundApprovedCopy : eventCopy[delivery.eventType]) || ["Your transfer has an update. See your dashboard for the latest status.", "درخواست انتقال شما به‌روزرسانی شد. وضعیت را در داشبورد ببینید."];
+  const copy = (delivery.serviceKind === "refund" && refundCopy[delivery.eventType] || eventCopy[delivery.eventType]) || ["Your transfer has an update. See your dashboard for the latest status.", "درخواست انتقال شما به‌روزرسانی شد. وضعیت را در داشبورد ببینید."];
   const clean = (value: string) => value.replace(/[\u0000-\u0008\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "");
   const date = new Intl.DateTimeFormat(fa ? "fa-IR" : "en-AU", { dateStyle: "medium", timeStyle: "short", timeZone: "Australia/Sydney" }).format(new Date(delivery.createdAt));
   return {

@@ -9,7 +9,7 @@ import { dashboardPalette, dashboardStageTones } from "@/lib/dashboard/palette";
 import { journeyPresentation } from "@/lib/dashboard/journey-presentation";
 import { requestMilestones } from "@/lib/requests/journey";
 import type { ExchangeRequest, RequestEvent, RequestLocale } from "@/lib/requests/types";
-import { fundingLabel, requestDate, requestMoney } from "@/components/requests/request-labels";
+import { fundingLabel, payoutLabel, requestDate, requestMoney } from "@/components/requests/request-labels";
 import { RequestJourneyStepper } from "@/components/requests/RequestJourneyStepper";
 import TransferBrandMotif from "./TransferBrandMotif";
 import { DashboardMotionIcon } from "./DashboardMotionIcon";
@@ -87,7 +87,7 @@ export function TransferOverviewCard({ request = null, locale, loading = false, 
             <div className={styles.summary}>
               <dl className={styles.amounts}>
                 <TransferAmount label={fundingLabel(request.quote.service_kind, locale, text("You send", "شما می‌فرستید"))} amount={request.quote.funding_total} currency={request.quote.funding_currency} locale={locale} motionEnabled={animate} />
-                <TransferAmount label={text("Recipient gets", "گیرنده دریافت می‌کند")} amount={request.quote.recipient_amount} currency={request.quote.recipient_currency} locale={locale} motionEnabled={animate} />
+                <TransferAmount label={payoutLabel(request.quote.service_kind, locale, text("Recipient gets", "گیرنده دریافت می‌کند"), !!request.funds_confirmed_at)} amount={request.quote.recipient_amount} currency={request.quote.recipient_currency} locale={locale} motionEnabled={animate} />
               </dl>
               <p className={styles.recipient}>{text("To", "به")} <bdi className="font-medium text-[#25213e]" data-private-value>{typeof recipientName === "string" ? recipientName : text("your recipient", "گیرنده شما")}</bdi></p>
             </div>

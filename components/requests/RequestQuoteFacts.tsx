@@ -1,7 +1,7 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
 import type { QuoteSnapshot } from "@/lib/requests/types";
 import { ChevronDown } from "lucide-react";
-import { feeLabel, fundingLabel, type RequestLocale } from "./request-labels";
+import { feeLabel, fundingLabel, payoutLabel, type RequestLocale } from "./request-labels";
 import { quoteExchangeRates } from "@/lib/requests/rates";
 import { RequestExchangeRates } from "./RequestExchangeRates";
 import styles from "@/styles/requests/Requests.module.css";
@@ -27,7 +27,7 @@ export function RequestQuoteFacts({ quote, locale, receipt = false }: { quote: Q
       <div className={receipt ? undefined : row}><dt>{fa ? "نوع سرویس" : "Service type"}</dt><dd>{quote.service_tier === "priority" ? (fa ? "فوری (اولویت‌دار)" : "Priority (Express)") : (fa ? "استاندارد" : "Standard")}</dd></div>
     </dl>
     <dl className={receipt ? compact.invoiceFacts : `${styles.facts} ${compact.quoteFacts}`}>
-      <div className={row}><dt>{fa ? "دریافتی گیرنده" : "Recipient receives"}</dt><dd><QuoteAmount amount={quote.recipient_amount} currency={quote.recipient_currency} locale={locale}/></dd></div>
+      <div className={row}><dt>{payoutLabel(quote.service_kind, locale, fa ? "دریافتی گیرنده" : "Recipient receives")}</dt><dd><QuoteAmount amount={quote.recipient_amount} currency={quote.recipient_currency} locale={locale}/></dd></div>
       <RequestExchangeRates rates={quoteExchangeRates(quote)} locale={locale} rowClassName={row}/>
       {receipt && <div className={row}><dt>{feeLabel(quote.service_kind, locale, fa ? "کارمزد انتقال (لحاظ‌شده)" : "Transfer fee (included)", true)}</dt><dd><QuoteAmount amount={quote.base_fee_aud} currency="AUD" locale={locale}/></dd></div>}
       {quote.priority_fee_amount > 0 && <div className={row}><dt>{fa ? "هزینه پردازش اکسپرس (لحاظ‌شده)" : "Express processing fee (included)"}</dt><dd><QuoteAmount amount={quote.priority_fee_amount} currency={quote.funding_currency} locale={locale}/></dd></div>}

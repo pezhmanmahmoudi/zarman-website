@@ -15,7 +15,7 @@ import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { TRAVEL_INSTITUTION_ID } from "@/lib/service-fees";
 import { readServiceKind } from "@/lib/requests/service-kind";
 import { DEFAULT_REQUEST_SETTINGS, isMoney, isUuid, messageInputError, mutationInputError, normalizeRequestRoutes, publicRequestSettings, quoteInputError, routeAmountIssue, routeIssueMessage, settingsInputError, withRouteMaximum } from "@/lib/requests/validation";
-import type { ActionResult, CompletionEmailState, CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestMatchView, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
+import type { ActionResult, CompletionEmailState, CustomerPaymentLeg, ExchangeRequest, FundingBankDetails, InstitutionPayment, RequestMatchContext, RequestMatchLeg, RequestMatchOption, RequestMatchParty, RequestMatchView, PublicRequestSettings, QuoteInput, QuoteSnapshot, RequestDelivery, RequestDetail, RequestMessageInput, RequestMessageResult, RequestMutationInput, RequestQuote, RequestReceipt, RequestSettings, SettingsRecord } from "@/lib/requests/types";
 import { inspectReceiptUpload, MAX_REQUEST_RECEIPT_BYTES, REQUEST_RECEIPTS_BUCKET } from "@/lib/requests/receipt-upload";
 import { validatedNotificationSettings } from "@/lib/requests/notification-config";
 import { createNotificationDatabase, createRequestEmailSender, notificationRuntimeSettings, notificationWorkerFailureDiagnostic, sendRequestNotifications } from "@/lib/requests/notifications";
@@ -258,6 +258,19 @@ export async function listMyRequests(): Promise<ActionResult<ExchangeRequest[]>>
     const { data, error } = await database().from("exchange_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     return withMissingReceipts(database(), (data as ExchangeRequest[]).map(customerRequest));
+  });
+}
+/** Completed payments to an institution, newest first: the ones an institution may return. */
+export async function listMyInstitutionPayments(): Promise<ActionResult<InstitutionPayment[]>> {
+  return result(async () => {
+    const user = await customer();
+    const { data, error } = await database().from("exchange_requests")
+      .select("id,reference_code,created_at,institution:quote->>institution_name,amount:quote->recipient_amount")
+      .eq("user_id", user.id).eq("status", "completed").eq("quote->>recipient_currency", "AUD").not("quote->>institution_name", "is", null)
+      .order("created_at", { ascending: false }).limit(30);
+    if (error) throw error;
+    return (data || []).map(row => ({ id: String(row.id), reference_code: String(row.reference_code), institution: String(row.institution),
+      amount_aud: Number(row.amount), paid_at: String(row.created_at) }));
   });
 }
 export async function listMyOverviewRequests(): Promise<ActionResult<ExchangeRequest[]>> {

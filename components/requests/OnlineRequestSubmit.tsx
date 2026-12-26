@@ -13,7 +13,7 @@ import { getRequestJourney } from "@/lib/requests/journey";
 import { RequestQuoteFacts } from "./RequestQuoteFacts";
 import { RequestPaymentInstructions } from "./RequestPaymentInstructions";
 import { RequestBankTiming } from "./RequestBankTiming";
-import { fundingLabel, requestDate, requestError, requestMoney } from "./request-labels";
+import { fundingLabel, payoutLabel, REFUND_ESTIMATE_NOTE, requestDate, requestError, requestMoney } from "./request-labels";
 import compact from "@/styles/requests/RequestPayment.module.css";
 import type { PaymentAccountAccess } from "@/lib/payments/account-access";
 import { trackSiteEvent } from "@/lib/analytics/track";
@@ -24,6 +24,7 @@ type Props = { input: Omit<QuoteInput, "serviceTier">; paymentAccount?: PaymentA
 
 export function OnlineRequestSubmit({ input, paymentAccount, disabled, validationMessage, onBusyChange, onSubmitted, onQuoteChange }: Props) {
   const fa = input.locale === "fa", refund = input.serviceKind === "refund";
+  const quoteTitle = refund ? (fa ? "خلاصهٔ درخواست بازپرداخت" : "Refund request summary") : fa ? "پیش‌فاکتور نهایی" : "Final quote";
   const duration = (minutes: number) => {
     const hours = minutes / 60;
     const number = formatLocalizedNumber(hours, input.locale, { maximumFractionDigits: 2 });
@@ -120,7 +121,7 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
       <dl className="m-0 grid w-full grid-cols-1 gap-3 rounded-2xl border border-[#e4ddef] bg-[#f7f3fc] p-4 text-sm sm:grid-cols-3 sm:p-5">
         <div><dt className="text-xs text-[#756782]">{fa ? "کد تراکنش" : "Transaction code"}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]"><bdi dir="ltr" style={{ fontFamily: "var(--font-en-stack)" }}>{saved.reference_code}</bdi></dd></div>
         <div className="border-t border-[#e4ddef] pt-3 sm:border-t-0 sm:border-s sm:pt-0"><dt className="text-xs text-[#756782]">{fundingLabel(input.serviceKind, input.locale, fa ? "مبلغ پرداخت" : "You pay")}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]" data-private-value><bdi>{requestMoney(saved.quote.funding_total, saved.quote.funding_currency, input.locale)}</bdi></dd></div>
-        <div className="border-t border-[#e4ddef] pt-3 sm:border-t-0 sm:border-s sm:pt-0"><dt className="text-xs text-[#756782]">{fa ? "دریافتی گیرنده" : "Recipient gets"}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]" data-private-value><bdi>{requestMoney(saved.quote.recipient_amount, saved.quote.recipient_currency, input.locale)}</bdi></dd></div>
+        <div className="border-t border-[#e4ddef] pt-3 sm:border-t-0 sm:border-s sm:pt-0"><dt className="text-xs text-[#756782]">{payoutLabel(input.serviceKind, input.locale, fa ? "دریافتی گیرنده" : "Recipient gets")}</dt><dd className="m-0 mt-1 font-semibold text-[#302346]" data-private-value><bdi>{requestMoney(saved.quote.recipient_amount, saved.quote.recipient_currency, input.locale)}</bdi></dd></div>
       </dl>
       <div className="w-full text-start"><RequestPaymentInstructions request={saved} locale={input.locale}/></div>
       <DashboardButton asChild className="w-full sm:w-auto sm:min-w-60"><Link href={`/${input.locale}/dashboard/requests/${saved.id}`}>{fa ? "مشاهده درخواست" : "View request"}</Link></DashboardButton>
@@ -131,7 +132,8 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
     {loadingPolicy && <p className="text-sm text-[#626a76]" role="status">{fa ? "در حال دریافت سرویس‌ها…" : "Loading services…"}</p>}
     {policy && !policy.enabled && <p className="rounded-2xl bg-[#fff6e4] p-4 text-sm text-[#8a5200]">{fa ? "ثبت درخواست جدید فعلاً غیرفعال است." : "New requests are currently paused."}</p>}
     {policy?.enabled && <>
-      <fieldset className="m-0 grid min-w-0 grid-cols-1 gap-3 border-0 p-0 sm:grid-cols-2" disabled={busy}>
+      {/* Express is about how fast we pay after the customer's transfer; a refund waits for the institution instead. */}
+      {!refund && <fieldset className="m-0 grid min-w-0 grid-cols-1 gap-3 border-0 p-0 sm:grid-cols-2" disabled={busy}>
         <legend className="mb-3 text-sm font-semibold text-[#182027]">{fa ? "انتخاب نوع سرویس" : "Select Service Type"}</legend>
         <label className={`relative cursor-pointer rounded-2xl border p-4 transition-colors ${tier === "standard" ? "border-[#8970b6] bg-[#f5f1fb] shadow-[0_0_0_2px_#7667bd14]" : "border-[#e2e6ec] bg-white"}`} data-selected={tier === "standard"}>
           <div className="flex items-center justify-between gap-3"><strong className="text-sm font-semibold text-[#182027]">{fa ? "استاندارد" : "Standard"}</strong><input type="radio" name="request-service" value="standard" className="size-4 accent-[#635bff]" checked={tier === "standard"} onChange={() => { setTier("standard"); setAccepted(false); }}/></div>
@@ -141,7 +143,7 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
           <div className="flex items-center justify-between gap-3"><strong className="text-sm font-semibold text-[#182027]">{fa ? "فوری (اولویت‌دار)" : "Priority (Express)"}</strong><input type="radio" name="request-service" value="priority" className="size-4 accent-[#635bff]" checked={tier === "priority"} disabled={!policy.priority_enabled} onChange={() => { setTier("priority"); setAccepted(false); }}/></div>
           <p className="mb-0 mt-3 text-lg font-semibold text-[#182027]">{policy.priority_enabled ? <bdi>+ {requestMoney(policy.priority_fee_aud, "AUD", input.locale)}</bdi> : (fa ? "در حال حاضر غیرفعال" : "Currently Unavailable")}</p><p className="mb-0 mt-2 text-xs leading-5 text-[#626a76]">{fa ? `زمان تقریبی پردازش: ${duration(policy.priority_minutes)}` : `Est. Processing Time: ${duration(policy.priority_minutes)}`}</p>
         </label>
-      </fieldset>
+      </fieldset>}
       {!refund && <RequestBankTiming review locale={input.locale} fundingCurrency={input.txType === "buy_aud" ? "IRT" : "AUD"} australianClearanceMinutes={shownPolicy?.australian_clearance_minutes}/>}
       {shownPolicy && <details className={compact.reviewDisclosure}>
         <summary className={compact.reviewTitle}><span className={compact.reviewTitleContent}><DashboardLottieScene name="announcement" size={40}/><span>{fa ? "ساعات کاری سرویس" : "Service Business Hours"}</span></span><ChevronDown className={compact.reviewChevron} size={18} aria-hidden="true"/></summary>
@@ -156,18 +158,19 @@ export function OnlineRequestSubmit({ input, paymentAccount, disabled, validatio
         </ul>
         </div>
       </details>}
-      {!activeQuote && <DashboardButton className="w-full" type="button" onClick={review} disabled={busy || disabled}>{busy ? (fa ? "در حال محاسبه…" : "Preparing quote…") : (fa ? "مشاهده فاکتور نهایی" : "Review Final Summary")}</DashboardButton>}
+      {!activeQuote && <DashboardButton className="w-full" type="button" onClick={review} disabled={busy || disabled}>{busy ? (fa ? "در حال محاسبه…" : "Preparing quote…") : (refund ? (fa ? "مشاهدهٔ خلاصهٔ درخواست" : "Review request summary") : fa ? "مشاهده فاکتور نهایی" : "Review Final Summary")}</DashboardButton>}
       {activeQuote && <div className={compact.invoiceReview} aria-live="polite">
-        <section className={compact.invoice} aria-label={fa ? "پیش‌فاکتور نهایی" : "Final quote"}>
+        <section className={compact.invoice} aria-label={quoteTitle}>
           <header className={compact.invoiceHeader}>
-            <div><h3>{fa ? "پیش‌فاکتور نهایی" : "Final quote"}</h3></div>
+            <div><h3>{quoteTitle}</h3></div>
             <DashboardLottieScene key={activeQuote.id} name="receipt-upload" size={80}/>
           </header>
-          <div className={compact.invoiceValidity} data-expired={expired || undefined}>
+          {(!refund || expired) && <div className={compact.invoiceValidity} data-expired={expired || undefined}>
             <span><Clock3 size={15} aria-hidden="true"/><strong>{expired ? (fa ? "منقضی شده" : "Expired") : (fa ? `اعتبار پیش‌فاکتور: ${duration(activeQuote.snapshot.policy_snapshot.quote_minutes)}` : `Valid for ${duration(activeQuote.snapshot.policy_snapshot.quote_minutes)}`)}</strong></span>
             <span>{fa ? "معتبر تا " : "Valid until "}<time dateTime={activeQuote.expires_at}><bdi dir="ltr">{requestDate(activeQuote.expires_at, input.locale)}</bdi></time> ({fa ? "سیدنی" : "Sydney"})</span>
-          </div>
+          </div>}
           <RequestQuoteFacts quote={activeQuote.snapshot} locale={input.locale} receipt/>
+          {refund && <p className="m-0 mt-4 text-xs leading-relaxed text-[#626a76]">{REFUND_ESTIMATE_NOTE[fa ? 1 : 0]}</p>}
         </section>
         {expired ? <p className="m-0 rounded-2xl bg-[#fff6e4] p-4 text-sm text-[#8a5200]">{fa ? "پیش‌فاکتور منقضی شد. مبلغ را دوباره محاسبه کنید." : "Quote expired. Refresh the quote to continue."}</p> : <label className={compact.invoiceAcceptance}><input className="mt-1 size-4 shrink-0 accent-[#635bff]" type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} disabled={busy}/><span>{fa ? "مبالغ، اطلاعات گیرنده و شرایط سرویس را تأیید می‌کنم." : "I accept the amounts, recipient details and service terms."}</span></label>}
         <div className={compact.invoiceActions}>{!expired && <DashboardButton type="button" onClick={submit} disabled={busy || !accepted || disabled}>{busy ? (fa ? "در حال ثبت…" : "Submitting…") : (fa ? "ثبت درخواست" : "Submit request")}</DashboardButton>}<DashboardButton tone="secondary" className={compact.invoiceRefresh} type="button" onClick={review} disabled={busy || disabled}><RefreshCw size={16} aria-hidden="true"/>{fa ? "محاسبهٔ مجدد" : "Recalculate quote"}</DashboardButton></div>

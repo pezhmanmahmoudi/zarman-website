@@ -1286,10 +1286,10 @@ test("an international request offers recipients of customers whose AUD arrived,
   assert.deepEqual((await run(arrived)).possibleAnchors.map(anchor => anchor.reference), ["ZX4001"]);
 });
 
-test("hotel and flight payments add 2% up to 15 AUD to the transfer fee, never above 30 AUD together", async () => {
+test("hotel and flight payments add 2% up to 15 AUD to the transfer fee, never above 20 AUD together", async () => {
   const travel = { ...input, txType: "buy_aud", recipientId: "__edu_exam__", institutionId: "travel", institutionName: "Example Hotel", serviceKind: "travel", paymentLink: "https://hotel.example.com/pay" };
   for (const [rawAmount, rate, fee] of [[300, { fee_threshold: 500, applied_fee: 10 }, 16], [700, { fee_threshold: 500, applied_fee: 10 }, 14], [5000, { fee_threshold: 500, applied_fee: 10 }, 15],
-    [900, { fee_threshold: 1000, applied_fee: 10 }, 25], [900, { fee_threshold: 1000, applied_fee: 30 }, 30]]) {
+    [499, { fee_threshold: 500, applied_fee: 10 }, 19.98], [900, { fee_threshold: 1000, applied_fee: 10 }, 20], [100, { fee_threshold: 1000, applied_fee: 30 }, 20]]) {
     const h = harness({ rate });
     const result = await h.actions.createRequestQuote({ ...travel, rawAmount });
     assert.equal(result.error, undefined);
@@ -1321,4 +1321,14 @@ test("a refund replaces the transfer fee with 3% up to 50 AUD and records the in
   }
   const plain = harness();
   assert.equal("service_kind" in (await plain.actions.createRequestQuote(input)).data.snapshot, false);
+});
+
+test("earlier institution payments are the customer's own completed ones, with the code and amount a refund needs", async () => {
+  const queries = [];
+  const h = harness({ tables: { exchange_requests: query => { queries.push(query); return [{ id: REQUEST, reference_code: "ZX2104", created_at: "2026-11-18T03:00:00Z", institution: "Example University", amount: 4200 }]; } } });
+  const listed = await h.actions.listMyInstitutionPayments();
+  assert.deepEqual(JSON.parse(JSON.stringify(listed.data)), [{ id: REQUEST, reference_code: "ZX2104", institution: "Example University", amount_aud: 4200, paid_at: "2026-11-18T03:00:00Z" }]);
+  assert.equal(queries[0].filters.user_id, CUSTOMER); assert.equal(queries[0].filters.status, "completed");
+  h.state.user = null;
+  assert.ok((await h.actions.listMyInstitutionPayments()).error); assert.equal(queries.length, 1);
 });

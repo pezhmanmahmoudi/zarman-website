@@ -164,7 +164,7 @@ test("Toman entry reaches the final quote unchanged and the dashboard summary ad
     const h = dashboardHarness({ mocks: {
       "@/context/FinanceConfigContext": { useFinanceConfig: () => config },
       "@/components/requests/OnlineRequestSubmit": { OnlineRequestSubmit: Submit },
-      "./TransferRecipientPicker": { TransferRecipientPicker: Picker, EDUCATION_RECIPIENT_ID: "__edu_exam__" },
+      "./TransferRecipientPicker": { TransferRecipientPicker: Picker },
       "./DashboardLottieScene": { DashboardLottieScene: () => null },
       "./DashboardIdentityCard": { DashboardIdentityCard: () => null },
       "@/components/dashboard/RecipientModal": { RecipientModal: () => null },
@@ -172,6 +172,7 @@ test("Toman entry reaches the final quote unchanged and the dashboard summary ad
       "@/components/ui/SelectBox/SelectBox": { SelectBox: () => null },
       "@/components/dashboard/dashboard-ui": { DashboardCard: Wrap, DashboardMagicCard: Wrap, DashboardButton: Wrap, DashboardPageHeader: () => null,
         DashboardReveal: Wrap, StatusBadge: Wrap, dashboardInputClass: "" },
+      "@/app/actions/request.actions": { listMyInstitutionPayments: async () => ({ data: [] }) },
       "@/app/actions/transaction.actions": { getRecipients: async () => ({ data: [{ id: "recipient", direction: "aud", account_name: "Sample", bsb: "000001", account_number: "123456" }] }) },
       "@/lib/supabase": { supabase: { from: () => ({ select() { return this; }, order() { return this; }, limit() { return this; }, single: async () => ({ data: { market_active: true } }) }) } },
     } });
@@ -197,11 +198,11 @@ test("Toman entry reaches the final quote unchanged and the dashboard summary ad
 test("hotel, flight and refund fees hold in both directions and never move the customer's fixed Toman side", () => {
   const { requestFeeAud } = h.load("lib/service-fees.ts");
   const live = { ...config, fee_threshold: 1000, applied_fee: 10 };
-  for (const [amount, kind, fee] of [[100, "travel", 12], [750, "travel", 25], [999.99, "travel", 25], [1000, "travel", 15], [20000, "travel", 15],
+  for (const [amount, kind, fee] of [[100, "travel", 12], [499.99, "travel", 20], [750, "travel", 20], [999.99, "travel", 20], [1000, "travel", 15], [20000, "travel", 15],
     [100, "refund", 3], [1000, "refund", 30], [1666.66, "refund", 50], [9000, "refund", 50], [0, "refund", 0], [100, null, 10], [1000, null, 0]]) {
     assert.equal(requestFeeAud(amount, live, kind), fee, `${kind} ${amount}`);
   }
-  assert.equal(requestFeeAud(750, { ...live, applied_fee: 30 }, "travel"), 30);
+  assert.equal(requestFeeAud(100, { ...live, applied_fee: 30 }, "travel"), 20);
   let checked = 0;
   for (const serviceKind of ["travel", "refund"]) for (const txType of ["buy_aud", "sell_aud"]) for (const rate of [104321, 182600.123456]) for (let amount = 9_000_000; amount < 400_000_000; amount += 7_654_321) {
     let q;

@@ -7,7 +7,7 @@ import { calcAppliedFee, type CustomerRequestType, type FinanceConfig } from "@/
  * - refund: money an institution returns for a payment Zarman made. Replaces the transfer fee.
  */
 export const SERVICE_FEES = {
-  travelBooking: { percent: 2, maxAud: 15, maxTotalAud: 30 },
+  travelBooking: { percent: 2, maxAud: 15, maxTotalAud: 20 },
   refund: { percent: 3, maxAud: 50 },
 } as const;
 
@@ -64,17 +64,21 @@ export function amountFromNet(netCents: number, txType: CustomerRequestType, con
   return null;
 }
 
-/** The rule in the customer's words, beside the form field that brings it in. */
-export function serviceFeeNote(kind: ServiceKind, locale: string): string {
+/** The rule in the customer's words, on the step where the amount is entered. */
+export function serviceFeeNote(kind: ServiceKind, locale: string, config: FinanceConfig): string {
   const n = (value: number) => formatLocalizedNumber(value, locale, { maximumFractionDigits: 2 });
   if (kind === "refund") {
     const rule = SERVICE_FEES.refund;
     return locale === "fa"
-      ? `برای بازپرداخت، به‌جای کارمزد انتقال ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا کارمزد می‌پردازید.`
-      : `For a refund you pay ${n(rule.percent)}% of the amount, up to AUD ${n(rule.maxAud)}, instead of the transfer fee.`;
+      ? `کارمزد بازپرداخت ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا است و از همان مبلغ کم می‌شود.`
+      : `The refund fee is ${n(rule.percent)}% of the amount, up to AUD ${n(rule.maxAud)}, and is taken from the refund itself.`;
   }
   const rule = SERVICE_FEES.travelBooking;
+  const booking = locale === "fa"
+    ? `کارمزد رزرو ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا است.`
+    : `The booking fee is ${n(rule.percent)}% of the amount, up to AUD ${n(rule.maxAud)}.`;
+  if (!(config.applied_fee > 0)) return booking;
   return locale === "fa"
-    ? `برای پرداخت هزینهٔ هتل یا پرواز، ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا کارمزد رزرو به کارمزد انتقال اضافه می‌شود. جمع این دو کارمزد از ${n(rule.maxTotalAud)} دلار بیشتر نمی‌شود.`
-    : `Paying for a hotel or flight adds a booking fee of ${n(rule.percent)}% of the amount, up to AUD ${n(rule.maxAud)}, to the transfer fee. The two together are never more than AUD ${n(rule.maxTotalAud)}.`;
+    ? `${booking} برای مبلغ‌های کمتر از ${n(config.fee_threshold)} دلار کارمزد انتقال هم اضافه می‌شود، اما جمع کارمزدها از ${n(rule.maxTotalAud)} دلار بیشتر نمی‌شود.`
+    : `${booking} Amounts under AUD ${n(config.fee_threshold)} also have the transfer fee, but the total is never more than AUD ${n(rule.maxTotalAud)}.`;
 }

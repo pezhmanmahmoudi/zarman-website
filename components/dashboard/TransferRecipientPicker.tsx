@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, GraduationCap, Landmark, Plane, Plus, Search, X } from "lucide-react";
+import { Check, Landmark, Plus, Search, X } from "lucide-react";
 import type { Recipient, RecipientDirection } from "@/app/[locale]/dashboard/dashboard.types";
 import { DashboardInitials } from "./DashboardInitials";
 import { DashboardButton } from "./dashboard-ui";
 import { dashboardNumber, normaliseAmountDigits } from "@/lib/dashboard/numbers";
 import styles from "@/styles/dashboard/TransferRecipientPicker.module.css";
 
-export const EDUCATION_RECIPIENT_ID = "__edu_exam__";
-export const TRAVEL_RECIPIENT_ID = "__travel__";
 type Props = {
   recipients: Recipient[];
   direction: RecipientDirection;
@@ -17,8 +15,6 @@ type Props = {
   locale: string;
   status: "loading" | "ready" | "error";
   disabled?: boolean;
-  /** A refund is paid to a person's account, never to an institution. */
-  accountsOnly?: boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
   onAddSelf: () => void;
@@ -30,7 +26,7 @@ const normalize = (value: string) => normaliseAmountDigits(value.normalize("NFKC
 const displayName = (recipient: Recipient) => recipient.account_name || recipient.full_name || recipient.label;
 export const accountTail = (recipient: Recipient) => (recipient.direction === "aud" ? recipient.account_number : recipient.shaba_number || recipient.irt_account_number || recipient.card_number)?.replace(/\s|-/g, "").slice(-4) || "";
 
-export function TransferRecipientPicker({ recipients, direction, selectedId, locale, status, disabled = false, accountsOnly = false, onSelect, onAdd, onAddSelf, onRetry }: Props) {
+export function TransferRecipientPicker({ recipients, direction, selectedId, locale, status, disabled = false, onSelect, onAdd, onAddSelf, onRetry }: Props) {
   const [query, setQuery] = useState("");
   const fa = locale === "fa";
   const text = (en: string, persian: string) => fa ? persian : en;
@@ -53,7 +49,10 @@ export function TransferRecipientPicker({ recipients, direction, selectedId, loc
           onChange={event => setQuery(event.target.value)} autoComplete="off" spellCheck={false}/>
         {query && <button type="button" className={styles.clear} aria-label={text("Clear search", "پاک کردن جستجو")} onClick={() => setQuery("")}><X size={16} aria-hidden="true"/></button>}
       </div>}
-      <DashboardButton asChild className={styles.addRecipient}><button type="button" onClick={onAdd}><Plus size={18} aria-hidden="true"/>{text("Add recipient", "افزودن گیرنده")}</button></DashboardButton>
+      <div className={styles.addActions}>
+        <DashboardButton asChild className={styles.addRecipient}><button type="button" onClick={onAdd}><Plus size={18} aria-hidden="true"/>{text("Add recipient", "افزودن گیرنده")}</button></DashboardButton>
+        <button type="button" className={styles.addSelf} onClick={onAddSelf} aria-label={direction === "aud" ? text("Add my own account in Australia", "افزودن حساب شخصی من در استرالیا") : text("Add my own account in Iran", "افزودن حساب شخصی من در ایران")}><Landmark size={18} aria-hidden="true"/>{text("My own account", "حساب شخصی من")}</button>
+      </div>
     </div>
 
     {status === "loading" ? <p role="status" className={styles.message}>{text("Loading your recipients…", "در حال دریافت گیرندگان…")}</p>
@@ -76,28 +75,5 @@ export function TransferRecipientPicker({ recipients, direction, selectedId, loc
               })}</div>}
             {selectedAccount && !matches.some(recipient => recipient.id === selectedId) && <p className={styles.message} role="status">{text("Selected recipient:", "گیرندهٔ انتخاب‌شده:")} <bdi data-private-value>{displayName(selectedAccount)}</bdi></p>}
           </>}
-
-    <div className={styles.other}>
-      <p className={styles.otherTitle}>{text("Other ways to send", "روش‌های دیگر انتقال")}</p>
-      <div className={styles.otherGrid}>
-      <button type="button" className={`${styles.row} ${styles.compact} ${styles.self}`} onClick={onAddSelf}>
-        <span className={styles.specialIcon}><Landmark size={20} aria-hidden="true"/></span>
-        <span className={styles.details}><span className={styles.name}>{text("My own account", "حساب شخصی من")}</span><span className={styles.alias}>{direction === "aud" ? text("Add my account in Australia", "افزودن حساب من در استرالیا") : text("Add my account in Iran", "افزودن حساب من در ایران")}</span></span>
-        <span className={styles.addMark} aria-hidden="true"><Plus size={14} strokeWidth={2.5}/></span>
-      </button>
-      {!accountsOnly && <><label className={`${styles.row} ${styles.compact} ${styles.education}`} data-selected={selectedId === EDUCATION_RECIPIENT_ID}>
-        <input className={styles.choiceInput} type="radio" name="transfer-recipient" value={EDUCATION_RECIPIENT_ID} checked={selectedId === EDUCATION_RECIPIENT_ID} onChange={() => onSelect(EDUCATION_RECIPIENT_ID)}/>
-        <span className={styles.specialIcon}><GraduationCap size={21} aria-hidden="true"/></span>
-        <span className={styles.details}><span className={styles.name}>{text("University & institution", "دانشگاه و مؤسسه")}</span><span className={styles.alias}>{text("Pay tuition, exams or an invoice", "پرداخت شهریه، آزمون یا صورتحساب")}</span></span>
-        <span className={styles.radio} data-selected={selectedId === EDUCATION_RECIPIENT_ID} aria-hidden="true">{selectedId === EDUCATION_RECIPIENT_ID && <Check size={14} strokeWidth={3}/>}</span>
-      </label>
-      <label className={`${styles.row} ${styles.compact} ${styles.travel}`} data-selected={selectedId === TRAVEL_RECIPIENT_ID}>
-        <input className={styles.choiceInput} type="radio" name="transfer-recipient" value={TRAVEL_RECIPIENT_ID} checked={selectedId === TRAVEL_RECIPIENT_ID} onChange={() => onSelect(TRAVEL_RECIPIENT_ID)}/>
-        <span className={styles.specialIcon}><Plane size={20} aria-hidden="true"/></span>
-        <span className={styles.details}><span className={styles.name}>{text("Hotel & flight", "هتل و پرواز")}</span><span className={styles.alias}>{text("Pay for a hotel booking or a plane ticket", "پرداخت هزینهٔ رزرو هتل یا بلیت پرواز")}</span></span>
-        <span className={styles.radio} data-selected={selectedId === TRAVEL_RECIPIENT_ID} aria-hidden="true">{selectedId === TRAVEL_RECIPIENT_ID && <Check size={14} strokeWidth={3}/>}</span>
-      </label></>}
-      </div>
-    </div>
   </fieldset>;
 }

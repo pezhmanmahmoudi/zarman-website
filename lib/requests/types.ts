@@ -72,6 +72,8 @@ export type QuoteInput = {
   serviceTier: ServiceTier;
   locale: RequestLocale;
 };
+/** An institution payment Zarman already completed for this customer, so a refund can name it. */
+export type InstitutionPayment = { id: string; reference_code: string; institution: string; amount_aud: number; paid_at: string };
 export type QuoteSnapshot = {
   locale: RequestLocale;
   customer_request_type: "buy_aud" | "sell_aud";

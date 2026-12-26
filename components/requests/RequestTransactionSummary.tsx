@@ -4,13 +4,13 @@ import { DashboardLottieScene } from "@/components/dashboard/DashboardLottieScen
 import { QuoteAmount } from "./RequestQuoteFacts";
 import { quoteExchangeRates } from "@/lib/requests/rates";
 import { RequestExchangeRates } from "./RequestExchangeRates";
-import { feeLabel, fundingLabel } from "./request-labels";
+import { feeLabel, fundingLabel, payoutLabel, REFUND_ESTIMATE_NOTE } from "./request-labels";
 import styles from "@/styles/requests/RequestCustomerDetail.module.css";
 import invoice from "@/styles/requests/RequestPayment.module.css";
 
 /** Read the accepted quote, never recalculate it using current rates. */
 export function RequestTransactionSummary({ request, locale }: { request: ExchangeRequest; locale: RequestLocale }) {
-  const fa = locale === "fa", quote = request.quote, recipient = quote.recipient_snapshot;
+  const fa = locale === "fa", quote = request.quote, received = !!request.funds_confirmed_at, recipient = quote.recipient_snapshot;
   const name = quote.institution_name || String(recipient.account_name || recipient.full_name || recipient.label || "—");
   const account = recipient.account_number || recipient.shaba_number || recipient.irt_account_number;
   const money = (amount: number, currency: string) => <QuoteAmount amount={amount} currency={currency} locale={locale}/>;
@@ -20,7 +20,7 @@ export function RequestTransactionSummary({ request, locale }: { request: Exchan
     <details className={styles.accordion} open>
       <summary><span><ReceiptText size={18} aria-hidden="true"/>{fa ? "جزئیات رسید" : "Receipt details"}</span><ChevronDown size={17} aria-hidden="true"/></summary>
       <div className={styles.accordionBody}><dl className={styles.facts}>
-        <div><dt>{fa ? "دریافتی گیرنده" : "Recipient receives"}</dt><dd data-private-value>{money(quote.recipient_amount, quote.recipient_currency)}</dd></div>
+        <div><dt>{payoutLabel(quote.service_kind, locale, fa ? "دریافتی گیرنده" : "Recipient receives", received)}</dt><dd data-private-value>{money(quote.recipient_amount, quote.recipient_currency)}</dd></div>
         <div><dt>{fa ? "نوع سرویس" : "Service type"}</dt><dd>{quote.service_tier === "priority" ? (fa ? "فوری (اولویت‌دار)" : "Priority (Express)") : (fa ? "استاندارد" : "Standard")}</dd></div>
         <RequestExchangeRates rates={quoteExchangeRates(quote)} locale={locale}/>
         <div><dt>{feeLabel(quote.service_kind, locale, fa ? "کارمزد پایه (لحاظ‌شده)" : "Base fee (included)", true)}</dt><dd>{money(quote.base_fee_aud, "AUD")}</dd></div>
@@ -29,7 +29,7 @@ export function RequestTransactionSummary({ request, locale }: { request: Exchan
         {quote.promo_code && <div><dt>{fa ? "تخفیف با کد" : "Promo code savings"} <bdi dir="ltr">{quote.promo_code}</bdi></dt><dd>{money(Number(quote.discount_amount || 0), "IRT")}</dd></div>}
         {quote.refund_from && <div><dt>{fa ? "مؤسسهٔ بازپرداخت‌کننده" : "Institution returning the money"}</dt><dd><bdi dir="auto">{quote.refund_from}</bdi></dd></div>}
         {quote.refund_reference && <div><dt>{fa ? "کد تراکنش قبلی" : "Earlier transaction code"}</dt><dd><bdi dir="ltr">{quote.refund_reference}</bdi></dd></div>}
-      </dl></div>
+      </dl>{quote.service_kind === "refund" && !received && <p className={styles.note}>{REFUND_ESTIMATE_NOTE[fa ? 1 : 0]}</p>}</div>
     </details>
     <details className={styles.accordion}>
       <summary><span><UserRound size={18} aria-hidden="true"/>{fa ? "اطلاعات گیرنده" : "Recipient details"}</span><ChevronDown size={17} aria-hidden="true"/></summary>

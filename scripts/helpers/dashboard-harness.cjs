@@ -36,6 +36,8 @@ function dashboardHarness({ locale = "en", pathname = `/${locale}/dashboard`, qu
       } };
       if (id === "next/image") return { __esModule: true, default: props => { const attributes = { ...props }; delete attributes.unoptimized; return React.createElement("img",attributes); } };
       if (id === "@/context/LocaleContext") return { useLocale: () => locale };
+      // Server actions need the server runtime; a test that uses one passes its own through `mocks`.
+      if (id === "@/app/actions/request.actions") return { listMyInstitutionPayments: async () => ({ data: [] }) };
       if (id === "@/lib/supabase") return { supabase: { auth: { signOut() { throw Error("Unexpected auth mutation"); } } } };
       if (id.endsWith(".module.css")) {
         const cssFile = id.startsWith(".") ? path.resolve(path.dirname(filename),id) : path.resolve(root,id.replace(/^@\//,""));

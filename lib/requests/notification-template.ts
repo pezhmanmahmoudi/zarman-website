@@ -211,7 +211,7 @@ export function renderRequestNotification(
   const subject = `Transaction ${reference}: ${heading} | Zarman`;
   const rows: SummaryRow[] = [
     ...(recipientName && !isMessage ? [{ label: "To", value: recipientName }] : []),
-    ...(recipientAmount && !isMessage ? [{ label: receipt ? "Sent" : "Recipient amount", value: recipientAmount, ltr: true }] : []),
+    ...(recipientAmount && !isMessage ? [{ label: receipt ? "Sent" : refund && !details?.funds_confirmed_at ? "Estimated payout" : "Recipient amount", value: recipientAmount, ltr: true }] : []),
     ...(snapshot.event_type === "await_funds" && fundingAmount ? [{ label: refund ? "Refund from the institution" : "Amount to transfer", value: fundingAmount, ltr: true }] : []),
     ...(!receipt && !isMessage ? [{ label: "Service", value: `${service}${isPriority ? ` · AUD ${fee.toFixed(2)} additional fee` : ""}` }] : []),
     { label: receipt ? "On (Sydney time)" : "Updated (Sydney time)", value: receipt ? new Date(receipt.completed_at).toLocaleString("en-AU-u-ca-gregory-nu-latn", { timeZone: "Australia/Sydney", dateStyle: "medium", timeStyle: "short" }) : time, ltr: true },

@@ -80,8 +80,11 @@ const PUSH_COPY: Record<string, [title: string, body: string]> = {
 };
 PUSH_COPY.confirm_funds = PUSH_COPY.ready;
 PUSH_COPY.reconcile_complete = PUSH_COPY.complete;
-/** The institution pays us, so an approved refund never mentions payment details. */
-const REFUND_APPROVED_COPY: [string, string] = ["Refund request approved", "{ref} · We'll update you when the money arrives."];
+/** The institution pays us, so a refund never talks about the customer paying. */
+const REFUND_COPY: Record<string, [title: string, body: string]> = {
+  await_funds: ["Refund request approved", "{ref} · We'll update you when the money arrives."],
+  approval_undone: ["Approval withdrawn", "{ref} · We'll tell you once we approve it again."],
+};
 const FALLBACK_COPY: [string, string] = ["Transfer update", "{ref} · Open to see what's new."];
 
 /**
@@ -89,7 +92,7 @@ const FALLBACK_COPY: [string, string] = ["Transfer update", "{ref} · Open to se
  * on the site, so tapping the notification opens the page in that language.
  */
 export function customerPushPayload(delivery: { requestId: string; eventType: string; reference: string; createdAt?: string; serviceKind?: ServiceKind | null }, siteLocale: "en" | "fa"): PushPayload {
-  const [title, body] = (delivery.serviceKind === "refund" && delivery.eventType === "await_funds" ? REFUND_APPROVED_COPY : PUSH_COPY[delivery.eventType]) || FALLBACK_COPY;
+  const [title, body] = (delivery.serviceKind === "refund" && REFUND_COPY[delivery.eventType] || PUSH_COPY[delivery.eventType]) || FALLBACK_COPY;
   const reference = delivery.reference.replace(/[^A-Za-z0-9-]/g, "").slice(0, 40);
   const timestamp = delivery.createdAt ? Date.parse(delivery.createdAt) : NaN;
   return {

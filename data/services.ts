@@ -216,7 +216,7 @@ ${feeRows(travelBooking, [300, 500, 750, 2000], enRow)}
 <ol>
   <li><strong>Create an account:</strong> <a href="/en/register">register with Zarman</a> and complete identity verification.</li>
   <li><strong>Prepare the booking:</strong> on the seller's website, take the booking as far as the payment step and copy the payment link.</li>
-  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Hotel &amp; flight" as the recipient, and enter the seller's name and the payment link.</li>
+  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Hotel &amp; flight" and enter the booking price. You see the amount in toman with the fee included. Then enter the seller's name and the payment link.</li>
   <li><strong>Pay Zarman:</strong> once the request is approved, transfer the amount to the account shown in your dashboard so that we can pay for the booking.</li>
 </ol>
 
@@ -266,10 +266,10 @@ ${feeRows(refund, [200, 1000, 2000, 10000], enRow)}
 <ol>
   <li><strong>Get the institution's approval:</strong> ask the university, dormitory or insurer to confirm the refund and its amount in writing.</li>
   <li><strong>Talk to our team:</strong> contact us before the institution sends the money, so that it is returned to the right account.</li>
-  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "This is a refund from an institution", and enter the institution's name and the code of your earlier transaction.</li>
+  <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Refund", select the payment that is coming back from the list of your earlier payments, and enter the amount.</li>
   <li><strong>Receive your money:</strong> you do not pay anything. Once the institution's money reaches Zarman, we take off the fee and pay the rest to your recipient's account in toman.</li>
 </ol>
-<p>The rate and the final amount are shown in your quote before you submit. It is best to submit the request once the institution has told you when it will return the money.</p>
+<p>The toman amount you see when you submit the request is an estimate at that day's rate. The final amount uses the rate on the day the institution's money reaches Zarman.</p>
 
 <h2>When Does an Australian Institution Refund Tuition?</h2>
 <p>The institution decides on the refund and its amount, based on Australian law and your written agreement. If your student visa is refused before the course starts, the institution must refund the course fees, less ${en(5)}% of the fees or AUD ${en(500)}, whichever is lower. In that case it has four weeks from the date of the default to pay. If you withdraw for another reason, the refund follows your written agreement with the institution, and the four weeks start when it receives your written claim.</p>
@@ -483,7 +483,7 @@ ${feeRows(travelBooking, [300, 500, 750, 2000], faRow)}
 <ol>
   <li><strong>ساخت حساب:</strong> در زرمان <a href="/fa/register">ثبت‌نام</a> کنید و احراز هویت را کامل کنید.</li>
   <li><strong>آماده‌کردن رزرو:</strong> رزرو را در سایت فروشنده تا مرحلهٔ پرداخت پیش ببرید و لینک پرداخت را کپی کنید.</li>
-  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، در بخش گیرنده گزینهٔ «هتل و پرواز» را انتخاب کنید و نام فروشنده و لینک پرداخت را وارد کنید.</li>
+  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «هتل و پرواز» را انتخاب کنید و قیمت رزرو را بنویسید. مبلغ تومانی را همراه با کارمزد همان‌جا می‌بینید. سپس نام فروشنده و لینک پرداخت را وارد کنید.</li>
   <li><strong>واریز وجه:</strong> پس از تأیید درخواست، مبلغ را به حسابی که در داشبورد می‌بینید واریز کنید تا هزینهٔ رزرو را بپردازیم.</li>
 </ol>
 
@@ -534,10 +534,10 @@ ${feeRows(refund, [200, 1000, 2000, 10000], faRow)}
 <ol>
   <li><strong>موافقت مؤسسه:</strong> از دانشگاه، خوابگاه یا شرکت بیمه بخواهید بازپرداخت و مبلغ آن را کتبی تأیید کند.</li>
   <li><strong>هماهنگی با زرمان:</strong> پیش از آن‌که مؤسسه مبلغ را بفرستد با تیم ما تماس بگیرید تا وجه به حساب درست برگردد.</li>
-  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «این مبلغ بازپرداخت یک مؤسسه است» را انتخاب کنید و نام مؤسسه و کد تراکنش قبلی را وارد کنید.</li>
+  <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «بازپرداخت (ریفاند)» را انتخاب کنید، پرداختی را که برمی‌گردد از فهرست پرداخت‌های قبلی خود انتخاب کنید و مبلغ آن را بنویسید.</li>
   <li><strong>دریافت مبلغ:</strong> شما مبلغی واریز نمی‌کنید. پس از آن‌که وجه مؤسسه به زرمان برسد، کارمزد را کم می‌کنیم و بقیه را به تومان به حساب گیرنده واریز می‌کنیم.</li>
 </ol>
-<p>نرخ و مبلغ نهایی را پیش از ثبت درخواست در پیش‌فاکتور می‌بینید. بهتر است درخواست را وقتی ثبت کنید که مؤسسه زمان بازگشت وجه را به شما اعلام کرده است.</p>
+<p>مبلغ تومانی که هنگام ثبت درخواست می‌بینید با نرخ همان روز برآورد شده است. مبلغ نهایی با نرخ روزی حساب می‌شود که وجه مؤسسه به زرمان می‌رسد.</p>
 
 <h2>مؤسسه‌های استرالیایی در چه شرایطی شهریه را برمی‌گردانند؟</h2>
 <p>تصمیم دربارهٔ بازپرداخت و مبلغ آن با خود مؤسسه است و بر اساس قوانین استرالیا و قرارداد شما گرفته می‌شود. اگر ویزای دانشجویی شما پیش از شروع دوره رد شود، مؤسسه باید شهریه را پس از کسر ${fa(5)} درصد آن یا ${fa(500)} دلار، هرکدام که کمتر باشد، برگرداند و چهار هفته برای پرداخت فرصت دارد. اگر به دلیل دیگری انصراف دهید، مبلغ بازپرداخت به قرارداد شما با مؤسسه بستگی دارد و این چهار هفته از زمانی شروع می‌شود که مؤسسه درخواست کتبی شما را دریافت کند.</p>

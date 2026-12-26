@@ -5,8 +5,9 @@ import { Check, ServerCrash, PauseCircle } from "lucide-react";
 import { DashboardIdentityCard } from "./DashboardIdentityCard";
 import FeeChangeNotice from "@/components/ui/FeeChangeNotice/FeeChangeNotice";
 import { DashboardLottieScene } from "./DashboardLottieScene";
-import { TransferRecipientPicker, EDUCATION_RECIPIENT_ID, TRAVEL_RECIPIENT_ID } from "./TransferRecipientPicker";
-import { RefundFields } from "./RefundFields";
+import { TransferRecipientPicker } from "./TransferRecipientPicker";
+import { KIND_ROUTE, TransferKindPicker, type TransferKind } from "./TransferKindPicker";
+import { OTHER_PAYMENT, RefundFields } from "./RefundFields";
 import { InstitutionPaymentFields, type InstitutionPaymentErrors } from "./InstitutionPaymentFields";
 import { isInstitutionPaymentLink, normalizeInstitutionPaymentLink, paymentInstitution } from "@/lib/payments/institutions";
 import Stepper, { Step } from "@/components/Stepper";
@@ -21,7 +22,7 @@ import {
   calcSettlementAudForRequestType,
 } from "@/lib/pricing";
 import { amountFromNet, requestFeeAud, serviceFeeNote, TRAVEL_INSTITUTION_ID, type ServiceKind } from "@/lib/service-fees";
-import type { QuoteSnapshot } from "@/lib/requests/types";
+import type { InstitutionPayment, QuoteSnapshot } from "@/lib/requests/types";
 import { OnlineRequestSubmit } from "@/components/requests/OnlineRequestSubmit";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { otherRoute, type RoutePolicy } from "@/lib/requests/route-policy";
@@ -32,9 +33,10 @@ import { supabase } from "@/lib/supabase";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { RecipientModal } from "@/components/dashboard/RecipientModal";
 import { getRecipients, validatePromoCode } from "@/app/actions/transaction.actions";
+import { listMyInstitutionPayments } from "@/app/actions/request.actions";
 import { useT } from "@/hooks/useT";
 import { useLocale } from "@/context/LocaleContext";
-import { feeLabel, fundingLabel, requestError } from "@/components/requests/request-labels";
+import { feeLabel, fundingLabel, payoutLabel, REFUND_ESTIMATE_NOTE, requestError } from "@/components/requests/request-labels";
 import { quoteExchangeRates } from "@/lib/requests/rates";
 import { RequestExchangeRates } from "@/components/requests/RequestExchangeRates";
 import { dashboardNumber, normaliseAmountDigits, localiseAmountDraft } from "@/lib/dashboard/numbers";
@@ -43,7 +45,7 @@ import flow from "@/styles/dashboard/DashboardProfileFlow.module.css";
 import transfer from "@/styles/dashboard/DashboardTransferFlow.module.css";
 
 const formStepColors = [dashboardPalette.violet, dashboardPalette.sky, dashboardPalette.teal];
-const EDU_RECIPIENT_VALUE = EDUCATION_RECIPIENT_ID;
+const INSTITUTION_RECIPIENT = "__edu_exam__";
 
 // Keep the recorded values stable while displaying concise labels in the chosen language.
 const sourceOptions: Array<[string, string, string]> = [
@@ -62,6 +64,8 @@ const sourceOptions: Array<[string, string, string]> = [
   ["Tax refund", "Tax refund", "بازپرداخت مالیات"],
 ];
 const REFUND_SOURCE_OF_FUNDS = "Refund from an institution", REFUND_REASON = "Refund of an earlier payment";
+/** The purpose is clear from the kind of transfer; the customer can still change it. */
+const KIND_PURPOSE: Partial<Record<TransferKind, string>> = { institution: "International Payment", travel: "Travel expenses" };
 const purposeOptions: Array<[string, string]> = [
   ["Support Family", "کمک به خانواده"], ["Loan repayment", "بازپرداخت وام"],
   ["Personal savings / investment", "پس‌انداز یا سرمایه‌گذاری شخصی"], ["Business payment", "پرداخت تجاری"],
@@ -161,7 +165,9 @@ export function DashboardRequestHub({
   const [paymentLink, setPaymentLink] = useState("");
   const [institutionName, setInstitutionName] = useState("");
   const [equivalentStr, setEquivalentStr] = useState("");
-  const [refund, setRefund] = useState(false);
+  const [kind, setKind] = useState<TransferKind>("account");
+  const [refundPayments, setRefundPayments] = useState<InstitutionPayment[] | null>(null);
+  const [refundPaymentId, setRefundPaymentId] = useState("");
   const [refundFrom, setRefundFrom] = useState("");
   const [refundReference, setRefundReference] = useState("");
   const [showRefundError, setShowRefundError] = useState(false);
@@ -176,19 +182,33 @@ export function DashboardRequestHub({
   const promoGeneration = React.useRef(0);
 
   useEffect(() => {
-    // A quote and recipient belong to one direction only.
+    // A quote, a recipient and payment details belong to one kind of transfer in one direction.
     promoGeneration.current += 1;
     setSelectedRecipientId(""); setPaymentLink(""); setInstitutionName("");
     setInstitutionId(""); setPaymentUsername(""); setPaymentPassword("");
     setShowEducationErrors(false);
-    // Refunds are paid out in Toman only.
-    if (txType !== "sell_aud") {
-      setRefund(false);
-      setSourceOfFunds(value => value === REFUND_SOURCE_OF_FUNDS ? "" : value); setReasonForTransfer(value => value === REFUND_REASON ? "" : value);
-    }
+    setRefundPaymentId(""); setRefundFrom(""); setRefundReference(""); setShowRefundError(false);
     setPromoDiscount(null); setAppliedPromoCode(null); setPromoEffectiveRate(null); setPromoMsg(null);
     setPromoValidating(false);
-  }, [txType]);
+  }, [txType, kind]);
+
+  useEffect(() => { setReasonForTransfer(KIND_PURPOSE[kind] ?? ""); }, [kind]);
+
+  useEffect(() => {
+    // The page moved to the other direction, for example because this one closed.
+    const route = KIND_ROUTE[kind];
+    if (route && route !== txType) setKind("account");
+  }, [txType, kind]);
+
+  const refund = kind === "refund";
+  useEffect(() => {
+    if (!refund || refundPayments) return;
+    let alive = true;
+    // Without the list the customer can still name the payment.
+    listMyInstitutionPayments().then(result => { if (alive) setRefundPayments("data" in result && result.data ? result.data : []); })
+      .catch(() => { if (alive) setRefundPayments([]); });
+    return () => { alive = false; };
+  }, [refund, refundPayments]);
 
   useEffect(() => {
     // A promotion must be rechecked if the underlying live rate changes.
@@ -253,8 +273,8 @@ export function DashboardRequestHub({
   },[initialRecipientId,recipients,recipientDirection]);
   const filteredRecipients = recipients.filter((r) => r.direction === recipientDirection);
 
-  const isTravel = selectedRecipientId === TRAVEL_RECIPIENT_ID;
-  const isEduPayment = selectedRecipientId === EDU_RECIPIENT_VALUE || isTravel;
+  const isTravel = kind === "travel";
+  const isEduPayment = kind === "institution" || isTravel;
   const serviceKind: ServiceKind | undefined = refund ? "refund" : isTravel ? "travel" : undefined;
   const normalizedPaymentLink = normalizeInstitutionPaymentLink(paymentLink);
   const educationErrors: InstitutionPaymentErrors = {};
@@ -284,20 +304,11 @@ export function DashboardRequestHub({
   const handleRecipientChange = (val: string) => {
     if (isSubmitting) return;
     const addingRecipient = val === NEW_RECIPIENT_VALUE || val === SELF_DESTINATION_RECIPIENT_VALUE;
-    const institutionChoice = val === EDU_RECIPIENT_VALUE || val === TRAVEL_RECIPIENT_ID;
-    if (!addingRecipient && !institutionChoice && !filteredRecipients.some(recipient => recipient.id === val)) return;
+    if (!addingRecipient && !filteredRecipients.some(recipient => recipient.id === val)) return;
     // Adding an account is a new payee choice, not a secondary action on the
     // previous recipient. Cancelling must not silently restore that recipient.
     if (addingRecipient) setSelectedRecipientId("");
-    // The two kinds of institution payment have different details, so nothing carries over.
-    if (isEduPayment && val !== selectedRecipientId) {
-      setSelectedRecipientId("");
-      setPaymentLink(""); setInstitutionName("");
-      setInstitutionId(""); setPaymentUsername(""); setPaymentPassword("");
-      if (["International Payment", "Travel expenses"].includes(reasonForTransfer)) setReasonForTransfer("");
-    }
     setStepError("");
-    setShowEducationErrors(false);
     if (val === NEW_RECIPIENT_VALUE) {
       setRecipientModalMode("standard");
       setShowRecipientModal(true);
@@ -309,35 +320,33 @@ export function DashboardRequestHub({
       return;
     }
     setSelectedRecipientId(val);
-    if (!institutionChoice) setPaymentLink("");
   };
-
-  useEffect(() => {
-    if (selectedRecipientId === EDU_RECIPIENT_VALUE) {
-      setReasonForTransfer("International Payment");
-    } else if (selectedRecipientId === TRAVEL_RECIPIENT_ID) {
-      setReasonForTransfer("Travel expenses");
-    }
-  }, [selectedRecipientId]);
 
   const handleRecipientCreated = (r: Recipient) => {
     if (r.direction !== recipientDirection || (profile?.id && r.user_id !== profile.id)) return;
     setRecipients((prev) => [r, ...prev.filter(recipient => recipient.id !== r.id)]);
     setRecipientStatus("ready");
     setSelectedRecipientId(r.id);
-    setPaymentLink("");
     setStepError("");
   };
 
-  const chooseRefund = (checked: boolean) => {
-    setRefund(checked); setShowRefundError(false); setStepError("");
-    if (checked && txType !== "sell_aud") setTxType("sell_aud");
-    // Where the money comes from and why is already clear for a refund.
-    setSourceOfFunds(checked ? REFUND_SOURCE_OF_FUNDS : ""); setReasonForTransfer(checked ? REFUND_REASON : "");
-    if (checked && isEduPayment) {
-      setSelectedRecipientId(""); setPaymentLink(""); setInstitutionName(""); setInstitutionId("");
-      setPaymentUsername(""); setPaymentPassword(""); setShowEducationErrors(false);
-    }
+  // The kind comes before the amount: it decides the fee, so the total never changes on a later step.
+  const chooseKind = (next: TransferKind) => {
+    if (isSubmitting || next === kind) return;
+    setKind(next); setStepError("");
+    const route = KIND_ROUTE[next];
+    if (route && route !== txType) setTxType(route);
+    // A booking has a price and a refund has an amount, both in AUD; the Toman side is worked out from it.
+    if (next === "travel" || next === "refund") setQuoteSource("aud");
+    // A refund's amount belongs to the payment that is coming back.
+    if (next === "refund") setAmountStr("");
+  };
+
+  const chooseRefundPayment = (id: string) => {
+    const payment = refundPayments?.find(item => item.id === id);
+    setRefundPaymentId(id); setShowRefundError(false); setStepError("");
+    setRefundFrom(payment?.institution ?? ""); setRefundReference(payment?.reference_code ?? "");
+    if (payment) setAmountStr(formatAudState(payment.amount_aud, locale));
   };
 
   const resetPromo = () => {
@@ -377,7 +386,7 @@ export function DashboardRequestHub({
 
   const rawAmount = getRawNumber(amountStr);
   const enteredAmount = quoteSource === "irt" ? getRawNumber(equivalentStr) : rawAmount;
-  useEffect(() => { setAuthoritativeQuote(null); }, [enteredAmount, quoteSource, txType, selectedRecipientId, appliedPromoCode, sourceOfFunds, reasonForTransfer, institutionId, institutionName, paymentLink, refund, refundFrom, refundReference]);
+  useEffect(() => { setAuthoritativeQuote(null); }, [enteredAmount, quoteSource, txType, selectedRecipientId, appliedPromoCode, sourceOfFunds, reasonForTransfer, institutionId, institutionName, paymentLink, kind, refundFrom, refundReference]);
   useEffect(() => { if (step !== 2) setAuthoritativeQuote(null); }, [step]);
   const appliedFee = requestFeeAud(rawAmount, financeConfig, serviceKind);
   const routeLimits = routePolicy ? { sell_aud: { enabled: routePolicy.sell_aud.active, min_aud: routePolicy.sell_aud.min_aud, max_aud: routePolicy.sell_aud.max_aud }, buy_aud: { enabled: routePolicy.buy_aud.active, min_aud: routePolicy.buy_aud.min_aud, max_aud: routePolicy.buy_aud.max_aud } } : null;
@@ -482,9 +491,9 @@ export function DashboardRequestHub({
     requestAnimationFrame(()=>{ stepHeading.current?.focus({preventScroll:true}); stepHeading.current?.scrollIntoView({block:"nearest",behavior:"auto"}); });
   }
   function nextStep() {
+    if (step === 0 && refund && !refundFrom.trim()) { setStepError(""); setShowRefundError(true); return; }
     if (step === 0 && (!Number.isFinite(rawAmount) || rawAmount <= 0 || isRateOffline)) { setStepError(locale === "fa" ? "مبلغ معتبر وارد کنید." : "Enter a valid amount."); return; }
     if (step === 0 && amountIssue) { setStepError(routeIssueMessage(amountIssue, locale)); return; }
-    if (step === 0 && refund && !refundFrom.trim()) { setStepError(""); setShowRefundError(true); return; }
     if (step === 1 && !hasValidRecipient) { setStepError(t.hub.allFieldsRequired); return; }
     if (step === 1 && isEduPayment) {
       setPaymentLink(normalizedPaymentLink);
@@ -493,7 +502,20 @@ export function DashboardRequestHub({
     goToStep(Math.min(2,step+1));
   }
 
-  const labels = fa ? ["مبلغ", "گیرنده", "بررسی و ثبت"] : ["Amount", "Recipient", "Review"];
+  const [stepLabel, stepTitle, stepHint, nextLabel] = ({
+    account: [text("Recipient", "گیرنده"), text("Who are you sending to?", "برای چه کسی می‌فرستید؟"), text("Choose a recipient or add a new account.", "یک گیرنده انتخاب کنید یا حساب جدید اضافه کنید."), text("Next: Recipient Details", "مرحله بعد: اطلاعات گیرنده")],
+    institution: [text("Institution", "مؤسسه"), text("Which institution are you paying?", "به کدام مؤسسه پرداخت می‌کنید؟"), text("Choose the institution and enter the payment link it gave you.", "مؤسسه را انتخاب کنید و لینک پرداختی را که به شما داده است وارد کنید."), text("Next: Institution Details", "مرحله بعد: اطلاعات مؤسسه")],
+    travel: [text("Booking", "رزرو"), text("Enter your booking details", "اطلاعات رزرو را وارد کنید"), text("Take the booking as far as the payment step and copy its payment link.", "رزرو را تا مرحلهٔ پرداخت پیش ببرید و لینک پرداخت آن را اینجا وارد کنید."), text("Next: Booking Details", "مرحله بعد: اطلاعات رزرو")],
+    refund: [text("Account", "حساب مقصد"), text("Where should we pay your refund?", "مبلغ به کدام حساب واریز شود؟"), text("Choose an account in Iran or add a new one.", "یک حساب در ایران انتخاب کنید یا حساب جدید اضافه کنید."), text("Next: Your Account", "مرحله بعد: حساب مقصد")],
+  } satisfies Record<TransferKind, string[]>)[kind];
+  const [amountTitle, amountHint] = isTravel
+    ? [text("How much is the booking?", "قیمت رزرو چقدر است؟"), text("You see the total in Toman here, with the booking fee included.", "مبلغ تومانی را همراه با کارمزد رزرو همین‌جا می‌بینید.")]
+    : refund
+      ? [text("Request your refund", "بازپرداخت خود را ثبت کنید"), text("Choose the payment that is coming back and enter its amount. You do not pay anything.", "پرداختی را که برمی‌گردد انتخاب کنید و مبلغ آن را بنویسید. شما مبلغی واریز نمی‌کنید.")]
+      : [text("Specify Transfer Amount", "مبلغ انتقال را مشخص کنید"), text("Type in either box and we'll automatically calculate the other.", "با تغییر مبلغ در هر یک از کادرها، کادر دیگر به‌صورت خودکار محاسبه می‌شود.")];
+  const labels = [text("Amount", "مبلغ"), stepLabel, text("Review", "بررسی و ثبت")];
+  const headings = [amountTitle, stepTitle, text("Review your transfer.", "جزئیات را بررسی کنید.")];
+  const hints = [amountHint, stepHint, refund ? text("Check the details and submit your request.", "اطلاعات را بررسی کنید و درخواست را بفرستید.") : text("Choose your service and submit for review.", "سرویس را انتخاب کنید و درخواست را برای بررسی بفرستید.")];
   const formLabel = "mb-2 block text-sm font-medium text-[#182027]";
   const selectStyle = "[&>button]:min-h-12 [&>button]:rounded-2xl [&>button]:border-[#e9ecf0] [&>button]:bg-white [&>button]:text-[#182027]";
   const selectedRecipient = recipients.find(recipient => recipient.id === selectedRecipientId);
@@ -501,11 +523,20 @@ export function DashboardRequestHub({
   function amountField(currency: "aud" | "toman") {
     const aud = currency === "aud";
     const sending = aud ? txType === "sell_aud" : txType === "buy_aud";
-    const label = sending && refund ? text("Amount the institution returns", "مبلغی که مؤسسه برمی‌گرداند") : sending ? text("You Send", "مبلغ ارسالی (شما می‌پردازید)") : aud
+    const label = refund ? (aud ? text("Amount the institution returns", "مبلغی که مؤسسه برمی‌گرداند") : text("Estimated payout", "برآورد مبلغ دریافتی"))
+      : isTravel && aud ? text("Booking price", "قیمت رزرو") : sending ? text("You Send", "مبلغ ارسالی (شما می‌پردازید)") : aud
       ? text("Recipient Gets (in AUD)", "گیرنده دریافت می‌کند (به دلار استرالیا)")
       : text("Recipient Gets (in Tomans)", "گیرنده دریافت می‌کند (به تومان)");
     const id = `request-amount-${currency}`;
+    // A booking or refund starts from its AUD amount, so the Toman side is a result and not a second box to fill in.
+    const calculated = !aud && (isTravel || refund);
     const displayValue = aud ? localiseAmountDraft(amountStr,locale) : isRateOffline ? "" : localiseAmountDraft(equivalentStr,locale);
+    const unit = <bdi className={transfer.currency} lang={aud ? "en" : locale} dir={aud || !fa ? "ltr" : "rtl"}>{aud ? "AUD" : text("Toman", "تومان")}</bdi>;
+    if (calculated) return <div key={currency} className={cn(transfer.amountField, transfer.amountResult)}>
+      <span id={`${id}-label`} className={transfer.amountLabel}>{label}</span>
+      <span className={transfer.amountControl} dir="ltr"><output id={id} htmlFor="request-amount-aud" aria-labelledby={`${id}-label`} className={transfer.amountInput} data-number-locale={locale} data-private-value
+        style={{ "--amount-characters": Math.max(displayValue.length, 6) } as React.CSSProperties}>{displayValue || (fa ? "۰" : "0")}</output>{unit}</span>
+    </div>;
     return <label key={currency} className={transfer.amountField} htmlFor={id}>
       <span id={`${id}-label`} className={transfer.amountLabel}>{label}</span>
       <span className={transfer.amountControl} dir="ltr">
@@ -515,7 +546,7 @@ export function DashboardRequestHub({
           onChange={aud ? handleInput : handleEquivalentInput} onFocus={aud ? keepAmountCaretAtEnd : undefined} onClick={aud ? keepAmountCaretAtEnd : undefined}
           dir="ltr" className={transfer.amountInput} placeholder={fa ? "۰" : "0"} disabled={isRateOffline || isSubmitting}
           aria-labelledby={`${id}-label`} aria-describedby={amountIssueText ? "transfer-amount-hint transfer-route-limit" : "transfer-amount-hint"} aria-invalid={step === 0 && (!!stepError || !!amountIssueText)}/>
-        <bdi className={transfer.currency} lang={aud ? "en" : locale} dir={aud || !fa ? "ltr" : "rtl"}>{aud ? "AUD" : text("Toman", "تومان")}</bdi>
+        {unit}
       </span>
     </label>;
   }
@@ -542,7 +573,7 @@ export function DashboardRequestHub({
           {!submitted && <>
             <header className={transfer.header}>
               <div className={transfer.headerCopy}><div className={transfer.draftStatus}><StatusBadge>{text("Draft", "پیش‌نویس")}</StatusBadge></div>
-            <h2 ref={stepHeading} tabIndex={-1} className="m-0! text-lg! font-semibold leading-7! text-[#302346]! outline-none">{(fa ? ["مبلغ انتقال را مشخص کنید", "برای چه کسی می‌فرستید؟", "جزئیات را بررسی کنید."] : ["Specify Transfer Amount", "Who are you sending to?", "Review your transfer."])[step]}</h2><p id="transfer-amount-hint" className="mb-0 mt-2 text-sm leading-7 text-[#6a6279]">{(fa ? ["با تغییر مبلغ در هر یک از کادرها، کادر دیگر به‌صورت خودکار محاسبه می‌شود.", "یک گیرنده انتخاب کنید یا حساب جدید اضافه کنید.", "سرویس را انتخاب کنید و درخواست را برای بررسی بفرستید."] : ["Type in either box and we'll automatically calculate the other.", "Choose a recipient or add a new account.", "Choose your service and submit for review."])[step]}</p>
+            <h2 ref={stepHeading} tabIndex={-1} className="m-0! text-lg! font-semibold leading-7! text-[#302346]! outline-none">{headings[step]}</h2><p id="transfer-amount-hint" className="mb-0 mt-2 text-sm leading-7 text-[#6a6279]">{hints[step]}</p>
               </div><span className={transfer.headerScene}><DashboardLottieScene name={step === 1 ? "recipient-selection" : step === 2 ? "activity-history" : "mobile-payment"} size={112} className={transfer.headerAnimation} motionEnabled={motionEnabled}/></span>
             </header>
             <div className="border-y border-[#e4ddef] bg-[#faf8ff]/80 px-4 py-5 sm:px-7 sm:py-6">
@@ -557,42 +588,45 @@ export function DashboardRequestHub({
           {!submitted && <>
             <DashboardReveal key={`panel-${step}`} motionEnabled={motionEnabled} className="space-y-6">
               {step === 0 && <>
-                <div role="group" aria-label={t.hub.txType} className={cn(transfer.routeGrid, routePolicy && transfer.routeGridDetailed)}>{(["sell_aud", "buy_aud"] as const).map(direction => {
+                <TransferKindPicker value={kind} locale={locale} disabled={isSubmitting} closed={(Object.keys(KIND_ROUTE) as TransferKind[]).filter(item => { const route = KIND_ROUTE[item]; return !!route && routePolicy?.[route].active === false; })} onChange={chooseKind}/>
+                {kind === "account" && <div role="group" aria-label={t.hub.txType} className={cn(transfer.routeGrid, routePolicy && transfer.routeGridDetailed)}>{(["sell_aud", "buy_aud"] as const).map(direction => {
                   const state = routePolicy?.[direction];
                   const closed = state ? !state.active : false;
                   return <button key={direction} type="button" disabled={isSubmitting} aria-disabled={closed || undefined} aria-pressed={txType === direction} data-route-closed={closed || undefined} onClick={() => { if (!closed) setTxType(direction); }} className={transfer.routeButton}>
                     <span className={transfer.routeName}>{transferRouteName(direction, locale)}</span>
                     {state && <span className={transfer.routeMeta}><RoutePill active={state.active} locale={locale} />{state.active && <span className={transfer.routeLimit}>{routeLimitText(state, locale)}</span>}</span>}
                   </button>;
-                })}</div>
+                })}</div>}
+                {refund && <RefundFields payments={refundPayments} selectedId={refundPaymentId} institution={refundFrom} reference={refundReference} locale={locale} disabled={isSubmitting}
+                  error={showRefundError && !refundFrom.trim() ? (refundPayments?.length && refundPaymentId !== OTHER_PAYMENT ? text("Choose the payment that is coming back.", "پرداختی را که برمی‌گردد انتخاب کنید.") : text("Enter the institution that is returning the money.", "نام مؤسسه‌ای را که مبلغ را برمی‌گرداند وارد کنید.")) : undefined}
+                  onSelect={chooseRefundPayment} onInstitutionChange={setRefundFrom} onReferenceChange={setRefundReference}/>}
                 {routePolicy && !routesClosed && <RouteNoticeBanner locale={locale} policy={routePolicy} />}
-                <div className={transfer.amountGrid}>{(txType === "sell_aud" ? ["aud", "toman"] as const : ["toman", "aud"] as const).map(amountField)}</div>
+                <div className={transfer.amountGrid}>{(txType === "sell_aud" || isTravel ? ["aud", "toman"] as const : ["toman", "aud"] as const).map(amountField)}</div>
                 {currentRoute?.active && <p id="transfer-route-limit" className={cn("m-0 text-xs leading-relaxed", amountIssueText ? "font-medium text-rose-700" : "text-[#626a76]")} role={amountIssueText ? "alert" : undefined}>{amountIssueText || text(`Limit for this route: ${routeLimitText(currentRoute, locale).replace(/^Up/, "up")}.`, `سقف این مسیر: ${routeLimitText(currentRoute, locale)}.`)}</p>}
-                {appliedFee > 0 && <p className="m-0 text-xs leading-relaxed text-[#626a76]">{txType === "buy_aud" ? t.hub.feeAddedBuy.replace("{{fee}}", formatNumberUI(appliedFee, locale)) : t.hub.feeDeductedSell.replace("{{fee}}", formatNumberUI(appliedFee, locale))}</p>}
-                {(!routePolicy || routePolicy.sell_aud.active) && <RefundFields checked={refund} institution={refundFrom} reference={refundReference} locale={locale} disabled={isSubmitting}
-                  error={showRefundError && !refundFrom.trim() ? text("Enter the institution that is returning the money.", "نام مؤسسه‌ای را که مبلغ را برمی‌گرداند وارد کنید.") : undefined}
-                  onCheckedChange={chooseRefund} onInstitutionChange={setRefundFrom} onReferenceChange={setRefundReference}/>}
-                {refund ? <p className="m-0 text-xs leading-relaxed text-[#626a76]">{serviceFeeNote("refund", locale)}</p> : <FeeChangeNotice locale={locale} />}
+                {(appliedFee > 0 || serviceKind) && <div className="space-y-1 text-xs leading-relaxed text-[#626a76]">
+                  {appliedFee > 0 && <p className={cn("m-0", serviceKind && "font-semibold text-[#302346]")}>{txType === "buy_aud" ? t.hub.feeAddedBuy.replace("{{fee}}", formatNumberUI(appliedFee, locale)) : t.hub.feeDeductedSell.replace("{{fee}}", formatNumberUI(appliedFee, locale))}</p>}
+                  {serviceKind && <p className="m-0">{serviceFeeNote(serviceKind, locale, financeConfig)}{refund && <> {REFUND_ESTIMATE_NOTE[fa ? 1 : 0]}</>}</p>}
+                </div>}
+                {!refund && <FeeChangeNotice locale={locale} />}
               </>}
               {step === 1 && <>
-                <TransferRecipientPicker key={recipientDirection} recipients={filteredRecipients} direction={recipientDirection} selectedId={selectedRecipientId} locale={locale} status={recipientStatus} disabled={isSubmitting} onSelect={handleRecipientChange} onAdd={() => handleRecipientChange(NEW_RECIPIENT_VALUE)} onAddSelf={() => handleRecipientChange(SELF_DESTINATION_RECIPIENT_VALUE)} accountsOnly={refund} onRetry={() => { setRecipientStatus("loading"); setRecipientAttempt(value => value + 1); }}/>
+                {!isEduPayment && <TransferRecipientPicker key={recipientDirection} recipients={filteredRecipients} direction={recipientDirection} selectedId={selectedRecipientId} locale={locale} status={recipientStatus} disabled={isSubmitting} onSelect={handleRecipientChange} onAdd={() => handleRecipientChange(NEW_RECIPIENT_VALUE)} onAddSelf={() => handleRecipientChange(SELF_DESTINATION_RECIPIENT_VALUE)} onRetry={() => { setRecipientStatus("loading"); setRecipientAttempt(value => value + 1); }}/>}
                 {isEduPayment && <InstitutionPaymentFields travel={isTravel} institutionId={institutionId} companyName={institutionName} username={paymentUsername} password={paymentPassword} onCompanyNameChange={setInstitutionName} onUsernameChange={setPaymentUsername} onPasswordChange={setPaymentPassword} paymentLink={paymentLink} locale={locale} disabled={isSubmitting} errors={showEducationErrors ? educationErrors : undefined} onInstitutionChange={id => { const institution = paymentInstitution(id); if (!institution && id !== "other") return; setInstitutionId(id); setInstitutionName(institution?.companyName || ""); setPaymentUsername(""); setPaymentPassword(""); setPaymentLink(""); setStepError(""); setShowEducationErrors(false); }} onPaymentLinkChange={setPaymentLink}/>}
-                {isTravel && <p className="mx-0 mb-0 mt-5 text-xs leading-relaxed text-[#626a76]">{serviceFeeNote("travel", locale)}</p>}
               </>}
               {step === 2 && <>
-                <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#f7f8fa] p-4"><div className="min-w-0"><span className="text-xs text-[#626a76]">{t.hub.recipient}</span><p className="mb-0 mt-1 break-words text-sm font-semibold text-[#182027]" data-private-value>{isEduPayment ? institutionName : selectedRecipient?.label || text("Selected account", "حساب انتخاب‌شده")}</p></div><DashboardButton tone="quiet" disabled={isSubmitting} onClick={() => goToStep(1)}>{text("Edit", "ویرایش")}</DashboardButton></div>
+                <div className="flex items-center justify-between gap-4 rounded-2xl bg-[#f7f8fa] p-4"><div className="min-w-0"><span className="text-xs text-[#626a76]">{kind === "account" ? t.hub.recipient : stepLabel}</span><p className="mb-0 mt-1 break-words text-sm font-semibold text-[#182027]" data-private-value>{isEduPayment ? institutionName : selectedRecipient?.label || text("Selected account", "حساب انتخاب‌شده")}</p></div><DashboardButton tone="quiet" disabled={isSubmitting} onClick={() => goToStep(1)}>{text("Edit", "ویرایش")}</DashboardButton></div>
                 {!refund && <div className="space-y-5"><div><label className={formLabel}>{t.hub.sourceOfFunds}</label><SelectBox value={sourceOfFunds} onChange={setSourceOfFunds} placeholder={text("Select source of funds", "انتخاب منبع وجه")} disabled={isSubmitting} dir={fa ? "rtl" : "ltr"} className={selectStyle} labeledOptions={sourceOptions.map(([value,en,fa]) => ({value,label:locale === "fa" ? fa : en}))}/></div><div><label className={formLabel}>{t.hub.reasonForTransfer}</label><SelectBox value={reasonForTransfer} onChange={setReasonForTransfer} placeholder={text("Select transfer purpose", "انتخاب دلیل انتقال")} disabled={isSubmitting} dir={fa ? "rtl" : "ltr"} className={selectStyle} labeledOptions={purposeOptions.map(([value,fa]) => ({value,label:locale === "fa" ? fa : value}))}/></div></div>}
-                <details className="rounded-2xl border border-[#e9ecf0] p-4"><summary className="cursor-pointer text-sm font-medium text-[#182027]">{text("Have a promo code?", "آیا کد تخفیف دارید؟")}</summary><div className="mt-4 flex gap-2"><input id="request-promo-code" aria-label={t.hub.promoCode} className={dashboardInputClass} value={promoInput} onChange={event => {setPromoInput(event.target.value.toUpperCase()); resetPromo();}} dir="ltr" disabled={isSubmitting}/><DashboardButton tone="secondary" asChild><button className="promoApplyBtn" type="button" onClick={handleApplyPromo} disabled={promoValidating || isSubmitting || !promoInput.trim() || rawAmount <= 0}>{promoValidating ? text("Checking…", "در حال بررسی…") : t.hub.promoApply}</button></DashboardButton></div>{promoMsg && <p role="status" className={cn("mb-0 mt-3 text-xs", promoMsg.type === "success" ? "text-emerald-700" : "text-rose-700")}>{promoMsg.text}</p>}</details>
+                {!refund && <details className="rounded-2xl border border-[#e9ecf0] p-4"><summary className="cursor-pointer text-sm font-medium text-[#182027]">{text("Have a promo code?", "آیا کد تخفیف دارید؟")}</summary><div className="mt-4 flex gap-2"><input id="request-promo-code" aria-label={t.hub.promoCode} className={dashboardInputClass} value={promoInput} onChange={event => {setPromoInput(event.target.value.toUpperCase()); resetPromo();}} dir="ltr" disabled={isSubmitting}/><DashboardButton tone="secondary" asChild><button className="promoApplyBtn" type="button" onClick={handleApplyPromo} disabled={promoValidating || isSubmitting || !promoInput.trim() || rawAmount <= 0}>{promoValidating ? text("Checking…", "در حال بررسی…") : t.hub.promoApply}</button></DashboardButton></div>{promoMsg && <p role="status" className={cn("mb-0 mt-3 text-xs", promoMsg.type === "success" ? "text-emerald-700" : "text-rose-700")}>{promoMsg.text}</p>}</details>}
                 <p className="m-0 text-xs leading-relaxed text-[#626a76]">{refund ? text("You do not need to pay anything. Once the institution's money reaches Zarman, we will pay your recipient.", "شما نیازی به واریز ندارید. پس از آن‌که وجه مؤسسه به زرمان برسد، مبلغ را به حساب گیرنده واریز می‌کنیم.") : text("Once your request is approved, please transfer the funds to Zarman's bank account. Account details will be available in your dashboard.", "پس از بررسی و تأیید درخواست شما، لطفاً مبلغ را به حساب بانکی زرمان انتقال دهید. اطلاعات حساب در داشبورد شما قابل مشاهده خواهد بود.")}</p>
               </>}
             </DashboardReveal>
           </>}
-          {step === 2 && <div className="mt-6"><OnlineRequestSubmit key="request-submit" paymentAccount={isEduPayment && (paymentUsername.trim() || paymentPassword) ? { username: paymentUsername, password: paymentPassword } : undefined} input={{ rawAmount, amountCurrency: quoteSource === "irt" ? "IRT" : "AUD", amountValue: quoteSource === "irt" ? getRawNumber(equivalentStr) : rawAmount, txType, sourceOfFunds, reasonForTransfer, serviceKind, refundFrom: refund ? refundFrom : undefined, refundReference: refund ? refundReference : undefined, recipientId: isTravel ? EDU_RECIPIENT_VALUE : selectedRecipientId, promoCode: appliedPromoCode, paymentLink: isEduPayment ? normalizedPaymentLink || null : null, institutionId: isTravel ? TRAVEL_INSTITUTION_ID : isEduPayment ? institutionId : undefined, institutionName: isEduPayment ? institutionName : undefined, locale }} disabled={!isApproved || !profile || rawAmount <= 0 || isRateOffline || !marketActive} validationMessage={!sourceOfFunds || !reasonForTransfer || !hasValidRecipient ? t.hub.allFieldsRequired : isEduPayment ? educationValidationMessage : null} onQuoteChange={setAuthoritativeQuote} onBusyChange={setIsSubmitting} onSubmitted={() => { setPaymentUsername(""); setPaymentPassword(""); setSubmitted(true); }}/></div>}
+          {step === 2 && <div className="mt-6"><OnlineRequestSubmit key="request-submit" paymentAccount={isEduPayment && (paymentUsername.trim() || paymentPassword) ? { username: paymentUsername, password: paymentPassword } : undefined} input={{ rawAmount, amountCurrency: quoteSource === "irt" ? "IRT" : "AUD", amountValue: quoteSource === "irt" ? getRawNumber(equivalentStr) : rawAmount, txType, sourceOfFunds: refund ? REFUND_SOURCE_OF_FUNDS : sourceOfFunds, reasonForTransfer: refund ? REFUND_REASON : reasonForTransfer, serviceKind, refundFrom: refund ? refundFrom : undefined, refundReference: refund ? refundReference : undefined, recipientId: isEduPayment ? INSTITUTION_RECIPIENT : selectedRecipientId, promoCode: appliedPromoCode, paymentLink: isEduPayment ? normalizedPaymentLink || null : null, institutionId: isTravel ? TRAVEL_INSTITUTION_ID : isEduPayment ? institutionId : undefined, institutionName: isEduPayment ? institutionName : undefined, locale }} disabled={!isApproved || !profile || rawAmount <= 0 || isRateOffline || !marketActive} validationMessage={!refund && (!sourceOfFunds || !reasonForTransfer) || !hasValidRecipient ? t.hub.allFieldsRequired : isEduPayment ? educationValidationMessage : null} onQuoteChange={setAuthoritativeQuote} onBusyChange={setIsSubmitting} onSubmitted={() => { setPaymentUsername(""); setPaymentPassword(""); setSubmitted(true); }}/></div>}
           {!submitted && stepError && <p role="alert" className="mt-5 text-sm text-rose-700">{stepError}</p>}
           </div>
-          {!submitted && <div className="wizardFooter flex flex-col items-stretch justify-between gap-3 border-t border-[#e4ddef] bg-white/40 px-5 py-5 sm:flex-row sm:items-center sm:px-7">{step > 0 ? <DashboardButton tone="secondary" asChild><button type="button" className="wizardBack order-last sm:order-none" disabled={isSubmitting} onClick={() => goToStep(step - 1)}>{text("Back", "بازگشت")}</button></DashboardButton> : <span className="text-xs text-[#626a76]">{text("Step 1 of 3", "مرحله ۱ از ۳")}</span>}{step < 2 && <DashboardButton asChild><button type="button" className="wizardNext" disabled={isSubmitting || (step === 1 && !hasValidRecipient)} onClick={nextStep}>{step === 0 ? text("Next: Recipient Details", "مرحله بعد: اطلاعات گیرنده") : text("Review transfer", "بررسی انتقال")}</button></DashboardButton>}</div>}
+          {!submitted && <div className="wizardFooter flex flex-col items-stretch justify-between gap-3 border-t border-[#e4ddef] bg-white/40 px-5 py-5 sm:flex-row sm:items-center sm:px-7">{step > 0 ? <DashboardButton tone="secondary" asChild><button type="button" className="wizardBack order-last sm:order-none" disabled={isSubmitting} onClick={() => goToStep(step - 1)}>{text("Back", "بازگشت")}</button></DashboardButton> : <span className="text-xs text-[#626a76]">{text("Step 1 of 3", "مرحله ۱ از ۳")}</span>}{step < 2 && <DashboardButton asChild><button type="button" className="wizardNext" disabled={isSubmitting || (step === 1 && !hasValidRecipient)} onClick={nextStep}>{step === 0 ? nextLabel : refund ? text("Review request", "بررسی درخواست") : text("Review transfer", "بررسی انتقال")}</button></DashboardButton>}</div>}
         </DashboardMagicCard>
-        {!submitted && <DashboardMagicCard tone="sky" motionEnabled={motionEnabled} data-transfer-summary className="h-fit lg:sticky lg:top-28" contentClassName="p-5 sm:p-6"><header className={transfer.summaryHeading}><h2 className="m-0! text-lg! font-semibold leading-7! text-[#302346]!">{text("Transfer Summary", "خلاصه تراکنش")}</h2><DashboardLottieScene name="transfer-setup" size={96} className={transfer.summaryScene} motionEnabled={motionEnabled}/></header><p className="mb-0 mt-3 text-xs leading-6 text-[#626a76]" role="status">{authoritativeQuote ? text("Final quote — these amounts are held until the quote expires.", "پیش‌فاکتور نهایی — مبالغ تا پایان اعتبار این پیش‌فاکتور ثابت هستند.") : text("Estimate. Review the final quote before submitting. Your selected currency amount stays fixed.", "برآورد اولیه؛ پیش‌فاکتور نهایی را پیش از ثبت بررسی کنید. مبلغ واردشده در ارز انتخابی شما ثابت می‌ماند.")}</p><div className="my-6 space-y-5"><div><span className="text-xs text-[#626a76]">{fundingLabel(serviceKind, locale === "fa" ? "fa" : "en", text("You send", "شما ارسال می‌کنید"))}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.funding_total ?? (txType === "buy_aud" ? (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber) : rawAmount), locale, txType === "buy_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? locale : "en"} dir={txType === "buy_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? text("Toman", "تومان") : "AUD"}</bdi></p></div><div><span className="text-xs text-[#626a76]">{text("Recipient gets", "گیرنده دریافت می‌کند")}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.recipient_amount ?? (txType === "buy_aud" ? rawAmount : (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber)), locale, txType === "sell_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? "en" : locale} dir={txType === "sell_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? "AUD" : text("Toman", "تومان")}</bdi></p></div></div><dl className="m-0 space-y-4 border-t border-[#e9ecf0] pt-5 text-xs"><RequestExchangeRates rates={summaryRates} locale={locale} rowClassName={transfer.rateRow} labelClassName="text-[#626a76]" valueClassName={transfer.rateValue}/><div className="flex justify-between gap-3"><dt className="text-[#626a76]">{feeLabel(serviceKind, locale === "fa" ? "fa" : "en", t.hub.fixedFee)}</dt><dd className="m-0 font-medium"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(summaryFee,locale) || dashboardNumber(0,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>{summaryFee > 0 && txType === "sell_aud" && <div className="flex justify-between gap-3"><dt className="text-[#626a76]">{text("Net Transfer Amount", "مبلغ قابل تبدیل")}</dt><dd className="m-0"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote ? summaryRawAud - summaryFee : settlementAud,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>}</dl>{(authoritativeQuote ? summaryLoyalty > 0 : loyaltyBonus > 0) && <p className="mb-0 mt-5 rounded-xl bg-[#f1efff] p-3 text-xs leading-relaxed text-[#5147cc]">{rawAmount > 0 ? t.hub.loyaltyThisTx.replace("{{amount}}",formatNumberUI(summaryLoyalty,locale,true)) : t.hub.loyaltyPerDollar.replace("{{amount}}",formatNumberUI(loyaltyBonus,locale,true))}</p>}{summaryPromo !== null && summaryPromo > 0 && <p className="mt-4 text-xs text-emerald-700">{t.hub.promoSavings} {formatNumberUI(summaryPromo,locale,true)} {text("Toman", "تومان")}</p>}<p className="mb-0 mt-5 text-[11px] leading-relaxed text-[#626a76]">{authoritativeQuote?.priority_fee_aud ? text("Express processing fee is included in these final amounts.", "هزینه پردازش اکسپرس در این مبالغ نهایی لحاظ شده است.") : text("Service fees are included in the final quote. A Toman budget includes any express processing fee.", "کارمزدها در پیش‌فاکتور نهایی لحاظ می‌شوند؛ بودجهٔ تومانی شامل هزینه پردازش اکسپرس هم هست.")}</p></DashboardMagicCard>}
+        {!submitted && <DashboardMagicCard tone="sky" motionEnabled={motionEnabled} data-transfer-summary className="h-fit lg:sticky lg:top-28" contentClassName="p-5 sm:p-6"><header className={transfer.summaryHeading}><h2 className="m-0! text-lg! font-semibold leading-7! text-[#302346]!">{text("Transfer Summary", "خلاصه تراکنش")}</h2><DashboardLottieScene name="transfer-setup" size={96} className={transfer.summaryScene} motionEnabled={motionEnabled}/></header><p className="mb-0 mt-3 text-xs leading-6 text-[#626a76]" role="status">{refund ? REFUND_ESTIMATE_NOTE[fa ? 1 : 0] : authoritativeQuote ? text("Final quote — these amounts are held until the quote expires.", "پیش‌فاکتور نهایی — مبالغ تا پایان اعتبار این پیش‌فاکتور ثابت هستند.") : text("Estimate. Review the final quote before submitting. Your selected currency amount stays fixed.", "برآورد اولیه؛ پیش‌فاکتور نهایی را پیش از ثبت بررسی کنید. مبلغ واردشده در ارز انتخابی شما ثابت می‌ماند.")}</p><div className="my-6 space-y-5"><div><span className="text-xs text-[#626a76]">{fundingLabel(serviceKind, locale === "fa" ? "fa" : "en", text("You send", "شما ارسال می‌کنید"))}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.funding_total ?? (txType === "buy_aud" ? (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber) : rawAmount), locale, txType === "buy_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? locale : "en"} dir={txType === "buy_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? text("Toman", "تومان") : "AUD"}</bdi></p></div><div><span className="text-xs text-[#626a76]">{isTravel ? text("Booking price", "قیمت رزرو") : payoutLabel(serviceKind, fa ? "fa" : "en", text("Recipient gets", "گیرنده دریافت می‌کند"))}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.recipient_amount ?? (txType === "buy_aud" ? rawAmount : (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber)), locale, txType === "sell_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? "en" : locale} dir={txType === "sell_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? "AUD" : text("Toman", "تومان")}</bdi></p></div></div><dl className="m-0 space-y-4 border-t border-[#e9ecf0] pt-5 text-xs"><RequestExchangeRates rates={summaryRates} locale={locale} rowClassName={transfer.rateRow} labelClassName="text-[#626a76]" valueClassName={transfer.rateValue}/><div className="flex justify-between gap-3"><dt className="text-[#626a76]">{feeLabel(serviceKind, locale === "fa" ? "fa" : "en", t.hub.fixedFee)}</dt><dd className="m-0 font-medium"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(summaryFee,locale) || dashboardNumber(0,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>{summaryFee > 0 && txType === "sell_aud" && <div className="flex justify-between gap-3"><dt className="text-[#626a76]">{text("Net Transfer Amount", "مبلغ قابل تبدیل")}</dt><dd className="m-0"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote ? summaryRawAud - summaryFee : settlementAud,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>}</dl>{(authoritativeQuote ? summaryLoyalty > 0 : loyaltyBonus > 0) && <p className="mb-0 mt-5 rounded-xl bg-[#f1efff] p-3 text-xs leading-relaxed text-[#5147cc]">{rawAmount > 0 ? t.hub.loyaltyThisTx.replace("{{amount}}",formatNumberUI(summaryLoyalty,locale,true)) : t.hub.loyaltyPerDollar.replace("{{amount}}",formatNumberUI(loyaltyBonus,locale,true))}</p>}{summaryPromo !== null && summaryPromo > 0 && <p className="mt-4 text-xs text-emerald-700">{t.hub.promoSavings} {formatNumberUI(summaryPromo,locale,true)} {text("Toman", "تومان")}</p>}{!refund && <p className="mb-0 mt-5 text-[11px] leading-relaxed text-[#626a76]">{authoritativeQuote?.priority_fee_aud ? text("Express processing fee is included in these final amounts.", "هزینه پردازش اکسپرس در این مبالغ نهایی لحاظ شده است.") : text("Service fees are included in the final quote. A Toman budget includes any express processing fee.", "کارمزدها در پیش‌فاکتور نهایی لحاظ می‌شوند؛ بودجهٔ تومانی شامل هزینه پردازش اکسپرس هم هست.")}</p>}</DashboardMagicCard>}
       </div>
       {showRecipientModal && <RecipientModal direction={recipientDirection} lockDirection motionEnabled={motionEnabled} mode={recipientModalMode} profile={profile} locale={locale} onClose={() => setShowRecipientModal(false)} onCreated={handleRecipientCreated}/>}
     </div>

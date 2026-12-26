@@ -54,6 +54,8 @@ test("an approved refund never speaks of payment details", () => {
   assert.match(push.customerPushPayload({ ...base, serviceKind: "travel" }, "fa").body, /Payment details/);
   const refund = push.customerPushPayload({ ...base, serviceKind: "refund" }, "fa");
   assert.equal(refund.title, "Refund request approved"); assert.doesNotMatch(refund.body, /[Pp]ay/);
+  assert.doesNotMatch(push.customerPushPayload({ ...base, eventType: "approval_undone", serviceKind: "refund" }, "fa").body, /[Pp]ay/);
+  assert.match(push.customerPushPayload({ ...base, eventType: "approval_undone" }, "fa").body, /don't pay/);
   assert.equal(push.customerPushPayload({ ...base, eventType: "complete", serviceKind: "refund" }, "fa").title, "Transfer complete");
 });
 
