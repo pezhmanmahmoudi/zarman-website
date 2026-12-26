@@ -238,6 +238,7 @@ function harness(overrides = {}) {
     "@/lib/dashboard/activity": activity,
     "@/lib/dashboard/overview-read": compile("lib/dashboard/overview-read.ts", { "@supabase/supabase-js": { createClient: () => db }, "@/lib/requests/match-receipts": matchReceipts }),
     "@/lib/dashboard/paging": paging,
+    "@/lib/requests/auto-approval-run": { triggerAutoApproval: async options => { state.autoApproval = (state.autoApproval || []).concat([options ?? {}]); return null; } },
     "next/server": { after: callback => { state.after = (state.after || []).concat(callback); } },
     "next/cache": { revalidateTag: tag => { state.revalidated = (state.revalidated || []).concat(tag); } },
     "@/lib/notifications/telegram": { newRequestTelegramMessage: request => `New request ${request.reference_code || ""}`, sendTelegramAdminMessage: async (...args) => { state.telegram = (state.telegram || []).concat([args]); } },

@@ -5,6 +5,8 @@ import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { Suspense } from "react";
+import { after } from "next/server";
+import { triggerAutoApproval } from "@/lib/requests/auto-approval-run";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { DashboardLoading } from "@/components/dashboard/DashboardLoading";
 import { createSupabaseServerComponentClient } from "@/lib/supabase-server";
@@ -54,6 +56,8 @@ async function readInitialAccount(): Promise<DashboardInitialAccount | null> {
     const { data } = await supabase.auth.getClaims();
     const userId = data?.claims?.sub;
     if (!userId) return null;
+    // A signed-in visit inside an auto-approval window also runs the waiting approvals.
+    after(() => triggerAutoApproval());
     const [profileRes, approved, overview] = await Promise.all([
       supabase.from("profiles").select("*").eq("id", userId).single(),
       readApprovedSummary(supabase, userId),

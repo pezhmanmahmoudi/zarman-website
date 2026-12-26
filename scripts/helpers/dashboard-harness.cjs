@@ -27,6 +27,9 @@ function dashboardHarness({ locale = "en", pathname = `/${locale}/dashboard`, qu
     const compiled = ts.transpileModule(fs.readFileSync(filename,"utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
     const requireLocal = id => {
       if (id in mocks) return mocks[id];
+      if (id === "server-only") return {};
+      // The auto-approval sweep is tested on its own (scripts/test-auto-approval.cjs).
+      if (id === "@/lib/requests/auto-approval-run") return { triggerAutoApproval: async () => null };
       if (id === "react") return hookReact;
       if (id === "next/navigation") return navigation;
       if (id === "next/link") return { __esModule: true, default: ({ children, ...props }) => {
