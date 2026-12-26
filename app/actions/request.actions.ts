@@ -25,6 +25,7 @@ import { requestMatchesSearch, requestNeedsAttention, type ActivityFilter, type 
 import { cleanSearchTerm, DASHBOARD_PAGE_SIZE, ilikeAny, requestedPage } from "@/lib/dashboard/paging";
 import { isRequestConflict, REQUEST_CONFLICT_MESSAGE } from "@/lib/requests/conflicts";
 import { COMPLIANCE_GATED_COMMANDS, complianceGateError } from "@/lib/compliance/request-compliance";
+import { triggerAutoApproval } from "@/lib/requests/auto-approval-run";
 import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screening";
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
 import { computeMatchLegs, isPrefunded, matchIneligibility, matchSide, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, recipientRemaining, sameAccountGroups, suggestMatches, type MatchLeg, type MatchLimit } from "@/lib/requests/matching";
@@ -223,6 +224,8 @@ export async function submitExchangeRequest(input: { quoteId: string; commandKey
     if (!previous.count) after(async () => {
       try { await sendTelegramAdminMessage(newRequestTelegramMessage(request), process.env.TELEGRAM_REQUESTS_CHAT_ID || undefined); }
       catch { console.error("[submitExchangeRequest] Telegram notification unavailable"); }
+      // Inside an auto-approval window the new request is looked at straight away.
+      await triggerAutoApproval({ force: true });
     });
     return customerRequest(request);
   });
@@ -255,13 +258,18 @@ export async function getAdminPaymentAccount(requestId: string): Promise<ActionR
 export async function listMyRequests(): Promise<ActionResult<ExchangeRequest[]>> {
   return result(async () => {
     const user = await customer();
+    after(() => triggerAutoApproval());
     const { data, error } = await database().from("exchange_requests").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
     return withMissingReceipts(database(), (data as ExchangeRequest[]).map(customerRequest));
   });
 }
 export async function listMyOverviewRequests(): Promise<ActionResult<ExchangeRequest[]>> {
-  return result(async () => readOverviewRequests(database(), (await customer()).id));
+  return result(async () => {
+    const user = await customer();
+    after(() => triggerAutoApproval());
+    return readOverviewRequests(database(), user.id);
+  });
 }
 const REQUEST_SEARCH_COLUMNS = ["reference_code", "quote->recipient_snapshot->>full_name", "quote->recipient_snapshot->>account_name", "quote->recipient_snapshot->>label", "quote->>institution_name"];
 /** One page of the Transactions list: open requests (few, ranked in memory) first, then finished ones paged in SQL. */

@@ -2,6 +2,8 @@
 
 import { submitCustomerKycEvidence, type CustomerKycSubmission } from "@/app/actions/kyc-evidence.actions";
 import { createClient } from "@supabase/supabase-js";
+import { after } from "next/server";
+import { triggerAutoApproval } from "@/lib/requests/auto-approval-run";
 import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 
 const supabaseAdmin = createClient(
@@ -229,6 +231,8 @@ export async function submitKycData(payload: CustomerKycSubmission) {
     try {
       await sendTelegramKycNotification({ firstName: payload.first_name ?? null, lastName: payload.last_name ?? null, email: null });
     } catch { console.error("[submitKycData] Admin notification unavailable"); }
+    // Inside an auto-approval window the new customer is looked at straight away.
+    after(() => triggerAutoApproval({ force: true }));
   }
   return result;
 }
