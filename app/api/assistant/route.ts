@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
-import { assistantEffort, assistantModel, isAssistantEnabled, type AssistantLocale } from "@/lib/assistant/config";
+import { assistantEffort, assistantModel, hasRefusalFallback, isAssistantEnabled, type AssistantLocale } from "@/lib/assistant/config";
 import { parseAssistantRequest, pageTitle } from "@/lib/assistant/conversation";
 import { ESTIMATE_TOOL, parseEstimateInput, runEstimate } from "@/lib/assistant/estimate";
 import type { AssistantEvent } from "@/lib/assistant/events";
@@ -83,6 +83,7 @@ export async function POST(request: NextRequest) {
   ];
   const messages: Anthropic.Beta.BetaMessageParam[] = input.messages.map((turn) => ({ role: turn.role, content: turn.content }));
 
+  const model = assistantModel();
   const abort = new AbortController();
   request.signal.addEventListener("abort", () => abort.abort());
   const encoder = new TextEncoder();
@@ -106,11 +107,10 @@ export async function POST(request: NextRequest) {
           wrote = wroteThisRound = true;
         };
         const response = anthropic().beta.messages.stream({
-          model: assistantModel(),
+          model,
           max_tokens: 4096,
-          betas: ["server-side-fallback-2026-07-01"],
-          fallbacks: "default",
-          output_config: { effort: assistantEffort() },
+          ...(hasRefusalFallback(model) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+          output_config: { effort: assistantEffort(model) },
           system,
           tools: TOOLS,
           ...(round === MAX_ROUNDS - 1 ? { tool_choice: { type: "none" as const } } : {}),

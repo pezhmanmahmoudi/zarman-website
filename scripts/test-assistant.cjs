@@ -204,3 +204,23 @@ test("the assistant knows every document the identity form asks for", () => {
     assert.match(assistantRules(locale), /name the exact ones from "Documents"/);
   }
 });
+
+test("the light model is the default, with the settings it accepts", () => {
+  const { assistantModel, assistantEffort, hasRefusalFallback } = source("lib/assistant/config.ts");
+  const saved = { model: process.env.ZARMAN_ASSISTANT_MODEL, effort: process.env.ZARMAN_ASSISTANT_EFFORT };
+  delete process.env.ZARMAN_ASSISTANT_MODEL;
+  delete process.env.ZARMAN_ASSISTANT_EFFORT;
+  try {
+    assert.equal(assistantModel(), "claude-haiku-5-5");
+    assert.equal(assistantEffort("claude-haiku-5-5"), "medium");
+    assert.equal(hasRefusalFallback("claude-haiku-5-5"), false, "Haiku has no fallback on Anthropic's side");
+    assert.equal(assistantEffort("claude-opus-5-6"), "low");
+    assert.equal(hasRefusalFallback("claude-opus-5-6"), true);
+    process.env.ZARMAN_ASSISTANT_EFFORT = "low";
+    assert.equal(assistantEffort("claude-haiku-5-5"), "low");
+  } finally {
+    for (const [name, value] of [["ZARMAN_ASSISTANT_MODEL", saved.model], ["ZARMAN_ASSISTANT_EFFORT", saved.effort]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});

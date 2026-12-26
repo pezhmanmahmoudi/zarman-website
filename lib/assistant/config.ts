@@ -8,8 +8,11 @@
 
 export type AssistantLocale = "fa" | "en";
 
-/** Default model; ZARMAN_ASSISTANT_MODEL overrides it (for example claude-haiku-5-5 to cut cost). */
-export const DEFAULT_ASSISTANT_MODEL = "claude-opus-5-6";
+/**
+ * Default model: the light one, chosen for its price (about a fortieth of claude-opus-5-6 per token).
+ * ZARMAN_ASSISTANT_MODEL overrides it, for example with claude-sonnet-5-6 or claude-opus-5-6.
+ */
+export const DEFAULT_ASSISTANT_MODEL = "claude-haiku-5-5";
 
 export const ASSISTANT_LIMITS = {
   /** Characters in one visitor message (the input box stops at this length too). */
@@ -30,11 +33,15 @@ export function assistantModel(): string {
   return process.env.ZARMAN_ASSISTANT_MODEL?.trim() || DEFAULT_ASSISTANT_MODEL;
 }
 
+/** The larger models can hand a declined question to another model on Anthropic's side; Haiku has no such fallback. */
+export const hasRefusalFallback = (model: string) => !model.includes("haiku");
+
 type Effort = "low" | "medium" | "high";
-/** Short factual answers: low effort keeps replies quick and cheap. */
-export function assistantEffort(): Effort {
+/** Haiku thinks a little before it answers, so it keeps to the rules; that costs next to nothing. The larger models answer at low effort. */
+export function assistantEffort(model: string): Effort {
   const value = process.env.ZARMAN_ASSISTANT_EFFORT?.trim().toLowerCase();
-  return value === "medium" || value === "high" ? value : "low";
+  if (value === "low" || value === "medium" || value === "high") return value;
+  return model.includes("haiku") ? "medium" : "low";
 }
 
 /** Sign-in pages keep their own design: no assistant there at all. */
