@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { isSoftwareRenderer } from "@/components/ui/SilkWave/SilkWave";
+import { isSoftwareRenderer } from "@/components/ui/SilkWave/software-renderer";
 import { DECK, EDGE, JOIN, buildBridge } from "./bridge";
 import styles from "./About.module.css";
 

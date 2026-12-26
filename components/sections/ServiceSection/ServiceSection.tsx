@@ -8,7 +8,8 @@ import Button from "@/components/ui/Button/Button";
 import Frame from "@/components/ui/Frame/Frame";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
 import { useLive, useOnScreen } from "@/components/ui/Live/useLive";
-import SilkOrb, { type Rgb } from "./SilkOrb";
+import type { Rgb } from "@/components/ui/SilkOrb/silk-orb-shader";
+import SilkOrb from "./SilkOrb";
 import shared from "@/components/ui/Section/Section.module.css";
 import styles from "./ServiceSection.module.css";
 

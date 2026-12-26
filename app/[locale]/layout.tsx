@@ -10,6 +10,8 @@ import SiteEvents from "@/components/analytics/SiteEvents";
 import { LocaleProvider } from "@/context/LocaleContext";
 import BrowserTint from "@/components/layout/BrowserTint";
 import { SITE_URL, socialImage } from "@/lib/seo";
+import AssistantProvider from "@/components/assistant/AssistantProvider";
+import { isAssistantEnabled } from "@/lib/assistant/config";
 
 // Android/desktop Chrome fire this once, often before React hydrates. Keep it for the
 // "Install app" button without suppressing the browser's own install UI.
@@ -66,12 +68,14 @@ export default async function LocaleLayout({ children, params }: { children: Rea
       <body className={`${inter.variable} min-h-screen antialiased bg-white text-[#0A1A45]`} suppressHydrationWarning>
         <Script id="install-prompt-capture" strategy="beforeInteractive">{INSTALL_PROMPT_CAPTURE}</Script>
         <LocaleProvider locale={locale}>
-          <JsonLdSchema locale={locale} />
-          <main id="main-content">{children}</main>
-          <BrowserTint />
-          <SpeedInsights />
-          <Analytics />
-          <SiteEvents />
+          <AssistantProvider locale={locale} enabled={isAssistantEnabled()}>
+            <JsonLdSchema locale={locale} />
+            <main id="main-content">{children}</main>
+            <BrowserTint />
+            <SpeedInsights />
+            <Analytics />
+            <SiteEvents />
+          </AssistantProvider>
         </LocaleProvider>
       </body>
     </html>

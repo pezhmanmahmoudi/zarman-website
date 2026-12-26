@@ -13,6 +13,7 @@ import PageHero from "@/components/ui/PageHero/PageHero";
 import shared from "@/components/ui/Section/Section.module.css";
 import { SERVICE_LOOK } from "@/components/ui/ServiceTile/ServiceTile";
 import prose from "@/styles/Prose.module.css";
+import AskAssistant from "@/components/assistant/AskAssistant";
 import styles from "@/styles/Services.module.css";
 import { SITE_URL as PRODUCTION_URL, getPageMetadata, organizationId, serializeJsonLd } from "@/lib/seo";
 
@@ -148,6 +149,7 @@ export default async function ServicePage({
                 ? "Contact our team to confirm that your payment can be supported. Availability depends on the purpose, recipient, required documents, banking arrangements and applicable restrictions. Confirm the quoted rate, fees and expected settlement time before sending funds."
                 : "با تیم زرمان تماس بگیرید تا امکان انجام پرداخت بررسی شود. ارائه خدمت به هدف پرداخت، گیرنده، مدارک، شرایط بانکی و محدودیت‌های قابل‌اعمال بستگی دارد. پیش از واریز وجه، نرخ، هزینه‌ها و زمان مورد انتظار تسویه را تأیید کنید."}</p>
               <p><Link href={`/${locale}/about`}>{isEn ? "About Zarman and identity verification" : "درباره زرمان و احراز هویت"}</Link></p>
+              <AskAssistant variant="service" />
             </section>
             <div className={styles.closing}>
               <CtaPanel title={isEn ? "Create your account to discuss this service with our team." : "برای بررسی این خدمت با تیم زرمان، حساب کاربری خود را ایجاد کنید."}>
