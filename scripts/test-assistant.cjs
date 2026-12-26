@@ -205,13 +205,15 @@ test("the assistant knows every document the identity form asks for", () => {
   }
 });
 
-test("the light model is the default, with the settings it accepts", () => {
+test("each model gets the settings it accepts", () => {
   const { assistantModel, assistantEffort, hasRefusalFallback } = source("lib/assistant/config.ts");
   const saved = { model: process.env.ZARMAN_ASSISTANT_MODEL, effort: process.env.ZARMAN_ASSISTANT_EFFORT };
   delete process.env.ZARMAN_ASSISTANT_MODEL;
   delete process.env.ZARMAN_ASSISTANT_EFFORT;
   try {
-    assert.equal(assistantModel(), "claude-haiku-5-5");
+    assert.equal(assistantModel(), "claude-sonnet-5-6");
+    assert.equal(assistantEffort("claude-sonnet-5-6"), "low");
+    assert.equal(hasRefusalFallback("claude-sonnet-5-6"), true);
     assert.equal(assistantEffort("claude-haiku-5-5"), "medium");
     assert.equal(hasRefusalFallback("claude-haiku-5-5"), false, "Haiku has no fallback on Anthropic's side");
     assert.equal(assistantEffort("claude-opus-5-6"), "low");

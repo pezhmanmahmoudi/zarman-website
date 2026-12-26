@@ -9,10 +9,10 @@
 export type AssistantLocale = "fa" | "en";
 
 /**
- * Default model: the light one, chosen for its price (about a fortieth of claude-opus-5-6 per token).
- * ZARMAN_ASSISTANT_MODEL overrides it, for example with claude-sonnet-5-6 or claude-opus-5-6.
+ * Default model: the middle one, at half the price of claude-opus-5-6.
+ * ZARMAN_ASSISTANT_MODEL overrides it: claude-haiku-5-5 is the cheapest, claude-opus-5-6 the strongest.
  */
-export const DEFAULT_ASSISTANT_MODEL = "claude-haiku-5-5";
+export const DEFAULT_ASSISTANT_MODEL = "claude-sonnet-5-6";
 
 export const ASSISTANT_LIMITS = {
   /** Characters in one visitor message (the input box stops at this length too). */
