@@ -2308,3 +2308,86 @@ test("an international payment can be matched for its Toman, and the page says t
   assert.match(viewRequest(aliRequest, { options: [option] }).text, /Never matched: express requests\./);
   assert.match(viewRequest(vahidRequest, {}).text, /Never matched: express requests and recipients of international payments\./);
 });
+
+// Undo approval (migration 82): back to Request approval while the customer has not paid.
+test("undo approval: an approved, unpaid request offers a reasoned admin action that returns it to Request approval", async () => {
+  let detail = { request: { ...request, service_tier: "standard", priority_fee_status: "not_applicable" }, events: [], receipts: [], messages: [] };
+  const calls = [];
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: detail, 1: false }, actions: {
+    mutateAdminRequest: async input => {
+      calls.push(input);
+      detail = { ...detail, request: { ...detail.request, status: "under_review", payment_approved_at: null, funding_due_at: null, clearance_due_at: null, version: detail.request.version + 1 } };
+      return { data: detail.request };
+    },
+    getAdminRequest: async () => ({ data: detail }),
+  } });
+  const props = { id: request.id, admin: true, locale: "en" };
+  let tree = h.rerender("RequestDetailView", props);
+  const choice = elements(tree, n => n.type === "button" && textOf(n) === "Undo approval");
+  assert.equal(choice.length, 1, "listed under Other actions");
+  choice[0].props.onClick();
+  tree = h.rerender("RequestDetailView", props);
+  const html = markup(tree);
+  assert.match(html, /The approval and its payment window are removed, and the customer no longer sees where to pay\./);
+  assert.doesNotMatch(html, /direct settlement/i);
+  assert.match(html, /Reason \(internal note\)/);
+  assert.equal(textOf(elements(tree, n => n.type === "button" && n.props.type === "submit")[0]), "Undo approval");
+  await elements(tree, n => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(calls.length, 0, "a reason and the confirmation are required");
+  requiredField(tree, "request-action-message").props.onChange({ target: { value: "Customer asked for a new rate" } });
+  requiredField(tree, "request-confirmation").props.onChange({ target: { checked: true } });
+  tree = h.rerender("RequestDetailView", props);
+  await elements(tree, n => n.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(calls.length, 1); assert.equal(calls[0].action, "undo_approval");
+  assert.equal(calls[0].payload.message, "Customer asked for a new rate"); assert.equal(calls[0].sendEmail, false);
+  assert.equal(calls[0].expectedVersion, request.version);
+  tree = h.rerender("RequestDetailView", props);
+  assert.match(markup(tree), /Request approval/);
+  assert.match(markup(tree), /Approval undone\. The request is back in Request approval\./);
+  assert.equal(elements(tree, n => n.type === "button" && textOf(n) === "Undo approval").length, 0);
+});
+
+test("undo approval: never offered to customers, before approval, or once the customer paid or sent a receipt", () => {
+  const cases = [
+    { request, admin: false },
+    { request: { ...request, payment_approved_at: null, status: "under_review" }, admin: true },
+    { request: { ...request, evidence_submitted_at: "2026-09-13T00:20:00Z" }, admin: true },
+    { request: { ...request, funding_status: "partial", funding_received: 10 }, admin: true },
+    { request: { ...request, status: "ready", funding_status: "confirmed", funding_received: 1025, funds_confirmed_at: "2026-09-13T01:00:00Z", ready_at: "2026-09-13T01:00:00Z" }, admin: true },
+    { request: { ...request, status: "expired" }, admin: true },
+    { request: { ...request, pricing_pending_acceptance: true }, admin: true },
+    { request, admin: true, payments: [{ id: "recorded", amount: 1, currency: "AUD", payment_reference: "TEST-REFERENCE", created_at: request.created_at }] },
+  ];
+  for (const { request: item, admin, payments = [] } of cases) {
+    const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: item, events: [], receipts: [], messages: [], payments }, 1: false } });
+    const html = markup(h.rerender("RequestDetailView", { id: request.id, admin, locale: "en" }));
+    assert.doesNotMatch(html, />Undo approval</, `${item.status}/${item.funding_status}/${admin}`);
+  }
+});
+
+test("undo approval in a direct settlement: it says the match is released, and is not offered once money moved", () => {
+  const party = (over) => ({ recipientName: "Recipient", status: "awaiting_funds", approved: false, fundedAt: null, prefunded: false,
+    fundingTotal: 281865000, fundingCurrency: "IRT", recipientAmount: 1500, recipientCurrency: "AUD", ...over });
+  const self = { ...request, service_tier: "standard", priority_fee_status: "not_applicable",
+    quote: { ...request.quote, funding_total: 281865000, funding_currency: "IRT", recipient_amount: 1500, recipient_currency: "AUD", service_tier: "standard", priority_fee_aud: 0, priority_fee_amount: 0 } };
+  const view = (selfParty, other) => ({ ...noMatchContext, available: true, match: { id: "match-1", status: "active", anchorRequestId: selfParty.role === "anchor" ? self.id : other.requestId, releaseReason: null,
+    parties: [selfParty, other], legs: [] } });
+  const open = context => {
+    const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: self, events: [], receipts: [], messages: [] }, 1: false }, matchContext: context });
+    const props = { id: request.id, admin: true, locale: "en" };
+    const choice = elements(h.rerender("RequestDetailView", props), n => n.type === "button" && textOf(n) === "Undo approval");
+    if (!choice.length) return null;
+    choice[0].props.onClick();
+    return markup(h.rerender("RequestDetailView", props));
+  };
+  const anchor = party({ requestId: self.id, reference: self.reference_code, name: "Miaad", role: "anchor", approved: true });
+  const prefunded = party({ requestId: "other", reference: "ZE30367", name: "Other", role: "counterpart", prefunded: true, status: "ready", approved: true,
+    fundingCurrency: "AUD", fundingTotal: 3850, recipientCurrency: "IRT", recipientAmount: 706821500 });
+  const html = open(view(anchor, prefunded));
+  assert.ok(html, "offered while nobody has paid in the match");
+  assert.match(html, /The direct settlement with ZE30367 is released too: if you approve again, the customer pays our account\. Released requests are never matched again\./);
+  // An AUD payer approved after the Toman payer paid their recipient: the match can no longer be released.
+  const counterpart = party({ requestId: self.id, reference: self.reference_code, name: "Sara", role: "counterpart", approved: true });
+  const paidAnchor = party({ requestId: "anchor", reference: "ZE11111", name: "Ali", role: "anchor", approved: true, fundedAt: "2026-09-13T00:30:00Z" });
+  assert.equal(open(view(counterpart, paidAnchor)), null);
+});

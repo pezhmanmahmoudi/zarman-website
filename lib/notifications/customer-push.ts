@@ -59,6 +59,7 @@ export async function sendCustomerPush(config: NonNullable<ReturnType<typeof cus
 // Bodies never include amounts or messages written by the team: lock screens show them.
 const PUSH_COPY: Record<string, [title: string, body: string]> = {
   reopened: ["Transfer reopened", "{ref} · Back under review."],
+  approval_undone: ["Approval withdrawn", "{ref} · Please don't pay until we approve it again."],
   admin_message: ["New message", "{ref} · Open to read and reply."],
   review: ["Under review", "{ref} · We'll update you shortly."],
   await_funds: ["Transfer approved", "{ref} · Payment details are ready."],
