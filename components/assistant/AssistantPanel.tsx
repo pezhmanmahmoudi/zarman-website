@@ -301,9 +301,8 @@ export default function AssistantPanel({ locale, pathname, open, question, launc
           </button>
         ) : (
           <button type="submit" className={styles.sendButton} disabled={!draft.trim()} aria-label={copy.send} title={copy.send}>
-            <svg className={styles.plane} viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M20.6 12 4.4 4.6 7.3 12l-2.9 7.4Z" fill="currentColor" stroke="currentColor" strokeWidth="2" />
-              <path d="M4.8 12h8" strokeWidth="1.7" />
+            <svg className={styles.plane} viewBox="0 0 20 20" aria-hidden="true" fill="currentColor">
+              <path d="M3.4 2.3 17.7 9a1.1 1.1 0 0 1 0 2L3.4 17.7a1 1 0 0 1-1.4-1.2l1.7-5.2 7.6-1.3-7.6-1.3L2 3.5a1 1 0 0 1 1.4-1.2Z" />
             </svg>
           </button>
         )}
