@@ -439,6 +439,9 @@
   .panel[data-glide] { transition: height 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
   .support { flex-wrap: nowrap; height: var(--contacts); transition: opacity 0.2s ease; }
   .panel[data-keyboard] .support { opacity: 0; }
+  /* The box waits, unseen, where the keyboard will leave it, while its copy makes the way up. */
+  .composer[data-ahead] { position: absolute; z-index: 1; inset-inline: 0; margin-block: 0; opacity: 0; }
+  .panel[data-keyboard] .composer[data-copy] { background: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(67, 56, 224, 0.5); }
   /* The greeting fades out above the box instead of being cut in half. */
   .panel[data-keyboard][data-welcome] .body::after { content: ""; position: absolute; inset: auto 0 0; height: 44px; background: linear-gradient(rgba(255, 255, 255, 0), #ffffff 88%); pointer-events: none; }
 }
