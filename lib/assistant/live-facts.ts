@@ -6,6 +6,7 @@ import { getFinanceConfig } from "@/lib/finance-config";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { DEFAULT_REQUEST_SETTINGS, normalizeRequestRoutes, publicRequestSettings } from "@/lib/requests/validation";
 import { getFeeChangeNotice } from "@/lib/fee-change-notice";
+import { SERVICE_FEES } from "@/lib/service-fees";
 import type { FinanceConfig } from "@/lib/pricing";
 import type { PublicRequestSettings, RequestSettings } from "@/lib/requests/types";
 import type { RoutePolicy } from "@/lib/requests/route-policy";
@@ -100,6 +101,7 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
   const { rates, finance, routes, service } = data;
   const threshold = Number(finance.fee_threshold);
   const fee = Number(finance.applied_fee);
+  const { travelBooking: travel, refund } = SERVICE_FEES;
   const syd = sydneyNow(now);
   const lines: string[] = ["# Live facts (from Zarman's admin settings at the time of this question; they override any number in the knowledge base)"];
 
@@ -118,7 +120,10 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
 
   lines.push(
     `- Transfer fee rule now: a transfer under ${money(threshold)} AUD pays a flat ${money(fee)} AUD fee; ${money(threshold)} AUD or more has no transfer fee. Australia to Iran: the fee comes off the AUD amount before conversion. Iran to Australia: the fee is added, so the customer pays toman for the AUD amount plus the fee.`,
-    `- That is the only fee, and it is the same for every payment: money to a person, tuition, visas, exams, professional registration, insurance and rent. The one payment with an extra fee is booking a hotel or a flight. Never say or hint that any other payment may carry a separate, extra or service fee; where a page says «کارمزد احتمالی» or "any fees", it means this rule. (If a service's own page states its fee in numbers, use those numbers for that service.)`,
+    `- That is the only fee, and it is the same for every ordinary payment: money to a person, tuition, visas, exams, professional registration, insurance and rent. Only two services have a fee of their own:`,
+    `  - Booking a hotel or a flight: ${travel.percent} percent of the amount, at most ${travel.maxAud} AUD, on top of the transfer fee. Both together are never above ${travel.maxTotalAud} AUD.`,
+    `  - Money an institution pays back for an earlier payment (tuition, accommodation, insurance): ${refund.percent} percent of the amount returned, at most ${refund.maxAud} AUD, in place of the transfer fee and taken from that amount. The rest is converted at the Australia to Iran rate at the time the customer submits the refund request, and that rate then stays fixed.`,
+    `  - Never say or hint that any other payment may carry a separate, extra or service fee; where a page says «کارمزد احتمالی» or "any fees", it means these rules.`,
   );
   const notice = getFeeChangeNotice("en", now.getTime());
   if (notice) lines.push(`- Fee change announced on the website: ${notice.title}. ${notice.body} Mention it only when the visitor's amount would pay a different fee after the change, or when they ask about a later date; otherwise it can be one of the two next questions.`);
