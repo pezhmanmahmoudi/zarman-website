@@ -183,6 +183,14 @@ test("live facts say when the team is back and when the rate was set", () => {
   assert.match(text, /۵ دی ۱۴۰۵|۱۴۰۵ دی ۵/);
 });
 
+test("one fee rule for every payment, with hotels and flights the only exception", () => {
+  const text = describeLiveFacts(data, { path: "/fa" }, new Date("2026-12-26T07:42:00Z"));
+  assert.match(text, /under 500 AUD pays a flat 10 AUD fee; 500 AUD or more has no transfer fee/);
+  assert.match(text, /the only fee, and it is the same for every payment: .*exams/);
+  assert.match(text, /The one payment with an extra fee is booking a hotel or a flight/);
+  assert.doesNotMatch(text, /organisation may carry/);
+});
+
 test("the assistant knows every document the identity form asks for", () => {
   const facts = documentFacts();
   for (const { label } of [...KYC_ID_DOCUMENTS, ...KYC_ADDRESS_DOCUMENTS]) assert.ok(facts.includes(`- ${label} («`), `${label}, with its Persian name`);
