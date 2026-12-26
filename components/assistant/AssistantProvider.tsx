@@ -6,11 +6,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { assistantPlacement } from "@/lib/assistant/config";
 import { assistantCopy } from "./copy";
 import { isPhone } from "./phone";
+import { SILK_CURTAIN } from "./silk-curtain";
 import styles from "./Assistant.module.css";
 
 const loadPanel = () => import("./AssistantPanel");
 const AssistantPanel = dynamic(loadPanel, { ssr: false });
-const SilkOrbCanvas = dynamic(() => import("@/components/ui/SilkOrb/SilkOrbCanvas"), { ssr: false });
+const SmallSilkOrb = dynamic(() => import("@/components/ui/SilkOrb/SmallSilkOrb"), { ssr: false });
 
 type Question = { text: string; id: number };
 type AssistantContextValue = {
@@ -30,6 +31,7 @@ const prefetch = () => {
   if (prefetched) return;
   prefetched = true;
   void loadPanel();
+  new Image().src = SILK_CURTAIN;
 };
 
 /**
@@ -41,6 +43,9 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   const pathname = usePathname() ?? `/${locale}`;
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  /** The window is on the screen; until its code has loaded, the corner button stays. */
+  const [shown, setShown] = useState(false);
+  if (shown && !open) setShown(false);
   const [question, setQuestion] = useState<Question | null>(null);
   const [ready, setReady] = useState(false);
   /** An answer arrived while the window was closed. */
@@ -64,6 +69,17 @@ export default function AssistantProvider({ locale, enabled, children }: { local
       if (idle && "cancelIdleCallback" in window) window.cancelIdleCallback(idle);
     };
   }, [enabled]);
+
+  // A finger gives no warning before it taps: the first touch anywhere on the page brings the window and its silk.
+  useEffect(() => {
+    if (!enabled || !ready || !window.matchMedia("(hover: none)").matches) return;
+    const onTouch = () => {
+      if ("requestIdleCallback" in window) window.requestIdleCallback(prefetch, { timeout: 1_500 });
+      else prefetch();
+    };
+    window.addEventListener("touchstart", onTouch, { passive: true, once: true });
+    return () => window.removeEventListener("touchstart", onTouch);
+  }, [enabled, ready]);
 
   // Past the top of the page the orb stays without its words, so it never sits over the page's own buttons.
   const [compact, setCompact] = useState(false);
@@ -103,6 +119,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   }, [enabled]);
 
   const close = useCallback(() => setOpen(false), []);
+  const onShown = useCallback(() => setShown(true), []);
   const onAnswer = useCallback(() => { if (!openNow.current) setUnread(true); }, []);
 
   // Closing the window hands the keyboard back to where it was, or to the corner button.
@@ -121,7 +138,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
   return (
     <AssistantContext.Provider value={value}>
       {children}
-      {enabled && !hidden && ready && !open && (
+      {enabled && !hidden && ready && !(open && shown) && (
         <button
           ref={launcher}
           type="button"
@@ -138,7 +155,7 @@ export default function AssistantProvider({ locale, enabled, children }: { local
           title={compact ? (unread ? copy.launcherReady : copy.launcher) : undefined}
           data-analytics="assistant-open"
         >
-          <span className={styles.launcherOrb} aria-hidden="true"><SilkOrbCanvas small /></span>
+          <span className={styles.launcherOrb} aria-hidden="true"><SmallSilkOrb busy={open} /></span>
           <span className={styles.launcherText}>{unread ? copy.launcherReady : copy.launcher}</span>
         </button>
       )}
@@ -149,6 +166,8 @@ export default function AssistantProvider({ locale, enabled, children }: { local
           pathname={pathname}
           open={open && !hidden}
           question={question}
+          launcher={launcher}
+          onShown={onShown}
           onClose={close}
           onAnswer={onAnswer}
         />

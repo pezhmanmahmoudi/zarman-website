@@ -21,7 +21,7 @@
   background: none;
   font-family: var(--font-primary);
   cursor: pointer;
-  animation: fadeIn 480ms ease-out both;
+  animation: fadeIn 360ms ease-out both;
   -webkit-tap-highlight-color: transparent;
 }
 .launcher:focus-visible { outline: 2px solid #3848f5; outline-offset: 4px; }
@@ -80,14 +80,14 @@
   box-shadow: 0 50px 100px -30px rgba(20, 26, 51, 0.55), 0 0 0 1px rgba(11, 16, 32, 0.06);
   outline: 0;
   overflow: hidden;
-  transform-origin: bottom left;
-  animation: rise 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
 }
-.panel[dir="rtl"] { transform-origin: bottom right; }
+/* The sheet of silk that comes up with the orb when the window opens (window-motion.ts). Its hem is higher on the orb's side. */
+.silk { position: absolute; z-index: 2; inset: 0 0 auto; display: none; width: 100%; max-width: none; height: 132%; object-fit: fill; transform-origin: top; pointer-events: none; }
+.panel[dir="ltr"]:not([data-placement="dashboard"]) .silk,
+.panel[dir="rtl"][data-placement="dashboard"] .silk { scale: -1 1; }
 /* In the dashboard the window opens on the dashboard button's side (Persian left, English right), clear of the menu. */
 @media (min-width: 641px) and (min-height: 521px) {
-  .panel[data-placement="dashboard"] { inset-inline-start: auto; inset-inline-end: 24px; transform-origin: bottom right; }
-  .panel[data-placement="dashboard"][dir="rtl"] { transform-origin: bottom left; }
+  .panel[data-placement="dashboard"] { inset-inline-start: auto; inset-inline-end: 24px; }
 }
 .panel[hidden] { display: none; }
 
@@ -102,7 +102,7 @@
   background: radial-gradient(70% 160% at 100% -40%, rgba(6, 182, 212, 0.13), transparent 62%), radial-gradient(70% 160% at 0% -40%, rgba(192, 38, 211, 0.11), transparent 62%), #ffffff;
 }
 /* The silk streams faster while an answer is being written. */
-.avatar { width: 44px; height: 44px; }
+.avatar { z-index: 3; width: 44px; height: 44px; }
 .headText { flex: 1; min-width: 0; margin-inline-start: 4px; }
 .headText h2 { margin: 0; color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.45; }
 .headText p { margin: 0; overflow: hidden; color: var(--color-text-secondary); font-size: 13px; line-height: 1.7; text-overflow: ellipsis; white-space: nowrap; }
@@ -419,7 +419,6 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
     border-radius: 0;
     box-shadow: none;
-    animation: fadeIn 220ms ease-out both;
   }
   .head { padding: 10px 14px; padding-inline-start: 16px; }
   .iconButton { width: 44px; height: 44px; }
@@ -429,7 +428,7 @@
   .pill { min-height: 44px; }
   .support { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .support a { min-height: 36px; }
-  :global(html):has(.panel:not([hidden])) { overflow: hidden; }
+  :global(html):has(.panel:not([hidden], [data-leaving])) { overflow: hidden; }
   /* The keyboard is up: the space goes to the answers. */
   .panel[data-keyboard]::before,
   .panel[data-keyboard] .support { display: none; }
@@ -466,14 +465,12 @@
 }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rise { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 @keyframes float { from { transform: translateY(1px); } to { transform: translateY(-4px); } }
 @keyframes blink { 0%, 80%, 100% { opacity: 0.3; } 40% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
   .launcher,
   .launcherOrb,
-  .panel,
   .jump { animation: none; }
   .typing i { animation-duration: 2.4s; }
 }

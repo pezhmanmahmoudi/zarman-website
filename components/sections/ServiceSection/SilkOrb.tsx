@@ -1,5 +1,6 @@
 import Image from "next/image";
-import SilkOrbCanvas, { type Rgb } from "@/components/ui/SilkOrb/SilkOrbCanvas";
+import SilkOrbCanvas from "@/components/ui/SilkOrb/SilkOrbCanvas";
+import type { Rgb } from "@/components/ui/SilkOrb/silk-orb-shader";
 import styles from "./SilkOrb.module.css";
 
 /** The services' glass ball: the still picture, with the live one over it. `tone` is the colour of the service being looked at. */

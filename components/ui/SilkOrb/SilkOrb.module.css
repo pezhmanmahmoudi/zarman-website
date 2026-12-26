@@ -1,3 +1,4 @@
 /* The live ball opens on the same picture as the still under it, so it can simply fade in. */
 .canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.5s ease; }
 .canvas[data-ready] { opacity: 1; }
+.canvas[hidden] { display: none; }

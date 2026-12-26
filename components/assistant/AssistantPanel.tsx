@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { ArrowDown, ArrowUp, SquarePen, Square, X } from "lucide-react";
 import HoverArrow from "@/components/ui/HoverArrow/HoverArrow";
-import SilkOrbCanvas from "@/components/ui/SilkOrb/SilkOrbCanvas";
+import SmallSilkOrb from "@/components/ui/SilkOrb/SmallSilkOrb";
 import { ASSISTANT_LIMITS, assistantPlacement } from "@/lib/assistant/config";
 import { buildWhatsAppUrl } from "@/lib/constants/contact";
 import { formatLocalizedNumber } from "@/lib/numbers";
@@ -12,7 +12,9 @@ import AnswerText from "./AnswerText";
 import { assistantCopy, suggestionsFor } from "./copy";
 import EstimateCard from "./EstimateCard";
 import { isPhone, usePhone } from "./phone";
+import { SILK_CURTAIN } from "./silk-curtain";
 import { useConversation } from "./useConversation";
+import { playClosing, playOpening } from "./window-motion";
 import styles from "./Assistant.module.css";
 
 type Props = {
@@ -20,6 +22,10 @@ type Props = {
   pathname: string;
   open: boolean;
   question: { text: string; id: number } | null;
+  /** The corner button: the window rises out of it and goes back into it. */
+  launcher: RefObject<HTMLButtonElement | null>;
+  /** The window has taken over from the corner button. */
+  onShown: () => void;
   onClose: () => void;
   /** An answer has arrived; the corner button says so when the window is closed. */
   onAnswer: () => void;
@@ -32,7 +38,7 @@ const COUNT_FROM = ASSISTANT_LIMITS.messageChars - 150;
 /** Android's back button and gesture close what a CloseWatcher watches (Chrome only, not in TypeScript's types yet). */
 type CloseWatcherLike = { onclose: (() => void) | null; destroy: () => void };
 
-export default function AssistantPanel({ locale, pathname, open, question, onClose, onAnswer }: Props) {
+export default function AssistantPanel({ locale, pathname, open, question, launcher, onShown, onClose, onAnswer }: Props) {
   const copy = assistantCopy(locale);
   const titleId = useId();
   const phone = usePhone();
@@ -72,6 +78,23 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
     follow.current = true;
     void send(question.text, "page");
   }, [question, busy, send]);
+
+  // The window stays on the page until its closing movement ends.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setLeaving(!open);
+  }
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || (!open && !leaving)) return;
+    const button = launcher.current?.getBoundingClientRect() ?? null;
+    if (!open) return playClosing(panel, button, () => setLeaving(false));
+    const end = playOpening(panel, button);
+    onShown();
+    return end;
+  }, [open, leaving, launcher, onShown]);
 
   // Computers start in the box; on phones the window itself takes focus, so the keyboard doesn't jump up.
   useEffect(() => {
@@ -167,7 +190,9 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
       className={styles.panel}
       data-placement={assistantPlacement(pathname)}
       data-welcome={started ? undefined : ""}
-      hidden={!open}
+      data-leaving={leaving || undefined}
+      hidden={!open && !leaving}
+      inert={!open}
       role="dialog"
       aria-modal={phone}
       aria-labelledby={titleId}
@@ -175,18 +200,20 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
       dir={locale === "fa" ? "rtl" : "ltr"}
       lang={locale}
     >
+      {/* eslint-disable-next-line @next/next/no-img-element -- shown for half a second, already loaded with the window's code */}
+      <img src={SILK_CURTAIN} alt="" className={styles.silk} data-motion="silk" />
       <header className={styles.head}>
-        <span className={styles.avatar} aria-hidden="true"><SilkOrbCanvas small busy={busy} /></span>
-        <div className={styles.headText}>
+        <span className={styles.avatar} data-motion="orb" aria-hidden="true"><SmallSilkOrb active={open} busy={busy} /></span>
+        <div className={styles.headText} data-rise="">
           <h2 id={titleId}>{copy.title}</h2>
           <p>{busy ? copy.writing : copy.subtitle}</p>
         </div>
         {started && (
-          <button type="button" className={styles.iconButton} onClick={startAgain} aria-label={copy.restart} title={copy.restart}>
+          <button type="button" className={styles.iconButton} data-rise="" onClick={startAgain} aria-label={copy.restart} title={copy.restart}>
             <SquarePen size={17} strokeWidth={2} />
           </button>
         )}
-        <button type="button" className={styles.iconButton} onClick={onClose} aria-label={copy.close} title={copy.close}>
+        <button type="button" className={styles.iconButton} data-rise="" onClick={onClose} aria-label={copy.close} title={copy.close}>
           <X size={19} strokeWidth={2} />
         </button>
       </header>
@@ -195,25 +222,25 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
         <div ref={logRef} className={styles.log} role="log" aria-busy={busy} onWheel={letGo} onTouchMove={letGo}>
           {!started && (
             <div className={styles.welcome}>
-              <p className={styles.welcomeTitle}>{copy.welcomeTitle}</p>
-              <p className={styles.welcomeText}>{copy.welcomeText}</p>
+              <p className={styles.welcomeTitle} data-rise="">{copy.welcomeTitle}</p>
+              <p className={styles.welcomeText} data-rise="">{copy.welcomeText}</p>
               <ul className={styles.starters} aria-label={copy.ask.suggestions}>
                 {suggestionsFor(pathname, locale).map((text) => (
-                  <li key={text}>
+                  <li key={text} data-rise="">
                     <button type="button" onClick={() => ask(text, "suggestion")} data-arrow-host="">{text}<HoverArrow /></button>
                   </li>
                 ))}
               </ul>
-              <p className={styles.safety}>{copy.safety}</p>
+              <p className={styles.safety} data-rise="">{copy.safety}</p>
               {previous.length > 0 && <button type="button" className={styles.pill} onClick={restore}>{copy.previous}</button>}
             </div>
           )}
           {turns.map((turn, index) => turn.role === "user" ? (
-            <div key={turn.id} ref={index >= lastIndex - 1 ? askedRef : undefined} className={styles.question}>
+            <div key={turn.id} ref={index >= lastIndex - 1 ? askedRef : undefined} className={styles.question} data-rise="">
               <span className={styles.srOnly}>{copy.you}: </span><span dir="auto">{turn.content}</span>
             </div>
           ) : (
-            <div key={turn.id} className={styles.answer}>
+            <div key={turn.id} className={styles.answer} data-rise="">
               {turn.estimates?.map((estimate, place) => <EstimateCard key={place} estimate={estimate} locale={locale} onLeave={closeOnPhone} />)}
               {turn.content && <AnswerText text={turn.content} partial={turn.state === "streaming"} onInternalLink={closeOnPhone} />}
               {turn.state === "streaming" && !turn.content && (
@@ -248,7 +275,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
         )}
       </div>
 
-      <form className={styles.composer} onSubmit={submit}>
+      <form className={styles.composer} data-rise="" onSubmit={submit}>
         <textarea
           ref={inputRef}
           className={styles.input}
@@ -277,7 +304,7 @@ export default function AssistantPanel({ locale, pathname, open, question, onClo
         )}
       </form>
 
-      <div className={styles.support}>
+      <div className={styles.support} data-rise="">
         <span>{copy.support}</span>
         <a href={buildWhatsAppUrl(message)} target="_blank" rel="noopener noreferrer">{copy.whatsapp}</a>
         <a href={`${TELEGRAM_SUPPORT}?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">{copy.telegram}</a>
