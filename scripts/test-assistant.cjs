@@ -183,11 +183,13 @@ test("live facts say when the team is back and when the rate was set", () => {
   assert.match(text, /۵ دی ۱۴۰۵|۱۴۰۵ دی ۵/);
 });
 
-test("one fee rule for every payment, with hotels and flights the only exception", () => {
+test("one fee rule for every payment, with hotel or flight bookings and refunds the only exceptions", () => {
   const text = describeLiveFacts(data, { path: "/fa" }, new Date("2026-12-26T07:42:00Z"));
   assert.match(text, /under 500 AUD pays a flat 10 AUD fee; 500 AUD or more has no transfer fee/);
-  assert.match(text, /the only fee, and it is the same for every payment: .*exams/);
-  assert.match(text, /The one payment with an extra fee is booking a hotel or a flight/);
+  assert.match(text, /the only fee, and it is the same for every ordinary payment: .*exams/);
+  assert.match(text, /Only two services have a fee of their own/);
+  assert.match(text, /hotel or a flight: 2 percent of the amount, at most 15 AUD, on top of the transfer fee\. Both together are never above 20 AUD/);
+  assert.match(text, /3 percent of the amount returned, at most 50 AUD, in place of the transfer fee/);
   assert.doesNotMatch(text, /organisation may carry/);
 });
 

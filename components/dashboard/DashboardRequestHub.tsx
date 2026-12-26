@@ -568,8 +568,10 @@ export function DashboardRequestHub({
                 })}</div>
                 {routePolicy && !routesClosed && <RouteNoticeBanner locale={locale} policy={routePolicy} />}
                 <div className={transfer.amountGrid}>{(txType === "sell_aud" ? ["aud", "toman"] as const : ["toman", "aud"] as const).map(amountField)}</div>
-                {currentRoute?.active && <p id="transfer-route-limit" className={cn("m-0 text-xs leading-relaxed", amountIssueText ? "font-medium text-rose-700" : "text-[#626a76]")} role={amountIssueText ? "alert" : undefined}>{amountIssueText || text(`Limit for this route: ${routeLimitText(currentRoute, locale).replace(/^Up/, "up")}.`, `سقف این مسیر: ${routeLimitText(currentRoute, locale)}.`)}</p>}
-                {appliedFee > 0 && <div><p className="m-0 text-xs leading-relaxed text-[#626a76]">{txType === "buy_aud" ? t.hub.feeAddedBuy.replace("{{fee}}", formatNumberUI(appliedFee, locale)) : t.hub.feeDeductedSell.replace("{{fee}}", formatNumberUI(appliedFee, locale))}</p></div>}
+                {(currentRoute?.active || appliedFee > 0) && <div>
+                  {currentRoute?.active && <p id="transfer-route-limit" className={cn("m-0 text-xs leading-relaxed", amountIssueText ? "font-medium text-rose-700" : "text-[#626a76]")} role={amountIssueText ? "alert" : undefined}>{amountIssueText || text(`Limit for this route: ${routeLimitText(currentRoute, locale).replace(/^Up/, "up")}.`, `سقف این مسیر: ${routeLimitText(currentRoute, locale)}.`)}</p>}
+                  {appliedFee > 0 && <p className="m-0 text-xs leading-relaxed text-[#626a76]">{txType === "buy_aud" ? t.hub.feeAddedBuy.replace("{{fee}}", formatNumberUI(appliedFee, locale)) : t.hub.feeDeductedSell.replace("{{fee}}", formatNumberUI(appliedFee, locale))}</p>}
+                </div>}
                 <TransferServiceOptions value={serviceKind} locale={locale} disabled={isSubmitting} closed={(Object.keys(SERVICE_ROUTE) as ServiceKind[]).filter(item => routePolicy?.[SERVICE_ROUTE[item]].active === false)} onChange={chooseService}/>
                 {serviceKind && <div><p className="m-0 text-xs leading-relaxed text-[#626a76]">{serviceFeeNote(serviceKind, locale, financeConfig)}</p></div>}
                 {!refund && <FeeChangeNotice locale={locale} />}

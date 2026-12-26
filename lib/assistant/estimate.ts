@@ -10,7 +10,7 @@ export const ESTIMATE_TOOL = {
   name: "estimate_transfer",
   description:
     "Estimate a transfer with the website calculator's own maths, at today's published rate and the live fee rule. Call it whenever the visitor gives an amount and wants to know what it converts to or costs; never convert amounts yourself. The chat window shows the result to the visitor as a card. " +
-    "It knows the ordinary transfer fee only, not the extra fee for booking a hotel or a flight. " +
+    "It knows the ordinary transfer fee only: do not call it for a hotel or flight booking or for a refund from an institution. For those two give the fee rule and say that the transfer form shows the exact amount. " +
     "direction: australia_to_iran when the customer pays Australian dollars in Australia and the recipient gets toman in Iran; iran_to_australia when the customer pays toman in Iran and the recipient (a person or an organisation such as a university) gets Australian dollars. " +
     "currency: the currency of the amount the visitor gave, AUD or IRT (toman). In australia_to_iran an AUD amount is what the customer sends and a toman amount is what the recipient should get. In iran_to_australia an AUD amount is what the recipient should get and a toman amount is the customer's total budget. " +
     "amount: a plain number (convert Persian digits; 'two thousand' = 2000; toman, not rial: 10 rial = 1 toman).",
