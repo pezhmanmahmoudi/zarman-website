@@ -10,6 +10,7 @@ import { PGlite } from "@electric-sql/pglite";
 import ts from "typescript";
 const require = createRequire(import.meta.url);
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+const REMATCH = "supabase/migrations/20261226_83_rematch_released_requests.APPLY_MANUALLY.sql";
 function compile(file, imports = {}) {
   const output = { exports: {} };
   const code = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -118,13 +119,14 @@ before(async () => {
   await db.exec(read("supabase/migrations/20261224_79_direct_settlement_institution_payout.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261224_80_ledger_sydney_dates.APPLY_MANUALLY.sql"));
   await db.exec(read("supabase/migrations/20261226_81_direct_settlement_edit_amounts.APPLY_MANUALLY.sql"));
+  await db.exec(read(REMATCH));
 });
 after(async () => { await db?.close(); });
 beforeEach(async () => { await db.exec("BEGIN"); });
 afterEach(async () => { await db.exec("ROLLBACK"); });
 
 test("migrations add one transit account per currency and can be applied twice", async () => {
-  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout", "20261224_80_ledger_sydney_dates", "20261226_81_direct_settlement_edit_amounts"]) {
+  for (const file of ["20261222_75_direct_settlement_matching", "20261222_76_direct_settlement_received_aud", "20261223_77_direct_settlement_received_toman", "20261223_78_direct_settlement_international", "20261224_79_direct_settlement_institution_payout", "20261224_80_ledger_sydney_dates", "20261226_81_direct_settlement_edit_amounts", "20261226_83_rematch_released_requests"]) {
     await db.exec(read(`supabase/migrations/${file}.APPLY_MANUALLY.sql`).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
   }
   const transit = await rows("SELECT currency,account_name,account_type FROM bank_accounts WHERE direct_settlement ORDER BY currency");
@@ -252,9 +254,9 @@ test("a match is released when the Toman payer closes before paying, and the AUD
   assert.equal(match.status, "released"); assert.equal(match.release_reason, "Customer cancelled");
   s = await approve(await get(s.id));
   assert.ok(s.payment_approved_at);
-  // Released requests are still never offered again.
+  // Once approved without a match, the AUD payer pays our account and is not offered any more.
   const later = await ali(), saraNow = await get(s.id);
-  await rejected(() => approveWithMatch(later, [saraNow]), /already used|waiting for approval/);
+  await rejected(() => approveWithMatch(later, [saraNow]), /waiting for approval/);
   // Admin release before any money moved.
   let b = await ali(), t = await sara(2000, HAMED, MINA);
   b = await approveWithMatch(b, [t]);
@@ -262,6 +264,68 @@ test("a match is released when the Toman payer closes before paying, and the AUD
   await rejected(() => rpc("SELECT transition_exchange_request($1,$2,$3,$4,'reject',$5) AS result", [ADMIN, b.id, b.version, randomUUID(), { send_email: false, message: "Rejected" }]), /Release the direct settlement/);
   assert.equal((await rpc("SELECT release_exchange_request_match($1,$2,$3) AS result", [ADMIN, id, "Customer asked to pay us"])).status, "released");
   assert.ok((await approve(await get(t.id))).payment_approved_at);
+});
+
+const ineligibility = async (r, role) => (await one("SELECT exchange_request_match_ineligibility(r,$2) AS reason FROM exchange_requests r WHERE id=$1", [r.id, role])).reason;
+
+test("a released request can be matched again, once among matches that were not released (migration 83)", async () => {
+  let b = await ali(), t = await sara(2000, HAMED, MINA);
+  b = await approveWithMatch(b, [t]);
+  const first = await matchOf(t, false);
+  await release(first);
+  assert.deepEqual((await rows("SELECT released FROM exchange_request_match_members WHERE match_id=$1", [first])).map(m => m.released), [true, true]);
+  assert.equal(await ineligibility(t, "counterpart"), null, "the AUD payer is offered again");
+  assert.match(await ineligibility(b, "anchor"), /waiting for approval/, "the approved Toman payer now pays our account");
+
+  let c = await ali();
+  c = await approveWithMatch(c, [await get(t.id)]);
+  const second = (await one("SELECT id FROM exchange_request_matches WHERE anchor_request_id=$1", [c.id])).id;
+  assert.deepEqual((await rows("SELECT match_id,released FROM exchange_request_match_members WHERE request_id=$1 ORDER BY released", [t.id])).map(m => [m.match_id, m.released]),
+    [[second, false], [first, true]]);
+  // Each side still counts once among matches in progress or settled.
+  await rejected(async () => approveWithMatch(await ali(), [await get(t.id)]), /already used/);
+  await rejected(() => db.query("INSERT INTO exchange_request_match_members(match_id,request_id,role,position) VALUES($1,$2,'counterpart',9)", [first, c.id]), /paying_side/);
+
+  // The new match runs to the end; verifying the AUD payer finds the active match, not the released one.
+  c = await finalizeMatched(c, { own_account_id: IRT });
+  t = await finalizeMatched(await approve(await get(t.id)));
+  assert.equal(t.funding_status, "confirmed");
+  assert.equal((await completeMatched(await get(c.id))).status, "completed");
+  assert.equal((await completeMatched(await get(t.id))).status, "completed");
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0); assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+  assert.deepEqual(Object.fromEntries((await rows("SELECT id,status FROM exchange_request_matches")).map(m => [m.id, m.status])), { [first]: "released", [second]: "settled" });
+});
+
+test("a customer whose AUD we hold can be offered again after a release, and each side still counts once", async () => {
+  const s = await payUs(await sara(600));
+  let a = await approveWithMatch(await ali(1600), [s]);
+  await cancel(a, ALI);
+  assert.equal((await one("SELECT released FROM exchange_request_match_members WHERE request_id=$1 AND prefunded", [s.id])).released, true);
+  assert.equal(await directPaid(s), 0);
+  let d = await approveWithMatch(await ali(1600), [await fresh(s)]);
+  d = await finalizeMatched(d, { own_account_id: IRT });
+  assert.equal(await directPaid(s), s.quote.recipient_amount);
+  await rejected(async () => approveWithMatch(await ali(1600), [await fresh(s)], { expected: [] }), /already used|already paid directly/);
+  assert.equal((await completeMatched(await get(s.id))).status, "completed");
+  assert.equal((await completeMatched(await get(d.id), { shortfall_account_id: AUD })).status, "completed");
+  const totals = await balances();
+  assert.equal(totals[await clearing("AUD")] ?? 0, 0); assert.equal(totals[await clearing("IRT")] ?? 0, 0);
+});
+
+test("migration 83 patches the installed payment check once and marks earlier releases", async () => {
+  const definition = (await one("SELECT pg_get_functiondef('public.finalize_matched_request_funds(uuid,uuid,integer,uuid,jsonb)'::regprocedure) AS d")).d;
+  assert.equal(definition.split("m2.status='active' ORDER BY x2.prefunded LIMIT 1;").length, 2);
+  let a = await approveWithMatch(await ali(), [await sara()]);
+  const match = await matchOf(a, false);
+  // A release from before the migration: the members were never marked.
+  await db.exec("ALTER TABLE exchange_request_matches DISABLE TRIGGER mark_exchange_request_match_members_released");
+  await release(match);
+  await db.exec("ALTER TABLE exchange_request_matches ENABLE TRIGGER mark_exchange_request_match_members_released");
+  assert.ok((await rows("SELECT released FROM exchange_request_match_members WHERE match_id=$1", [match])).every(m => !m.released));
+  await db.exec(read(REMATCH).replace(/^BEGIN;$/m, "").replace(/^COMMIT;$/m, ""));
+  assert.ok((await rows("SELECT released FROM exchange_request_match_members WHERE match_id=$1", [match])).every(m => m.released));
+  assert.equal((await one("SELECT pg_get_functiondef('public.finalize_matched_request_funds(uuid,uuid,integer,uuid,jsonb)'::regprocedure) AS d")).d, definition);
 });
 
 test("suggestion engine ranks the least money to our own account first, then the fewest transfers, and matches the database legs", async () => {

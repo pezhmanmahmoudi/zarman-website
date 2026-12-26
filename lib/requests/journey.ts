@@ -106,6 +106,7 @@ export function requestActivityLabel(eventType: string, locale: RequestLocale): 
     cancel: ["Customer cancelled the request", "مشتری درخواست را لغو کرد"],
     reject: ["Admin declined the request", "مدیر درخواست را رد کرد"],
     reopened: ["Admin reopened the request for review", "مدیر درخواست را برای بررسی بازگشایی کرد"],
+    approval_undone: ["Admin undid the approval · back to review", "مدیر تأیید را لغو کرد و درخواست به مرحلهٔ بررسی برگشت"],
     expired: ["Payment window closed", "مهلت پرداخت پایان یافت"],
     refund_pending: ["Refund required", "بازپرداخت لازم است"],
     refund_returned: ["Refund confirmed", "بازپرداخت تأیید شد"],
@@ -141,7 +142,7 @@ export function canRetryRequestEmail(delivery: RequestDelivery, now = Date.now()
 export const REQUEST_STEP_BY_MILESTONE: Record<string, number> = { submitted: 1, approved: 2, receipt: 3, received: 4, completed: 5 };
 
 const EVENT_STEPS: Record<string, number | "alert"> = {
-  submitted: 1, pricing_revised: 1, pricing_accepted: 1, review: 1, request_info: 1, respond: 1, reopened: 1,
+  submitted: 1, pricing_revised: 1, pricing_accepted: 1, review: 1, request_info: 1, respond: 1, reopened: 1, approval_undone: 1,
   await_funds: 2,
   receipt_uploaded: 3, payment_evidence: 3,
   ready: 4, confirm_funds: 4, funds_recorded: 4, funds_corrected: 4, funds_finalized: 4, resume_funded_request: 4,
@@ -157,7 +158,7 @@ export function requestEventSteps(events: RequestEvent[]): Map<string, number | 
   for (const event of [...events].sort((a, b) => a.sequence - b.sequence)) {
     const own = EVENT_STEPS[event.event_type];
     if (own === "alert") { steps.set(event.id, "alert"); continue; }
-    if (typeof own === "number") current = event.event_type === "reopened" ? own : Math.max(current, own);
+    if (typeof own === "number") current = ["reopened", "approval_undone"].includes(event.event_type) ? own : Math.max(current, own);
     steps.set(event.id, current);
   }
   return steps;

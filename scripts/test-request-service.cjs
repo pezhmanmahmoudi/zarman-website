@@ -1189,6 +1189,18 @@ test("the match page names AUD payers whose payment is not confirmed, and the cu
   assert.deepEqual(JSON.parse(JSON.stringify(context.toConfirm)), [
     { requestId: waiting[1].id, reference: "ZX2002", name: "Sara Test", amount: 550, currency: "AUD", receiptSent: true },
     { requestId: waiting[0].id, reference: "ZX2001", name: "Sara Test", amount: 545, currency: "AUD", receiptSent: false }], "receipts first; express and already used requests are left out");
+  // Once migration 83 marks a released match, its request is offered again.
+  const rematch = harness({ admin: true, tables: { exchange_requests: query => query.single ? [anchor] : query.filters.funding_status === "unpaid" && query.filters["quote->>funding_currency"] === "AUD" && query.approvedOnly ? waiting : [],
+    exchange_request_match_members: query => query.in?.request_id?.includes(waiting[3].id) ? [{ match_id: "used", request_id: waiting[3].id, role: "counterpart", funded_at: null, prefunded: false, released: true }] : [],
+    exchange_request_matches: () => [{ id: "used", status: "released" }], bank_accounts: () => [] } });
+  assert.deepEqual(JSON.parse(JSON.stringify((await rematch.actions.getRequestMatchContext(REQUEST)).data.toConfirm.map(item => item.reference))), ["ZX2002", "ZX2001", "ZX2004"]);
+  // The same for the request itself: its released match no longer hides the choices.
+  const own = harness({ admin: true, tables: { exchange_requests: query => query.single ? [anchor] : query.filters.funding_status === "unpaid" && query.filters["quote->>funding_currency"] === "AUD" && query.approvedOnly ? waiting.slice(0, 2) : [],
+    exchange_request_match_members: query => query.in?.request_id?.includes(REQUEST) ? [{ match_id: "used", request_id: REQUEST, role: "anchor", funded_at: null, prefunded: false, released: true }] : [],
+    exchange_request_matches: () => [{ id: "used", status: "released" }], bank_accounts: () => [] } });
+  const ownContext = (await own.actions.getRequestMatchContext(REQUEST)).data;
+  assert.equal(ownContext.match, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(ownContext.toConfirm.map(item => item.reference))), ["ZX2002", "ZX2001"]);
 
   const account = { account_name: "Reza Test", iban: "IR" + "1".repeat(24) };
   const customer = harness({ request: { reference_code: "ZX1001", payment_approved_at: "2026-12-23T00:00:00Z", quote: anchor.quote }, matchMember: { match_id: OTHER, role: "anchor" }, tables: {

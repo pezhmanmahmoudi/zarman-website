@@ -1,5 +1,6 @@
 -- Direct settlement, part six (Pezhman, 26 Dec 2026). Run after migration 80; do not run
--- 75 to 80 again.
+-- 75 to 80 again. It can be run before or after 82 and 83: verifying a payment already looks
+-- in the active settlement only, as migration 83 does.
 --
 -- The admin can now edit the amounts of a direct settlement:
 -- 1. Choosing a match takes a lower amount for each account a customer is asked to pay.
@@ -166,7 +167,7 @@ BEGIN
   -- A retry of a saved command returns what was recorded and records nothing again.
   SELECT result INTO v_result FROM public.exchange_request_commands WHERE request_id=r.id AND command_key=p_command_key;
   IF FOUND THEN RETURN v_result; END IF;
-  SELECT x2.* INTO x FROM public.exchange_request_match_members x2 WHERE x2.request_id=r.id ORDER BY x2.prefunded LIMIT 1;
+  SELECT x2.* INTO x FROM public.exchange_request_match_members x2 JOIN public.exchange_request_matches m2 ON m2.id=x2.match_id WHERE x2.request_id=r.id AND m2.status='active' ORDER BY x2.prefunded LIMIT 1;
   SELECT * INTO m FROM public.exchange_request_matches WHERE id=x.match_id FOR UPDATE;
   IF NOT FOUND OR m.status<>'active' THEN RAISE EXCEPTION 'This request is not in an active direct settlement'; END IF;
   IF x.prefunded THEN RAISE EXCEPTION 'This customer''s payment is already confirmed'; END IF;

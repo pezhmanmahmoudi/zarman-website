@@ -68,6 +68,7 @@ const statuses: Record<string, string> = {
 
 const eventLabels: Record<string, string> = {
   reopened: "Request reopened for review",
+  approval_undone: "Payment approval withdrawn",
   await_funds: "Payment approved",
   admin_message: "Message from Zarman",
   customer_message: "Customer reply",
@@ -191,6 +192,7 @@ export function renderRequestNotification(
   if (heldFunds) action = "Your funds are received and under admin review. No action is needed from you.";
   if (snapshot.event_type === "submitted") action = refund ? "We are reviewing your refund request. You do not need to pay anything." : "Wait for approval. Bank details will appear on your request page once payment is approved.";
   if (snapshot.event_type === "await_funds") action = refund ? "You do not need to pay anything. Once the institution's money reaches Zarman, we will pay your recipient." : "After making the transfer, send your receipt on the request page.";
+  if (snapshot.event_type === "approval_undone") action = refund ? "We'll let you know once your refund request is approved again. You do not need to pay anything." : "Please don't make a payment for now. We'll let you know once your request is approved again.";
   if (snapshot.workflow_status === "ready") action = "Your funds are received. We are arranging settlement in the destination currency. No action is needed from you.";
   if (customerQuestion) action = "Reply on the request page.";
   const receipt = snapshot.event_type === "complete" ? snapshot.payload_snapshot?.receipt : null;

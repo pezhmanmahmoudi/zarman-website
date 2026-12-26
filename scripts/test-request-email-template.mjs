@@ -147,3 +147,10 @@ test("a refund paid by an institution never asks the customer for a payment or a
   const travel = templates.renderRequestNotification(delivery({ event_type: "await_funds", workflow_status: "awaiting_funds", payload_snapshot }), { ...settings, serviceKind: "travel" });
   assert.match(travel.text, /00123456/);
 });
+
+test("an undone approval tells the customer not to pay, without bank details", () => {
+  const mail = templates.renderRequestNotification(delivery({ event_type: "approval_undone", workflow_status: "under_review", payload_snapshot: {} }), settings);
+  assert.match(mail.subject, /Payment approval withdrawn/);
+  assert.match(mail.text, /Please don't make a payment for now\. We'll let you know once your request is approved again\./);
+  assert.doesNotMatch(mail.text, /Amount to transfer|BSB|IBAN/);
+});

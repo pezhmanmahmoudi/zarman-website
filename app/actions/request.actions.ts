@@ -451,9 +451,13 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     : admin && input.action === "finalize_funds" ? await db.rpc("finalize_exchange_request_funds", args)
     : admin && input.action === "correct_funds" ? await db.rpc("correct_exchange_request_funds", args)
     : admin && input.action === "reopen" ? await db.rpc("reopen_exchange_request", args)
+    : admin && input.action === "undo_approval" ? await db.rpc("undo_exchange_request_approval", args)
     : await db.rpc("transition_exchange_request", { ...args, p_action: input.action });
   if (admin && input.action === "reopen" && error?.code === "PGRST202") {
     throw new Error("The request was not reopened. The database update for reopening requests has not been installed yet.");
+  }
+  if (admin && input.action === "undo_approval" && error?.code === "PGRST202") {
+    throw new Error("The approval was not undone. Install migration 20261226_82_undo_request_approval first.");
   }
   if (admin && input.action === "finalize_funds" && ["PGRST202", "42703", "42P01", "42883"].includes(error?.code || "")) {
     // Missing prerequisites roll back the whole RPC; never suggest retrying a
@@ -638,7 +642,13 @@ type Db = ReturnType<typeof database>;
 function missingMatchSchema(error: { code?: string } | null) {
   return ["42P01", "PGRST205", "PGRST200", "42703", "PGRST202"].includes(error?.code || "");
 }
-type MatchMember = { match_id: string; request_id: string; role: "anchor" | "counterpart"; funded_at: string | null; prefunded?: boolean };
+type MatchMember = { match_id: string; request_id: string; role: "anchor" | "counterpart"; funded_at: string | null; prefunded?: boolean; released?: boolean };
+/**
+ * Whether a membership still uses that side of the request. A released match stops counting
+ * once migration 20261226_83 is installed (its `released` column is there); until then a
+ * released request is never offered again, as before.
+ */
+const stillUsed = (member: MatchMember & { status: string }) => member.status !== "released" || typeof member.released !== "boolean";
 /** The matches a request is in, the one with its own payment first. Null while the migration is missing. */
 async function matchMembers(db: Db, requestIds: string[]): Promise<Array<MatchMember & { status: string }> | null> {
   if (!requestIds.length) return [];
@@ -723,12 +733,13 @@ async function loadMatchView(db: Db, matchId: string): Promise<RequestMatchView>
 }
 type MatchCandidate = ExchangeRequest & { directPaid: number };
 /**
- * Leaves out requests whose paying or recipient side was used before, and adds what other
- * customers already pay to the recipients of the rest. `assumePaid` asks the same for a
- * customer whose payment we have not confirmed yet.
+ * Leaves out requests whose paying or recipient side is in a match, and adds what other
+ * customers already pay to the recipients of the rest. A released match no longer counts
+ * (migration 20261226_83). `assumePaid` asks the same for a customer whose payment we
+ * have not confirmed yet.
  */
 async function unusedRequests(db: Db, requests: ExchangeRequest[], bothSides: boolean, assumePaid = false): Promise<{ free: MatchCandidate[]; lockedCount: number }> {
-  const members = (await matchMembers(db, requests.map(request => request.id))) || [];
+  const members = ((await matchMembers(db, requests.map(request => request.id))) || []).filter(stillUsed);
   const reused = bothSides ? [...new Set(members.map(member => member.request_id))] : [];
   const legs = reused.length ? await db.from("exchange_request_match_legs").select("match_id,payee_request_id,amount").in("payee_request_id", reused) : { data: [], error: null };
   if (legs.error) throw legs.error;
@@ -788,7 +799,7 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
     if (!isUuid(requestId)) throw new Error("Request not found.");
     const db = database();
     const base: RequestMatchContext = { available: true, match: null, also: null, options: [], ineligible: null, waitMinutesLeft: 0, lockedCount: 0, possibleAnchors: [], toConfirm: [], directSettlementAccounts: { AUD: null, IRT: null }, amountsEditable: false };
-    const [requestRead, members, transit, prefundedColumn, payerColumn, amountsEditable] = await Promise.all([
+    const [requestRead, allMembers, transit, prefundedColumn, payerColumn, amountsEditable] = await Promise.all([
       db.from("exchange_requests").select(MATCH_REQUEST_COLUMNS).eq("id", requestId).single(),
       matchMembers(db, [requestId]),
       db.from("bank_accounts").select("id,currency").eq("direct_settlement", true),
@@ -797,7 +808,9 @@ export async function getRequestMatchContext(requestId: string): Promise<ActionR
       matchAmountsEditable(db),
     ]);
     if (requestRead.error || !requestRead.data) throw new Error("Request not found.");
-    if (!members || missingMatchSchema(transit.error)) return { ...base, available: false };
+    if (!allMembers || missingMatchSchema(transit.error)) return { ...base, available: false };
+    // A released match leaves the request as if it had never been matched: it can be offered again.
+    const members = allMembers.filter(stillUsed);
     if (transit.error) throw transit.error;
     for (const account of transit.data || []) if (account.currency === "AUD" || account.currency === "IRT") base.directSettlementAccounts[account.currency as "AUD" | "IRT"] = String(account.id);
     base.amountsEditable = amountsEditable;

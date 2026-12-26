@@ -12,6 +12,7 @@ import CtaPanel from "@/components/ui/CtaPanel/CtaPanel";
 import Frame from "@/components/ui/Frame/Frame";
 import shared from "@/components/ui/Section/Section.module.css";
 import faqStyles from "@/components/sections/FAQSection/FAQSection.module.css";
+import AskAssistant from "@/components/assistant/AskAssistant";
 import styles from "@/styles/RatesPage.module.css";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
@@ -316,6 +317,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
           <div className={faqStyles.layout}>
             <div className={faqStyles.header}>
               <h2 id="rates-faq" className={shared.title}>{isEn ? "Common questions about the AUD rate" : "سؤال‌های رایج دربارهٔ نرخ دلار استرالیا"}</h2>
+              <AskAssistant variant="faq" className={faqStyles.askWide} />
             </div>
             <div className={faqStyles.faqList}>
               {faqs.map((faq) => (
@@ -335,6 +337,7 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
                 )}
               </p>
             </div>
+            <AskAssistant variant="faq" className={faqStyles.askNarrow} />
           </div>
           <div className={styles.closing}>
             <CtaPanel

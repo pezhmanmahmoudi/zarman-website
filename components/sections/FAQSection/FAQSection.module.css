@@ -3,6 +3,13 @@
 
 .faqList { display: grid; gap: 10px; }
 
+/* The assistant's question box: under the heading on wide screens, after the questions on narrow ones. */
+.askNarrow { display: none; }
+@media (max-width: 1023px) {
+  .askWide { display: none; }
+  .askNarrow { display: block; }
+}
+
 /* White rows; the pointer tints one, the open one stands in the light of the silk. */
 .faqItem { border-radius: 24px; background: #ffffff; box-shadow: 0 0 0 1px rgba(11, 16, 32, 0.07); transition: box-shadow 0.3s ease; }
 .faqItem[open]:not([data-expanded="false"]) {

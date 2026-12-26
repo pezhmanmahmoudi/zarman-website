@@ -61,7 +61,7 @@ function loadBankAccounts() {
 }
 
 const commandLabels: Record<RequestCommand, [string, string]> = {
-  reopen: ["Reopen request", "بازگشایی درخواست"],
+  reopen: ["Reopen request", "بازگشایی درخواست"], undo_approval: ["Undo approval", "برگرداندن به قبل از تأیید"],
   review: ["Start review", "شروع بررسی"], request_info: ["Request information", "درخواست اطلاعات"], respond: ["Send response", "ارسال پاسخ"],
   await_funds: ["Approve request", "تأیید درخواست"], confirm_funds: ["Confirm funds received", "تأیید دریافت وجه"],
   correct_funds: ["Save correction & continue", "ثبت اصلاح و ادامه"],
@@ -90,6 +90,11 @@ function allowedCommands(request: ExchangeRequest, admin: boolean, hasPayments =
     if (getRequestJourney(request).readyForSettlement) commands.push("reconcile_complete");
     if (request.status === "processing") commands.push("record_uncertain_payout");
     if (["processing", "reconciliation"].includes(request.status)) commands.push("complete");
+    // Back to Request approval while the customer has neither paid nor sent a receipt.
+    if (request.payment_approved_at && !request.pricing_pending_acceptance && !request.evidence_submitted_at && !hasRefund && !hasPayments
+      && request.funding_status === "unpaid" && Number(request.funding_received) === 0 && !request.funds_confirmed_at && !request.ready_at && !request.handling_started_at
+      && ["unpaid", "not_applicable"].includes(request.priority_fee_status)
+      && ["submitted", "under_review", "action_required", "awaiting_funds"].includes(request.status)) commands.push("undo_approval");
     if (!isRequestTerminal(request.status) && !["processing", "reconciliation"].includes(request.status)) commands.push("reject");
     if (request.priority_fee_status === "refund_pending" || request.funding_status === "refund_pending") commands.push("confirm_refund");
   } else {
@@ -374,6 +379,8 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           setNotice(fa ? "مبالغ نهایی جایگزین شد. درخواست آمادهٔ تسویه است." : "Final amounts saved. Ready for destination settlement.");
         } else if (submittedAction === "reopen") {
           setNotice(fa ? "درخواست بازگشایی شد و آمادهٔ بررسی و تأیید است." : "Request reopened. Continue with review and approval.");
+        } else if (submittedAction === "undo_approval") {
+          setNotice(fa ? "تأیید برداشته شد و درخواست به مرحلهٔ تأیید برگشت." : "Approval undone. The request is back in Request approval.");
         } else setNotice(fa ? "تغییرات ثبت شد." : "Update saved.");
         if (admin && sendEmail) setNotice(saved => `${saved} ${fa ? "ارسال ایمیل در پس‌زمینه ادامه دارد؛ برای دیدن آخرین وضعیت در سابقه ایمیل، روی «به‌روزرسانی» بزنید." : "Email delivery continues in the background. Click Refresh to update its status in Activity & email history."}`);
         // The committed response already supplies the new version and next step.
@@ -406,7 +413,10 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const matched = admin && request ? activeMatchFor(matchContext, request.id) : null;
   // Another customer pays this recipient, so the money received can be neither re-entered nor returned.
   const matchedPrefunded = !!matched?.recipientMatched;
-  const commands = request ? allowedCommands(request, admin, payments.length > 0).filter(command => !(matchedPrefunded && ["finalize_funds", "reject"].includes(command))).filter(command => !(hasMismatchedDeposit && ["await_funds", "resume_funded_request"].includes(command)) && !(command === "cancel" && detail?.cancelLocked)) : [];
+  // Undoing an approval releases its direct settlement, which is possible only before anyone in it paid or was approved after this customer.
+  const matchMoved = !!matched?.active && !matched.match.parties.every(party => party.prefunded || (!party.fundedAt && (party.requestId === request?.id || !party.approved)));
+  const matchedWith = matched?.active ? matched.match.parties.filter(party => party.requestId !== request?.id).map(party => party.reference) : [];
+  const commands = request ? allowedCommands(request, admin, payments.length > 0).filter(command => !(matchedPrefunded && ["finalize_funds", "reject"].includes(command)) && !(matchMoved && command === "undo_approval")).filter(command => !(hasMismatchedDeposit && ["await_funds", "resume_funded_request"].includes(command)) && !(command === "cancel" && detail?.cancelLocked)) : [];
   const recommended = admin && request ? recommendedCommand(request, commands) : undefined;
   const selectedAction = commands.includes(action as RequestCommand) ? action : recommended || "";
   const currentAction = selectedAction === "confirm_funds" && hasMismatchedDeposit && !separateDeposit ? "" : selectedAction;
@@ -446,7 +456,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const journey = request ? getRequestJourney(request) : null;
   const milestones = request ? requestMilestones(request, detail?.events || []) : [];
   const eventSteps = requestEventSteps(detail?.events || []);
-  const messageRequired = ["request_info", "respond", "cancel", "reject", "reopen", "record_uncertain_payout"].includes(currentAction);
+  const messageRequired = ["request_info", "respond", "cancel", "reject", "reopen", "undo_approval", "record_uncertain_payout"].includes(currentAction);
   const accountsFor = (currency: "AUD" | "IRT") => sortBankAccountsByPriority(accounts
     .filter(account => account.currency.toUpperCase() === currency || (currency === "IRT" && account.currency.toLowerCase() === "toman"))
     .map(account => ({ ...account, currency })));
@@ -504,6 +514,9 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
         <div className={workspace.actionHeading}>{admin && <span className={workspace.kicker}>Next step</span>}<h2>{actionTitle}</h2></div>
         {currentAction === "reopen" && <p className={workspace.actionNote}>{fa ? "درخواست با همان مبالغ، نرخ و رسیدها به مرحلهٔ بررسی برمی‌گردد. سپس می‌توانید تأیید درخواست و بررسی پرداخت را ادامه دهید." : "Return this request to review with its existing amounts, rate and receipts. You can then continue approval and payment verification."}</p>}
         {currentAction === "await_funds" && admin && request.quote.service_kind === "refund" && <p className={workspace.actionNote}>The institution pays this refund to us, not the customer. Approve it when the money has reached our account, then verify the payment. The customer is not asked to pay.</p>}
+        {currentAction === "undo_approval" && <p className={workspace.actionNote}>{fa
+          ? `تأیید و مهلت پرداخت برداشته می‌شود و مشتری دیگر حساب واریز را نمی‌بیند. بعداً می‌توانید دوباره تأیید کنید؛ مهلت پرداخت از نو شروع می‌شود.${matchedWith.length ? ` تسویهٔ مستقیم با ${matchedWith.join("، ")} هم آزاد می‌شود. هنگام تأیید دوباره می‌توانید یک تسویهٔ مستقیم تازه انتخاب کنید یا حساب خود ما را.` : ""}`
+          : `The approval and its payment window are removed, and the customer no longer sees where to pay. You can approve the request again later, with a new payment window.${matchedWith.length ? ` The direct settlement with ${matchedWith.join(", ")} is released too. When you approve again, you can choose a new match or our account.` : ""}`}</p>}
         {currentAction === "await_funds" && admin && <MatchLoadNotice loading={matchLoading} error={matchError} onRetry={() => void reloadMatch()} />}
         {currentAction === "await_funds" && admin && <MatchChooser context={matchContext} request={request} value={selectedMatch} onChange={value => { if (value !== selectedMatch) setMatchAmounts({}); setMatchChoice(value); setConfirmed(false); }}
           amounts={matchAmounts} onAmounts={value => { setMatchAmounts(value); setConfirmed(false); }} disabled={busy} />}
@@ -562,12 +575,12 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
           <label className={styles.field}>Return reference *<input id="request-refund-reference" required value={refundReference} onChange={event => setRefundReference(event.target.value)} maxLength={200} {...fieldValidation("refund-reference")} /></label>
           {accountSelect("refund-account", "Account debited", refundAccount, setRefundAccount, request.quote.funding_currency)}
         </>}
-        {messageRequired && <label className={styles.field}>{currentAction === "reopen" ? (fa ? "دلیل بازگشایی (یادداشت داخلی)" : "Reason for reopening (internal note)") : currentAction === "record_uncertain_payout" ? "Internal reconciliation note" : admin ? "Message to customer" : (fa ? "دلیل" : "Reason")} *<textarea id="request-action-message" value={message} onChange={event => setMessage(event.target.value)} required minLength={3} maxLength={2000} rows={2} dir="auto" {...fieldValidation("action-message")} /></label>}
+        {messageRequired && <label className={styles.field}>{currentAction === "reopen" ? (fa ? "دلیل بازگشایی (یادداشت داخلی)" : "Reason for reopening (internal note)") : currentAction === "undo_approval" ? (fa ? "دلیل (یادداشت داخلی)" : "Reason (internal note)") : currentAction === "record_uncertain_payout" ? "Internal reconciliation note" : admin ? "Message to customer" : (fa ? "دلیل" : "Reason")} *<textarea id="request-action-message" value={message} onChange={event => setMessage(event.target.value)} required minLength={3} maxLength={2000} rows={2} dir="auto" {...fieldValidation("action-message")} /></label>}
         {admin && <label className={`${styles.checkbox} ${workspace.emailChoice}`}><input type="checkbox" checked={sendEmail} onChange={event => setSendEmail(event.target.checked)} /><Mail size={16} aria-hidden="true" /><span>{fa ? "ارسال ایمیل به مشتری" : "Send email to customer"}</span></label>}
         {matchedFunding ? <>
           <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required {...fieldValidation("confirmation")} /><span>{matchPaymentChecks(matched).payer} *</span></label>
           <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-arrival" type="checkbox" checked={arrivalConfirmed} onChange={event => setArrivalConfirmed(event.target.checked)} required {...fieldValidation("arrival")} /><span>{matchPaymentChecks(matched).arrival} *</span></label>
-        </> : <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required {...fieldValidation("confirmation")} /><span>{currentAction === "reopen" ? (fa ? "بازگشایی این درخواست با همان مبالغ و نرخ را برای ادامهٔ بررسی تأیید می‌کنم." : "I confirm reopening this request at its existing amounts and rate for further review.") : currentAction === "finalize_funds" ? (fa ? "پرداخت مشتری و مبالغ نهایی را بررسی و تأیید می‌کنم." : "I verified the customer payment and approve these final amounts.") : currentAction === "cancel" ? (fa ? "لغو را تأیید می‌کنم؛ بازپرداخت جداگانه پیگیری می‌شود." : "Confirm cancellation; any refund is tracked separately.") : currentAction === "confirm_funds" ? `I verified cleared funds in the bank account: the entered amount and ${currencyLabel(fundingCurrency)} currency.` : ["complete", "reconcile_complete"].includes(currentAction) ? "I verified the destination account, amount and successful settlement." : currentAction === "confirm_refund" ? "I verified the returned funds in the original currency." : (fa ? "اطلاعات را بررسی و تأیید می‌کنم." : "I checked and approve the request details.")} *</span></label>}
+        </> : <label className={`${styles.checkbox} ${workspace.confirmChoice}`}><input id="request-confirmation" type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} required {...fieldValidation("confirmation")} /><span>{currentAction === "reopen" ? (fa ? "بازگشایی این درخواست با همان مبالغ و نرخ را برای ادامهٔ بررسی تأیید می‌کنم." : "I confirm reopening this request at its existing amounts and rate for further review.") : currentAction === "undo_approval" ? (fa ? "مشتری هنوز پولی واریز نکرده است. تأیید این درخواست را برمی‌دارم." : "The customer has not paid. Undo this approval.") : currentAction === "finalize_funds" ? (fa ? "پرداخت مشتری و مبالغ نهایی را بررسی و تأیید می‌کنم." : "I verified the customer payment and approve these final amounts.") : currentAction === "cancel" ? (fa ? "لغو را تأیید می‌کنم؛ بازپرداخت جداگانه پیگیری می‌شود." : "Confirm cancellation; any refund is tracked separately.") : currentAction === "confirm_funds" ? `I verified cleared funds in the bank account: the entered amount and ${currencyLabel(fundingCurrency)} currency.` : ["complete", "reconcile_complete"].includes(currentAction) ? "I verified the destination account, amount and successful settlement." : currentAction === "confirm_refund" ? "I verified the returned funds in the original currency." : (fa ? "اطلاعات را بررسی و تأیید می‌کنم." : "I checked and approve the request details.")} *</span></label>}
         {validation && <p id="request-form-feedback" className={workspace.formFeedback} role="alert" tabIndex={-1}>{validation.message}</p>}
         <div className={styles.actions}><button className={["cancel", "reject"].includes(currentAction) ? styles.danger : styles.button} type="submit" disabled={busy || approvalBlocked || payoutBlocked}>{busy ? (fa ? "در حال ثبت…" : "Saving…") : selectedMatch !== null && currentAction === "await_funds" ? "Approve with match" : referenceRequired && fundingCurrency !== expectedCurrency ? "Record deposit for review" : actionLabel(currentAction)}</button>{(currentAction !== recommended || separateDeposit) && <button type="button" className={workspace.textButton} onClick={() => { setAction(""); setSeparateDeposit(false); setConfirmed(false); setValidation(null); }}>{fa ? "انصراف" : "Back"}</button>}</div>
       </fieldset>

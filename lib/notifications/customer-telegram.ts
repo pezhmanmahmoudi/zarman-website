@@ -84,6 +84,7 @@ type PreparedDelivery = {
 };
 const eventCopy: Record<string, [string, string]> = {
   reopened: ["Your transfer request has been reopened for review.", "درخواست انتقال شما برای بررسی دوباره بازگشایی شد."],
+  approval_undone: ["The approval of your transfer request was withdrawn. Please don't make a payment until we approve it again.", "تأیید درخواست انتقال شما لغو شد. تا تأیید دوباره، لطفاً واریزی انجام ندهید."],
   admin_message: ["You have a new message from the Zarman team.", "پیام جدیدی از تیم زرمان دارید."],
   review: ["Your transfer is being reviewed.", "درخواست انتقال شما در حال بررسی است."],
   await_funds: ["Your transfer is approved. Payment details are ready in your dashboard.", "درخواست شما تأیید شد. اطلاعات واریز در داشبورد آماده است."],
