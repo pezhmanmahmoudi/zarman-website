@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, RefreshCw, Search } from "lucide-react";
 import { listAdminRequests, listMyRequests } from "@/app/actions/request.actions";
 import type { ExchangeRequest } from "@/lib/requests/types";
-import { fundingLabel, payoutLabel, requestDate, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
+import { fundingLabel, requestDate, requestMoney, requestError, isRequestTerminal, type RequestLocale } from "./request-labels";
 import { getRequestJourney, requestStageLabel } from "@/lib/requests/journey";
 import { journeyPresentation } from "@/lib/dashboard/journey-presentation";
 import { DASHBOARD_AUTO_REFRESH_MS, dashboardRefreshDue } from "@/lib/dashboard/refresh-policy";
@@ -120,7 +120,7 @@ export function RequestList({ admin = false, locale = "en", embedded = false }: 
         const presentation = journeyPresentation(request, locale);
         return <Link className={`${styles.request} ${workspace.customerRequest}`} key={request.id} href={`/${locale}/dashboard/requests/${request.id}`}>
           <div><div className={styles.actions}><bdi className={styles.reference}>{request.reference_code}</bdi>{request.service_tier === "priority" && <span className={`${styles.badge} ${styles.priority}`}>{fa ? "اولویت‌دار" : "Priority"}</span>}</div>
-            <p className={workspace.transferAmount}><span><small>{fundingLabel(request.quote.service_kind, locale, fa ? "پرداخت شما" : "You send")}</small><bdi>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}</bdi></span><span><small>{payoutLabel(request.quote.service_kind, locale, fa ? "دریافتی گیرنده" : "Recipient gets", !!request.funds_confirmed_at)}</small><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></span></p>
+            <p className={workspace.transferAmount}><span><small>{fundingLabel(request.quote.service_kind, locale, fa ? "پرداخت شما" : "You send")}</small><bdi>{requestMoney(request.quote.funding_total, request.quote.funding_currency, locale)}</bdi></span><span><small>{fa ? "دریافتی گیرنده" : "Recipient gets"}</small><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></span></p>
             <time dir="ltr" className={styles.muted} dateTime={request.created_at}>{requestDate(request.created_at, locale)}</time>
           </div>
           <div className={workspace.customerRequestStatus}><span className={`${styles.badge} ${request.status === "completed" ? styles.success : ""}`}>{presentation.status}</span><span className={workspace.nextActor} data-actor={presentation.nextActor}>{fa ? "اقدام بعدی" : "Next actor"} · {presentation.actorLabel}</span>{getRequestJourney(request).customerActionRequired && <span className={workspace.attention}>{fa ? "پیام زرمان را ببینید" : "View Zarman’s message"}</span>}<span className={workspace.openRequest}>{fa ? "مشاهده درخواست" : "View request"}</span></div>

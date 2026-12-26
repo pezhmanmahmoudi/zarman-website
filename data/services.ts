@@ -269,7 +269,7 @@ ${feeRows(refund, [200, 1000, 2000, 10000], enRow)}
   <li><strong>Submit the request:</strong> start a new transfer in your dashboard, choose "Refund", select the payment that is coming back from the list of your earlier payments, and enter the amount.</li>
   <li><strong>Receive your money:</strong> you do not pay anything. Once the institution's money reaches Zarman, we take off the fee and pay the rest to your recipient's account in toman.</li>
 </ol>
-<p>The toman amount you see when you submit the request is an estimate at that day's rate. The final amount uses the rate on the day the institution's money reaches Zarman.</p>
+<p>What is left after the fee is converted at our AUD buying rate at the time you submit the request, and that rate does not change afterwards. You see the rate and the final amount in your quote before you submit.</p>
 
 <h2>When Does an Australian Institution Refund Tuition?</h2>
 <p>The institution decides on the refund and its amount, based on Australian law and your written agreement. If your student visa is refused before the course starts, the institution must refund the course fees, less ${en(5)}% of the fees or AUD ${en(500)}, whichever is lower. In that case it has four weeks from the date of the default to pay. If you withdraw for another reason, the refund follows your written agreement with the institution, and the four weeks start when it receives your written claim.</p>
@@ -537,7 +537,7 @@ ${feeRows(refund, [200, 1000, 2000, 10000], faRow)}
   <li><strong>ثبت درخواست:</strong> در داشبورد یک انتقال جدید بسازید، گزینهٔ «بازپرداخت (ریفاند)» را انتخاب کنید، پرداختی را که برمی‌گردد از فهرست پرداخت‌های قبلی خود انتخاب کنید و مبلغ آن را بنویسید.</li>
   <li><strong>دریافت مبلغ:</strong> شما مبلغی واریز نمی‌کنید. پس از آن‌که وجه مؤسسه به زرمان برسد، کارمزد را کم می‌کنیم و بقیه را به تومان به حساب گیرنده واریز می‌کنیم.</li>
 </ol>
-<p>مبلغ تومانی که هنگام ثبت درخواست می‌بینید با نرخ همان روز برآورد شده است. مبلغ نهایی با نرخ روزی حساب می‌شود که وجه مؤسسه به زرمان می‌رسد.</p>
+<p>مبلغ پس از کسر کارمزد با نرخ خرید دلار در زمان ثبت درخواست به تومان تبدیل می‌شود و این نرخ بعد از آن تغییر نمی‌کند. نرخ و مبلغ نهایی را پیش از ثبت درخواست در پیش‌فاکتور می‌بینید.</p>
 
 <h2>مؤسسه‌های استرالیایی در چه شرایطی شهریه را برمی‌گردانند؟</h2>
 <p>تصمیم دربارهٔ بازپرداخت و مبلغ آن با خود مؤسسه است و بر اساس قوانین استرالیا و قرارداد شما گرفته می‌شود. اگر ویزای دانشجویی شما پیش از شروع دوره رد شود، مؤسسه باید شهریه را پس از کسر ${fa(5)} درصد آن یا ${fa(500)} دلار، هرکدام که کمتر باشد، برگرداند و چهار هفته برای پرداخت فرصت دارد. اگر به دلیل دیگری انصراف دهید، مبلغ بازپرداخت به قرارداد شما با مؤسسه بستگی دارد و این چهار هفته از زمانی شروع می‌شود که مؤسسه درخواست کتبی شما را دریافت کند.</p>

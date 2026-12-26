@@ -1319,6 +1319,10 @@ test("a refund replaces the transfer fee with 3% up to 50 AUD and records the in
     const h = harness();
     assert.ok((await h.actions.createRequestQuote({ ...refund, ...patch })).error, JSON.stringify(patch)); assert.equal(h.state.inserts.length, 0);
   }
+  // Only the plain buy rate, whatever the customer's loyalty level.
+  const loyal = harness({ rate: { buy_aud: 180000, sell_aud: 184000, fee_threshold: 1000, applied_fee: 10 }, volume: [{ amount_aud: 70000 }] });
+  const quote = (await loyal.actions.createRequestQuote({ ...refund, rawAmount: 800 })).data.snapshot;
+  assert.deepEqual([quote.base_fee_aud, quote.applied_rate, quote.loyalty_rate_discount, quote.recipient_amount], [24, 180000, 0, 776 * 180000]);
   const plain = harness();
   assert.equal("service_kind" in (await plain.actions.createRequestQuote(input)).data.snapshot, false);
 });

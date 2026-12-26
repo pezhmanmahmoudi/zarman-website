@@ -152,12 +152,3 @@ export function feeLabel(kind: ServiceKind | null | undefined, locale: RequestLo
 export function fundingLabel(kind: ServiceKind | null | undefined, locale: RequestLocale, ordinary: string): string {
   return kind === "refund" ? (locale === "fa" ? "مبلغ بازپرداخت مؤسسه" : "Refund from the institution") : ordinary;
 }
-
-/** Until the institution's money arrives, what a refund pays out is an estimate at the day's rate. */
-export function payoutLabel(kind: ServiceKind | null | undefined, locale: RequestLocale, ordinary: string, received = false): string {
-  return kind === "refund" && !received ? (locale === "fa" ? "برآورد مبلغ دریافتی" : "Estimated payout") : ordinary;
-}
-export const REFUND_ESTIMATE_NOTE: [string, string] = [
-  "The Toman amount is an estimate at today's rate. The final amount uses the rate on the day the institution's money reaches Zarman.",
-  "مبلغ تومانی با نرخ امروز برآورد شده است. مبلغ نهایی با نرخ روزی حساب می‌شود که وجه مؤسسه به زرمان می‌رسد.",
-];

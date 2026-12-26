@@ -164,7 +164,7 @@ test("Toman entry reaches the final quote unchanged and the dashboard summary ad
     const h = dashboardHarness({ mocks: {
       "@/context/FinanceConfigContext": { useFinanceConfig: () => config },
       "@/components/requests/OnlineRequestSubmit": { OnlineRequestSubmit: Submit },
-      "./TransferRecipientPicker": { TransferRecipientPicker: Picker },
+      "./TransferRecipientPicker": { TransferRecipientPicker: Picker, EDUCATION_RECIPIENT_ID: "__edu_exam__" },
       "./DashboardLottieScene": { DashboardLottieScene: () => null },
       "./DashboardIdentityCard": { DashboardIdentityCard: () => null },
       "@/components/dashboard/RecipientModal": { RecipientModal: () => null },

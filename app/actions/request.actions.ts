@@ -127,7 +127,8 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
     };
     if (Object.values(config).some(value => !Number.isFinite(value) || value < 0) || config.discount_step_volume <= 0 || config.max_discount_percent > 1) throw new Error("Exchange fee configuration needs administrator review.");
     const volume = (volumeResult.data || []).reduce((total, row) => total + Number(row.amount_aud || 0), 0);
-    const loyalty = calcLoyaltyDiscount(volume, Math.abs(sell - buy), config);
+    // A refund is converted at the plain buy rate.
+    const loyalty = input.serviceKind === "refund" ? 0 : calcLoyaltyDiscount(volume, Math.abs(sell - buy), config);
     const baseRate = input.txType === "buy_aud" ? sell - loyalty : buy + loyalty;
     let appliedRate = baseRate, discount = 0;
     let promo: PromoCodeData | null = null;

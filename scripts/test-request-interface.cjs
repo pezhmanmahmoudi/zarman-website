@@ -2458,31 +2458,3 @@ test("undo approval in a direct settlement: it says the match is released, and i
   const paidAnchor = party({ requestId: "anchor", reference: "ZE11111", name: "Ali", role: "anchor", approved: true, fundedAt: "2026-09-13T00:30:00Z" });
   assert.equal(open(view(counterpart, paidAnchor)), null);
 });
-
-test("a refund is verified at the rate of the day it arrives: fee and payout follow what the admin enters, and stay editable", () => {
-  const refund = { ...request, payment_details: null, status: "awaiting_funds", funding_status: "unpaid", funding_received: 0, accounting_overrides: null,
-    quote: { ...request.quote, customer_request_type: "sell_aud", company_trade_type: "buy_aud", service_kind: "refund", refund_from: "Example University", raw_amount_aud: 2000, base_fee_aud: 50,
-      applied_rate: 110000, funding_total: 2000, funding_currency: "AUD", recipient_amount: 214500000, recipient_currency: "IRT", priority_fee_amount: 0 } };
-  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: refund, events: [], receipts: [], messages: [] }, 1: false } });
-  const props = { id: request.id, admin: true, locale: "en" };
-  let tree = h.rerender("RequestDetailView", props);
-  const value = id => requiredField(tree, id).props.value;
-  const enter = (id, text) => { requiredField(tree, id).props.onChange({ target: { value: text } }); tree = h.rerender("RequestDetailView", props); };
-  assert.match(markup(tree), /The customer saw an estimate/);
-  assert.equal(value("request-final-recipient"), "214,500,000");
-  enter("request-accounting-rate", "120000");
-  assert.equal(value("request-final-recipient"), "234,000,000"); // (2,000 - 50) x 120,000
-  enter("request-final-funding", "1000");
-  assert.equal(value("request-accounting-fee"), "30"); assert.equal(value("request-final-recipient"), "116,400,000");
-  enter("request-final-recipient", "116000000");
-  assert.equal(value("request-final-recipient"), "116,000,000");
-});
-
-test("a refund's payout is an estimate until the institution's money arrives, and has no express service", () => {
-  const { payoutLabel } = load("components/requests/request-labels.ts");
-  assert.equal(payoutLabel("refund", "en", "Recipient gets"), "Estimated payout"); assert.equal(payoutLabel("refund", "fa", "دریافتی گیرنده"), "برآورد مبلغ دریافتی");
-  assert.equal(payoutLabel("refund", "en", "Recipient gets", true), "Recipient gets"); assert.equal(payoutLabel("travel", "en", "Recipient gets"), "Recipient gets");
-  const summary = funds_confirmed_at => render("RequestTransactionSummary", { locale: "en", request: { ...request, funds_confirmed_at, quote: { ...request.quote, service_kind: "refund", refund_from: "Example University" } } });
-  assert.match(summary(null), /Estimated payout/); assert.match(summary(null), /rate on the day the institution/);
-  assert.doesNotMatch(summary("2026-12-26T00:00:00Z"), /Estimated payout|rate on the day/);
-});

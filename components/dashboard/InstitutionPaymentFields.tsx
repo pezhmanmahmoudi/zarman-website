@@ -27,7 +27,7 @@ type Props = {
 export function InstitutionPaymentFields({ institutionId, travel = false, paymentLink, companyName, username, password, locale, disabled, errors = {}, onInstitutionChange, onPaymentLinkChange, onCompanyNameChange, onUsernameChange, onPasswordChange }: Props) {
   const text = (en: string, fa: string) => locale === "fa" ? fa : en;
   const institution = paymentInstitution(institutionId);
-  return <fieldset className={styles.form} disabled={disabled}>
+  return <fieldset className={styles.form} data-first={travel || undefined} disabled={disabled}>
     <legend className={styles.heading}>{travel ? text("Booking details", "اطلاعات رزرو") : text("Payment details", "اطلاعات پرداخت")}</legend>
     {!travel && <fieldset className={styles.options} aria-invalid={!!errors.institution} aria-describedby={errors.institution ? "request-payment-institution-error" : undefined}>
       <legend className={styles.label}>{text("Choose a payment recipient", "انتخاب دریافت‌کنندهٔ پرداخت")}</legend>

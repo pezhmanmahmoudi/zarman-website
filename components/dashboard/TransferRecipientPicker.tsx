@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Landmark, Plus, Search, X } from "lucide-react";
+import { Check, GraduationCap, Landmark, Plus, Search, X } from "lucide-react";
 import type { Recipient, RecipientDirection } from "@/app/[locale]/dashboard/dashboard.types";
 import { DashboardInitials } from "./DashboardInitials";
 import { DashboardButton } from "./dashboard-ui";
 import { dashboardNumber, normaliseAmountDigits } from "@/lib/dashboard/numbers";
 import styles from "@/styles/dashboard/TransferRecipientPicker.module.css";
 
+export const EDUCATION_RECIPIENT_ID = "__edu_exam__";
 type Props = {
   recipients: Recipient[];
   direction: RecipientDirection;
@@ -15,6 +16,8 @@ type Props = {
   locale: string;
   status: "loading" | "ready" | "error";
   disabled?: boolean;
+  /** A refund is paid to a person's account, never to an institution. */
+  accountsOnly?: boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
   onAddSelf: () => void;
@@ -26,7 +29,7 @@ const normalize = (value: string) => normaliseAmountDigits(value.normalize("NFKC
 const displayName = (recipient: Recipient) => recipient.account_name || recipient.full_name || recipient.label;
 export const accountTail = (recipient: Recipient) => (recipient.direction === "aud" ? recipient.account_number : recipient.shaba_number || recipient.irt_account_number || recipient.card_number)?.replace(/\s|-/g, "").slice(-4) || "";
 
-export function TransferRecipientPicker({ recipients, direction, selectedId, locale, status, disabled = false, onSelect, onAdd, onAddSelf, onRetry }: Props) {
+export function TransferRecipientPicker({ recipients, direction, selectedId, locale, status, disabled = false, accountsOnly = false, onSelect, onAdd, onAddSelf, onRetry }: Props) {
   const [query, setQuery] = useState("");
   const fa = locale === "fa";
   const text = (en: string, persian: string) => fa ? persian : en;
@@ -51,7 +54,7 @@ export function TransferRecipientPicker({ recipients, direction, selectedId, loc
       </div>}
       <div className={styles.addActions}>
         <DashboardButton asChild className={styles.addRecipient}><button type="button" onClick={onAdd}><Plus size={18} aria-hidden="true"/>{text("Add recipient", "افزودن گیرنده")}</button></DashboardButton>
-        <button type="button" className={styles.addSelf} onClick={onAddSelf} aria-label={direction === "aud" ? text("Add my own account in Australia", "افزودن حساب شخصی من در استرالیا") : text("Add my own account in Iran", "افزودن حساب شخصی من در ایران")}><Landmark size={18} aria-hidden="true"/>{text("My own account", "حساب شخصی من")}</button>
+        <button type="button" className={styles.addSelf} onClick={onAddSelf}><Landmark size={18} aria-hidden="true"/><span className={styles.addSelfCopy}><span>{text("My own account", "حساب شخصی من")}</span> <span className={styles.addSelfCountry}>{direction === "aud" ? text("in Australia", "در استرالیا") : text("in Iran", "در ایران")}</span></span></button>
       </div>
     </div>
 
@@ -75,5 +78,17 @@ export function TransferRecipientPicker({ recipients, direction, selectedId, loc
               })}</div>}
             {selectedAccount && !matches.some(recipient => recipient.id === selectedId) && <p className={styles.message} role="status">{text("Selected recipient:", "گیرندهٔ انتخاب‌شده:")} <bdi data-private-value>{displayName(selectedAccount)}</bdi></p>}
           </>}
+
+    {!accountsOnly && <div className={styles.other}>
+      <p className={styles.otherTitle}>{text("Other ways to send", "روش‌های دیگر انتقال")}</p>
+      <div className={styles.otherGrid}>
+      <label className={`${styles.row} ${styles.compact} ${styles.education}`} data-selected={selectedId === EDUCATION_RECIPIENT_ID}>
+        <input className={styles.choiceInput} type="radio" name="transfer-recipient" value={EDUCATION_RECIPIENT_ID} checked={selectedId === EDUCATION_RECIPIENT_ID} onChange={() => onSelect(EDUCATION_RECIPIENT_ID)}/>
+        <span className={styles.specialIcon}><GraduationCap size={21} aria-hidden="true"/></span>
+        <span className={styles.details}><span className={styles.name}>{text("University & institution", "دانشگاه و مؤسسه")}</span><span className={styles.alias}>{text("Pay tuition, exams or an invoice", "پرداخت شهریه، آزمون یا صورتحساب")}</span></span>
+        <span className={styles.radio} data-selected={selectedId === EDUCATION_RECIPIENT_ID} aria-hidden="true">{selectedId === EDUCATION_RECIPIENT_ID && <Check size={14} strokeWidth={3}/>}</span>
+      </label>
+      </div>
+    </div>}
   </fieldset>;
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { calcEquivalentTomanForRequestType, toCompanyTradeType } from "@/lib/pricing";
-import { SERVICE_FEES, serviceFeeAud } from "@/lib/service-fees";
+import { toCompanyTradeType } from "@/lib/pricing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -447,16 +446,11 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
   const outstandingFunding = request ? Math.max(0, Number(request.quote.funding_total) - Number(request.funding_received)) : 0;
   const receivedAmountValue = receivedAmount ?? (fundingCurrency === expectedCurrency && outstandingFunding > 0 ? (expectedCurrency === "AUD" ? outstandingFunding.toFixed(2) : String(Math.round(outstandingFunding))) : "");
   const showAccountingTerms = admin && fundingCurrency === expectedCurrency;
+  const accountingFeeValue = accountingFee ?? String(Number(request?.accounting_overrides?.base_fee_aud ?? request?.quote.base_fee_aud ?? 0));
   const accountingRateValue = accountingRate ?? String(Number(request?.accounting_overrides?.applied_rate ?? request?.quote.applied_rate ?? 0));
   const activePayments = payments.filter(payment => !payment.excluded);
   const finalFundingValue = receivedAmount ?? String(Number(activePayments.length === 1 && activePayments[0].currency === expectedCurrency ? activePayments[0].amount : request?.quote.funding_total ?? 0));
-  // A refund is paid at the rate of the day it arrives: its fee follows the amount received, and the payout follows both.
-  const refundReceived = request?.quote.service_kind === "refund" && currentAction === "finalize_funds" ? Number(finalFundingValue) : null;
-  const accountingFeeValue = accountingFee ?? String(request?.accounting_overrides?.base_fee_aud == null && refundReceived !== null && refundReceived !== Number(request?.quote.funding_total)
-    ? serviceFeeAud(refundReceived, SERVICE_FEES.refund) : Number(request?.accounting_overrides?.base_fee_aud ?? request?.quote.base_fee_aud ?? 0));
-  const refundPayout = refundReceived !== null && (receivedAmount ?? accountingFee ?? accountingRate) !== null
-    ? calcEquivalentTomanForRequestType(refundReceived, Number(accountingRateValue), Number(accountingFeeValue), "sell_aud") : null;
-  const finalRecipientValue = finalRecipient ?? String(refundPayout ?? Number(request?.quote.recipient_amount ?? 0));
+  const finalRecipientValue = finalRecipient ?? String(Number(request?.quote.recipient_amount ?? 0));
   const fundingAccountValue = fundingAccount || payments.find(payment => !payment.excluded && payment.currency === expectedCurrency)?.account_id || "";
   const activeRefundKind = refundKind === "priority" && request?.priority_fee_status !== "refund_pending" ? "principal" : refundKind;
   const journey = request ? getRequestJourney(request) : null;
@@ -519,7 +513,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       <fieldset disabled={busy} className={workspace.fieldset}>
         <div className={workspace.actionHeading}>{admin && <span className={workspace.kicker}>Next step</span>}<h2>{actionTitle}</h2></div>
         {currentAction === "reopen" && <p className={workspace.actionNote}>{fa ? "درخواست با همان مبالغ، نرخ و رسیدها به مرحلهٔ بررسی برمی‌گردد. سپس می‌توانید تأیید درخواست و بررسی پرداخت را ادامه دهید." : "Return this request to review with its existing amounts, rate and receipts. You can then continue approval and payment verification."}</p>}
-        {currentAction === "await_funds" && admin && request.quote.service_kind === "refund" && <p className={workspace.actionNote}>The institution pays this refund to us, not the customer. Approve it when the money has reached our account, then verify the payment at that day&apos;s rate. The customer is not asked to pay.</p>}
+        {currentAction === "await_funds" && admin && request.quote.service_kind === "refund" && <p className={workspace.actionNote}>The institution pays this refund to us, not the customer. Approve it when the money has reached our account, then verify the payment. The customer is not asked to pay.</p>}
         {currentAction === "undo_approval" && <p className={workspace.actionNote}>{fa
           ? `تأیید و مهلت پرداخت برداشته می‌شود و مشتری دیگر حساب واریز را نمی‌بیند. بعداً می‌توانید دوباره تأیید کنید؛ مهلت پرداخت از نو شروع می‌شود.${matchedWith.length ? ` تسویهٔ مستقیم با ${matchedWith.join("، ")} هم آزاد می‌شود. هنگام تأیید دوباره می‌توانید یک تسویهٔ مستقیم تازه انتخاب کنید یا حساب خود ما را.` : ""}`
           : `The approval and its payment window are removed, and the customer no longer sees where to pay. You can approve the request again later, with a new payment window.${matchedWith.length ? ` The direct settlement with ${matchedWith.join(", ")} is released too. When you approve again, you can choose a new match or our account.` : ""}`}</p>}
@@ -552,8 +546,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
             <label className={styles.field}>{fa ? "کارمزد" : "Transfer fee"} (AUD)<input id="request-accounting-fee" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingFeeValue, locale)} onChange={event => { setAccountingFee(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-fee")} /></label>
             <label className={styles.field}>{fa ? "نرخ تبدیل (تومان)" : "Exchange rate (Toman)"}<input id="request-accounting-rate" type="text" inputMode="decimal" dir="ltr" value={localiseAmountDraft(accountingRateValue, locale)} onChange={event => { setAccountingRate(normaliseAmountDigits(event.target.value)); setConfirmed(false); }} {...fieldValidation("accounting-rate")} /></label>
           </div>
-          {request.quote.service_kind === "refund" ? <p className={workspace.fieldHint}>The customer saw an estimate. Enter the amount that arrived and today&apos;s rate; the fee and the recipient amount are worked out from them, and you can still change both.</p>
-            : <p className={workspace.fieldHint}>{fa ? "مبالغ واردشده جایگزین اعداد قبلی می‌شوند. نرخ و کارمزد برای ثبت حسابداری استفاده می‌شوند و مبلغ دریافتی یا پرداختی را خودکار تغییر نمی‌دهند." : "Your amounts replace the previous values. Rate and fee update the accounting record without automatically changing either amount."}</p>}
+          <p className={workspace.fieldHint}>{fa ? "مبالغ واردشده جایگزین اعداد قبلی می‌شوند. نرخ و کارمزد برای ثبت حسابداری استفاده می‌شوند و مبلغ دریافتی یا پرداختی را خودکار تغییر نمی‌دهند." : "Your amounts replace the previous values. Rate and fee update the accounting record without automatically changing either amount."}</p>
           {accountSelect("funding-account", (fa ? "حساب دریافت‌کننده" : "Account credited") + " (" + currencyLabel(expectedCurrency) + ")", fundingAccountValue, value => { setFundingAccount(value); setConfirmed(false); }, expectedCurrency)}
         </>}
         {referenceRequired && <div className={workspace.paymentDirection}><div><span>Incoming from customer</span><strong><bdi>{requestMoney(request.quote.funding_total, expectedCurrency, locale)}</bdi></strong></div><div><span>Outgoing to recipient</span><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></div></div>}
@@ -665,7 +658,7 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
             <MatchPayoutBadge context={matchContext} request={request} />
             {directPayout
               ? <div className={workspace.payoutAmount}><div><span>{directPayout.toSend > 0 ? "We send only the rest" : "Nothing for us to send"}</span><strong><bdi>{requestMoney(directPayout.toSend, request.quote.recipient_currency, locale)}</bdi></strong></div>{directPayout.toSend > 0 && <AdminCopyButton value={request.quote.recipient_currency === "AUD" ? directPayout.toSend.toFixed(2) : String(Math.round(directPayout.toSend))} label="amount to send" />}</div>
-              : <div className={workspace.payoutAmount}><div><span>{request.quote.service_kind === "refund" && !request.funds_confirmed_at ? "Estimate, set when the money arrives" : "Amount to send"}</span><strong><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></strong></div><AdminCopyButton value={payoutAmount} label="amount to send" /></div>}
+              : <div className={workspace.payoutAmount}><div><span>Amount to send</span><strong><bdi>{requestMoney(request.quote.recipient_amount, request.quote.recipient_currency, locale)}</bdi></strong></div><AdminCopyButton value={payoutAmount} label="amount to send" /></div>}
             <dl className={workspace.copyList}>
               <AdminCopyRow label={request.quote.institution_name ? "Institution" : "Recipient name"} value={recipientName} />
               {snapshotText("bank_name") && <AdminCopyRow label="Bank" value={snapshotText("bank_name")} copy={false} />}
