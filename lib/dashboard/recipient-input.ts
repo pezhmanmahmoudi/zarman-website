@@ -81,6 +81,23 @@ export function normalizeRecipientDigits(value: string): string {
   );
 }
 
+/**
+ * Phone numbers filled from iPhone contacts or copied from WhatsApp carry invisible direction
+ * marks and non-breaking spaces (e.g. "\u202a+98\u00a0915…\u202c"); they look like ordinary
+ * spaces to the customer, so turn them into plain characters before validating and saving.
+ */
+export function normalizeRecipientPhone(value: string): string {
+  return normalizeRecipientDigits(value)
+    .replace(/[\u00ad\u061c\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g, "")
+    .replace(/[\uff10-\uff19]/g, digit => String(digit.charCodeAt(0) - 0xff10))
+    .replace(/[\uff0b\u2795]/g, "+")
+    .replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, "-")
+    .replace(/[\uff08]/g, "(")
+    .replace(/[\uff09]/g, ")")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function isValidIranianShaba(value: string): boolean {
   const normalized = normalizeRecipientDigits(value).replace(/\s+/g, "").toUpperCase();
   if (!/^IR\d{24}$/.test(normalized)) return false;
@@ -125,6 +142,10 @@ export function normalizeRecipientInput(input: unknown): RecipientInputResult {
     data[key] = value.trim();
   }
 
+  // Before the required check, so a phone made only of invisible marks counts as empty.
+  for (const key of ["recipient_phone", "irt_phone"] as const) {
+    if (typeof data[key] === "string") data[key] = normalizeRecipientPhone(data[key]);
+  }
   data.direction = source.direction;
   const required = source.direction === "aud" ? audRequired : irtRequired;
   for (const key of required) {
@@ -140,9 +161,6 @@ export function normalizeRecipientInput(input: unknown): RecipientInputResult {
   // Other punctuation remains invalid; the UI may explicitly format BSB input.
   for (const key of ["bsb", "account_number", "card_number", "shaba_number", "residential_postcode", "irt_postcode"] as const) {
     if (typeof data[key] === "string") data[key] = normalizeRecipientDigits(data[key]).replace(/\s+/g, "");
-  }
-  for (const key of ["recipient_phone", "irt_phone"] as const) {
-    if (typeof data[key] === "string") data[key] = normalizeRecipientDigits(data[key]);
   }
   const validate = (key: string, pattern: RegExp, message: string) => {
     if (isPresent(data[key]) && !pattern.test(data[key])) fail(key, message);

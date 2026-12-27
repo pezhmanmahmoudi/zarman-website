@@ -153,6 +153,24 @@ test("Persian and Arabic banking digits normalize as strings while leading zeros
   assert.ok(normalize({ ...aud, account_number: "1e6" }).fieldErrors.account_number);
 });
 
+test("phone numbers filled from iPhone contacts or copied from WhatsApp save with plain spaces", () => {
+  const { normalizeRecipientInput: normalize } = dashboardHarness().load("lib/dashboard/recipient-input.ts");
+  for (const phone of [
+    "+98\u00a0915\u00a0920\u00a01132", // iPhone contact AutoFill: non-breaking spaces
+    "\u202a+98 915 920 1132\u202c", // WhatsApp copy: direction marks around the number
+    "\u200e+98\u202f915\u202f920\u202f1132", // left-to-right mark and narrow spaces
+    "\uff0b\uff19\uff18 915\u2011920\u20111132", // full-width plus and digits, non-breaking hyphens
+  ]) {
+    const result = normalize({ ...irt, irt_phone: phone });
+    assert.equal(result.error, undefined, JSON.stringify(phone));
+    assert.match(result.data.irt_phone, /^\+98[ -]915[ -]920[ -]1132$/);
+  }
+  assert.equal(normalize({ ...aud, recipient_phone: "+61\u00a0412\u00a0345\u00a0678" }).data.recipient_phone, "+61 412 345 678");
+  assert.equal(normalize({ ...irt, irt_phone: "+98 915 920 1132" }).data.irt_phone, "+98 915 920 1132");
+  assert.equal(normalize({ ...irt, irt_phone: "\u202a\u202c" }).fieldErrors.irt_phone, "This field is required.");
+  assert.ok(normalize({ ...irt, irt_phone: "0915 abc 1132" }).fieldErrors.irt_phone);
+});
+
 test("sanctioned banks are rejected by their Shaba bank code while other banks still save", () => {
   const { normalizeRecipientInput: normalize } = dashboardHarness().load("lib/dashboard/recipient-input.ts");
   // Checksum-valid Shabas for Saderat, Sepah, Mehr Iran and Ansar.
