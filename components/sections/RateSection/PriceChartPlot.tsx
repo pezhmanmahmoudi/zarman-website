@@ -15,11 +15,12 @@ import {
 } from "recharts";
 import { formatLocalizedNumber } from "@/lib/numbers";
 import styles from "./PriceChart.module.css";
-import type { PreparedChartPoint, Timeframe } from "./PriceChart";
+import type { ChartRate, PreparedChartPoint, Timeframe } from "./PriceChart";
 
 type CustomTooltipProps = {
   active?: boolean;
   payload?: Array<{ payload: PreparedChartPoint }>;
+  rate: ChartRate;
   isEn: boolean;
 };
 
@@ -47,13 +48,13 @@ function formatPrice(num: number, isEn: boolean) {
   return formatLocalizedNumber(Number(num), isEn ? "en" : "fa");
 }
 
-const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, isEn }) => {
+const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, rate, isEn }) => {
   if (active && payload && payload.length > 0) {
     const data = payload[0].payload;
     return (
       <div className={styles.tooltip}>
         <div className={styles.tooltipRow}>
-          <span className={styles.tooltipLabel}>{isEn ? "Sell Rate" : "نرخ فروش"}</span>
+          <span className={styles.tooltipLabel}>{rate === "buy_aud" ? (isEn ? "Buy Rate" : "نرخ خرید") : (isEn ? "Sell Rate" : "نرخ فروش")}</span>
           <span className={styles.tooltipDate}>
             {formatDateForTooltip(data.date)}
           </span>
@@ -71,11 +72,13 @@ const CustomTooltip: React.FC<CustomTooltipProps> = ({ active, payload, isEn }) 
 export default function PriceChartPlot({
   data: chartData,
   yAxis: yAxisConfig,
+  rate,
   timeframe,
   isEn,
 }: {
   data: PreparedChartPoint[];
   yAxis: { min: number; max: number; ticks: number[] };
+  rate: ChartRate;
   timeframe: Timeframe;
   isEn: boolean;
 }) {
@@ -133,7 +136,7 @@ export default function PriceChartPlot({
               />
 
               <Tooltip
-                content={<CustomTooltip isEn={isEn} />}
+                content={<CustomTooltip rate={rate} isEn={isEn} />}
                 cursor={{
                   stroke: "rgba(11, 16, 32, 0.24)",
                   strokeWidth: 1,

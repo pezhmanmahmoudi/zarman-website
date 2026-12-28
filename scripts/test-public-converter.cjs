@@ -16,6 +16,9 @@ let stateIndex = 0;
 let currentRates = { buyAUD: 50000, sellAUD: 50000 };
 let config = { fee_threshold: 1000, applied_fee: 30 };
 let routePolicy = null;
+// The section above the calculator hears about every change of direction, for the price chart.
+let directions = [];
+const converterProps = { onDirectionChange: value => directions.push(value) };
 
 function compile(file, localRequire) {
   const source = fs.readFileSync(path.join(projectRoot, file), "utf8");
@@ -97,7 +100,7 @@ function findInput(element, side = "send") {
 function enterAmount(previous, entered, direction = "AUD", side = "send") {
   stateIndex = 0;
   stateValues = [previous, direction, side];
-  const input = findInput(Converter(), side);
+  const input = findInput(Converter(converterProps), side);
   assert.ok(input, "The editable amount input exists");
   input.props.onChange({ target: { value: entered } });
   return stateValues[0];
@@ -177,7 +180,7 @@ assert.equal(render("۱۰۰۰٫۰۰", "AUD").amount, 50000000);
 assertions += 5;
 
 // Edit the actual lower field and verify the locked target, fees and request handoff.
-function currentTree() { stateIndex = 0; return Converter(); }
+function currentTree() { stateIndex = 0; return Converter(converterProps); }
 function valueOf(side) { return findInput(currentTree(), side).props.value; }
 function rawValue(side) { return Number(numbers.normaliseAmountDigits(valueOf(side))); }
 function changeAmount(side, value) { findInput(currentTree(), side).props.onChange({ target: { value } }); }
@@ -244,10 +247,12 @@ for (locale of ["fa", "en"]) {
     assert.equal(url.searchParams.get("requestDirection"), "sell_aud");
   } finally { global.window = previousWindow; }
   const selector = findElement(currentTree(), node => node.props?.labeledOptions && !node.props.disabled);
+  directions = [];
   selector.props.onChange("IRT");
+  assert.deepEqual(directions, ["buy_aud"]);
   assert.equal(valueOf("send"), locale === "fa" ? "۳۶" : "36");
   assert.equal(stateValues[2], "send");
-  assertions += 7;
+  assertions += 8;
 
   // Impossible fee-boundary targets and missing rates cannot submit a misleading estimate.
   currentRates = { buyAUD: 50000, sellAUD: 60000 };
@@ -279,8 +284,10 @@ for (locale of ["fa", "en"]) {
   assert.ok(closed.html.includes(locale === "fa" ? "از ۱۰۰ تا ۲۰٬۰۰۰ دلار استرالیا در هر انتقال" : "AUD 100 to 20,000 per transfer"));
   // The route cards switch direction.
   stateValues = ["3000", "IRT", "send"];
+  directions = [];
   findElement(currentTree(), node => node.props?.["aria-pressed"] === false).props.onClick();
   assert.equal(stateValues[1], "AUD");
+  assert.deepEqual(directions, ["sell_aud"]);
   // Open route, inside limits: the request button works.
   stateValues = ["3000", "AUD", "send"]; assert.equal(ctaDisabled(), false);
   // Above the maximum and below the minimum.
@@ -289,10 +296,39 @@ for (locale of ["fa", "en"]) {
   stateValues = ["25000", "AUD", "send"]; assert.equal(ctaDisabled(), true);
   const below = render(50, "AUD");
   assert.ok(below.html.includes(locale === "fa" ? "حداقل مبلغ هر انتقال از استرالیا به ایران" : "The minimum for one Australia to Iran transfer is AUD 100"));
-  assertions += 11;
+  assertions += 12;
 }
 routePolicy = null;
 assert.ok(!render(3000, "IRT").html.includes("converter-route-problem"));
 assertions++;
+
+// The price chart draws the rate of the chosen direction: AUD bought for Iran, AUD sold for Australia.
+const history = [["2026-12-27", 183000, 190000], ["2026-12-26", 183500, 191000]].map(([date, buy_aud, sell_aud], id) => ({ id, date, created_at: null, buy_aud, sell_aud, mid_aud: 0 }));
+const css = { default: new Proxy({}, { get: (_, key) => String(key) }), __esModule: true };
+let plotted;
+const PriceChart = compile("components/sections/RateSection/PriceChart.tsx", id => {
+  if (id === "next/navigation") return { useParams: () => ({ locale }) };
+  if (id === "@/context/RateContext") return { useRates: () => ({ chartDataDaily: history, isLoading: false }) };
+  if (id === "./PriceChartLazyPlot") return { __esModule: true, default: props => { plotted = props; return null; } };
+  return id.endsWith(".css") ? css : require(id);
+}).default;
+let startDirection;
+const RateSection = compile("components/sections/RateSection/RateSection.tsx", id => {
+  if (id === "react") return { ...React, useState: initial => [startDirection ?? initial, () => {}] };
+  if (id === "next/navigation") return { useParams: () => ({ locale }) };
+  if (id === "./PriceChart") return { __esModule: true, default: PriceChart };
+  if (id === "./ConverterFa" || id.endsWith("/Frame")) return { __esModule: true, default: () => null };
+  return id.endsWith(".css") ? css : require(id);
+}).default;
+for (locale of ["fa", "en"]) {
+  for (const [chosen, rate, values] of [[undefined, "buy_aud", [183500, 183000]], ["sell_aud", "buy_aud", [183500, 183000]], ["buy_aud", "sell_aud", [191000, 190000]]]) {
+    startDirection = chosen;
+    renderToStaticMarkup(React.createElement(RateSection));
+    assert.equal(plotted.rate, rate);
+    assert.deepEqual(plotted.data.map(point => point.value), values);
+    assert.ok(plotted.yAxis.min < Math.min(...values) && plotted.yAxis.max > Math.max(...values));
+    assertions += 3;
+  }
+}
 
 console.log(`${assertions} public converter SSR assertions passed.`);
