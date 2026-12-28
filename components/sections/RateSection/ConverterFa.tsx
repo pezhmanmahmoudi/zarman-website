@@ -122,11 +122,14 @@ export default function ConverterFa({ onDirectionChange }: Props) {
 
   const handleCurrencyChange = (value: string) => {
     const currency = value as Currency;
-    const sendAmount = inputSide === "send" ? amountNum : estimate?.fundingTotal ?? 0;
+    if (currency === from) return;
+    // The AUD amount stays the same and moves to the other field; the Toman side is calculated again.
+    const typedInAud = (inputSide === "send" ? from : to) === "AUD";
+    const audAmount = typedInAud ? amountNum : estimate?.rawAmountAud ?? 0;
     setFrom(currency);
     onDirectionChange?.(currency === "AUD" ? "sell_aud" : "buy_aud");
-    setInputSide("send");
-    setAmountText(sendAmount > 0 ? formatNumberByLocale(sendAmount, isEn, currency === "IRT") : "");
+    setInputSide(currency === "AUD" ? "send" : "receive");
+    setAmountText(audAmount > 0 ? formatNumberByLocale(audAmount, isEn) : "");
   };
 
   const continueOnline = () => {

@@ -250,9 +250,33 @@ for (locale of ["fa", "en"]) {
   directions = [];
   selector.props.onChange("IRT");
   assert.deepEqual(directions, ["buy_aud"]);
-  assert.equal(valueOf("send"), locale === "fa" ? "۳۶" : "36");
-  assert.equal(stateValues[2], "send");
+  assert.equal(valueOf("receive"), locale === "fa" ? "۳۵.۷۵" : "35.75");
+  assert.equal(stateValues[2], "receive");
   assertions += 8;
+
+  // Turning the route round keeps the AUD amount and always leaves a valid estimate.
+  const selectFrom = value => findElement(currentTree(), node => node.props?.labeledOptions && !node.props.disabled).props.onChange(value);
+  currentRates = { buyAUD: 183000, sellAUD: 188000 };
+  stateValues = [locale === "fa" ? "۳٬۰۰۰" : "3,000", "AUD", "send"];
+  directions = [];
+  selectFrom("IRT");
+  assert.equal(rawValue("receive"), 3000);
+  assert.equal(rawValue("send"), 564000000);
+  assert.equal(findElement(currentTree(), node => node.props?.id === "converter-amount-error"), null);
+  selectFrom("AUD");
+  assert.equal(rawValue("send"), 3000);
+  assert.equal(rawValue("receive"), 549000000);
+  selectFrom("AUD");
+  assert.deepEqual(directions, ["buy_aud", "sell_aud"]);
+  // A Toman budget keeps the AUD it is worth; an empty field stays empty.
+  stateValues = ["564000000", "IRT", "send"];
+  selectFrom("AUD");
+  assert.equal(rawValue("send"), 3000);
+  stateValues = ["", "AUD", "send"];
+  selectFrom("IRT");
+  assert.equal(valueOf("send"), "");
+  assert.equal(valueOf("receive"), "");
+  assertions += 9;
 
   // Impossible fee-boundary targets and missing rates cannot submit a misleading estimate.
   currentRates = { buyAUD: 50000, sellAUD: 60000 };
