@@ -1,4 +1,5 @@
 import { australianStreetAddressError, isAustraliaCountry } from "@/lib/address/street-address";
+import { cleanPastedText, cleanPhoneNumber, latinDigits } from "@/lib/pasted-text";
 import type { Recipient, RecipientRelationship } from "@/app/[locale]/dashboard/dashboard.types";
 
 type RecipientInput = Omit<Recipient, "id" | "user_id" | "created_at">;
@@ -76,9 +77,7 @@ function isPresent(value: string | null | undefined): value is string {
 
 /** Keep identifiers as strings so translated numerals never lose leading zeroes. */
 export function normalizeRecipientDigits(value: string): string {
-  return value.replace(/[\u06f0-\u06f9\u0660-\u0669]/g, digit =>
-    String(digit.charCodeAt(0) - (digit.charCodeAt(0) >= 0x06f0 ? 0x06f0 : 0x0660)),
-  );
+  return latinDigits(value);
 }
 
 export function isValidIranianShaba(value: string): boolean {
@@ -117,12 +116,14 @@ export function normalizeRecipientInput(input: unknown): RecipientInputResult {
       fail(key, "Invalid recipient details.");
       continue;
     }
+    // Marks no one sees, copied along with a name or number, are not part of it.
+    const cleaned = cleanPastedText(value).trim();
     const limit = key === "bank_city" ? 120 : key.includes("address") ? 500 : 250;
-    if (value.trim().length > limit) {
+    if (cleaned.length > limit) {
       fail(key, key === "bank_city" ? "Bank branch city must be 120 characters or fewer." : "A recipient field is too long.");
       continue;
     }
-    data[key] = value.trim();
+    data[key] = cleaned;
   }
 
   data.direction = source.direction;
@@ -142,7 +143,7 @@ export function normalizeRecipientInput(input: unknown): RecipientInputResult {
     if (typeof data[key] === "string") data[key] = normalizeRecipientDigits(data[key]).replace(/\s+/g, "");
   }
   for (const key of ["recipient_phone", "irt_phone"] as const) {
-    if (typeof data[key] === "string") data[key] = normalizeRecipientDigits(data[key]);
+    if (typeof data[key] === "string") data[key] = cleanPhoneNumber(data[key]).trim();
   }
   const validate = (key: string, pattern: RegExp, message: string) => {
     if (isPresent(data[key]) && !pattern.test(data[key])) fail(key, message);

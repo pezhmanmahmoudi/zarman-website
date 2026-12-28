@@ -12,6 +12,7 @@ import { AustralianLocationFields, SuggestionField, filterSuggestions } from "./
 import { createRecipient, updateRecipient } from "@/app/actions/transaction.actions";
 import type { Recipient, RecipientDirection, Profile } from "@/app/[locale]/dashboard/dashboard.types";
 import { normalizeRecipientDigits, normalizeRecipientInput, type RecipientFieldErrors } from "@/lib/dashboard/recipient-input";
+import { cleanPhoneNumber } from "@/lib/pasted-text";
 import { normalizeAustralianState } from "@/lib/australian-driver-licence";
 import { dashboardHref } from "@/lib/dashboard/navigation";
 import { dashboardPalette } from "@/lib/dashboard/palette";
@@ -188,7 +189,7 @@ export function RecipientModal({ direction, mode = "standard", recipient = null,
         inputMode={options.inputMode || (digits ? "numeric" : undefined)} maxLength={digits ? undefined : key === "address" ? 500 : 250}
         onChange={event => {
           const next = event.target.value;
-          if (!digits) { set(key, options.type === "tel" ? normalizeRecipientDigits(next) : next); return; }
+          if (!digits) { set(key, options.type === "tel" ? cleanPhoneNumber(next) : next); return; }
           const element = event.currentTarget, clean = normalizeRecipientDigits(next).replace(/\D/g, "").slice(0, limit);
           const digitsBeforeCaret = normalizeRecipientDigits(next.slice(0, element.selectionStart ?? next.length)).replace(/\D/g, "").length;
           set(key, clean);

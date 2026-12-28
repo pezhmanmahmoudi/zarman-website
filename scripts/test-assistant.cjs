@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const Module = require("node:module");
 const path = require("node:path");
 const test = require("node:test");
-const { readFileSync } = require("node:fs");
+const { readFileSync, readdirSync } = require("node:fs");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const ts = require("typescript");
@@ -92,11 +92,14 @@ test("a dashboard address never carries a request's id to the model", () => {
   assert.equal(at("https://example.com/"), "/fa");
 });
 
-test("bank card numbers and IBANs are taken out; amounts and phone numbers stay", () => {
+test("bank card numbers, IBANs and phone numbers are taken out; amounts and Zarman's own number stay", () => {
   assert.equal(maskBankNumbers("card 4111 1111 1111 1111 please", "en"), "card [card number removed] please");
   assert.equal(maskBankNumbers("کارت ۴۱۱۱۱۱۱۱۱۱۱۱۱۱۱۱ است", "fa"), "کارت [شمارهٔ کارت حذف شد] است");
   assert.equal(maskBankNumbers("IR06 2960 0000 0010 0324 2000 01", "en"), "[account number removed]");
-  for (const kept of ["+61 497 851 631", "2,000 AUD", "۳۶۷٬۰۰۰٬۰۰۰ تومان", "ABN 70 692 742 957", "4111 1111 1111 1112"]) assert.equal(maskBankNumbers(kept, "en"), kept);
+  for (const kept of ["+61 497 851 631", "0497 851 631", "2,000 AUD", "۳۶۷٬۰۰۰٬۰۰۰ تومان", "ABN 70 692 742 957", "4111 1111 1111 1112", "100000000 تومان", "50 000 000 تومان", "BSB 062-000", "2026-12-28", "0.5"]) assert.equal(maskBankNumbers(kept, "en"), kept);
+  assert.equal(maskBankNumbers("my number +98 912 345 6789 is refused", "en"), "my number [phone number removed] is refused");
+  assert.equal(maskBankNumbers("شمارهٔ ۰۹۱۲۳۴۵۶۷۸۹ را قبول نمی‌کند", "fa"), "شمارهٔ [شمارهٔ تلفن حذف شد] را قبول نمی‌کند");
+  assert.equal(maskBankNumbers("(0412) 345-678 and 0061 412 345 678", "en"), "([phone number removed] and [phone number removed]");
   assert.match(parseAssistantRequest({ locale: "en", path: "/en", messages: [user("4111-1111-1111-1111")] }).messages[0].content, /removed/);
 });
 
@@ -205,6 +208,45 @@ test("the assistant knows every document the identity form asks for", () => {
     assert.ok(buildKnowledge(locale, data.finance).includes(facts), locale);
     assert.match(assistantRules(locale), /name the exact ones from "Documents"/);
   }
+});
+
+test("the assistant knows each form's messages word for word, and nothing from inside the checks", () => {
+  const { FORM_HELP } = source("lib/assistant/form-help.ts");
+  const files = [];
+  const walk = (dir) => { for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) { if (entry.name !== "node_modules" && !entry.name.startsWith(".")) walk(full); } else if (/\.tsx?$/.test(entry.name) && !full.endsWith(path.join("assistant", "form-help.ts"))) files.push(full);
+  } };
+  for (const dir of ["app", "components", "lib"]) walk(path.join(root, dir));
+  const code = files.map((file) => readFileSync(file, "utf8")).join("\n").replace(/\\'/g, "'");
+  const messages = FORM_HELP.flatMap((form) => form.messages);
+  assert.ok(messages.length > 40);
+  for (const { text } of messages) for (const piece of text.split("…")) assert.ok(!piece || code.includes(piece), `not found in the forms: ${piece}`);
+  for (const locale of ["fa", "en"]) {
+    const knowledge = buildKnowledge(locale, data.finance);
+    assert.match(knowledge, /## Help with the website's forms/);
+    assert.match(knowledge, /"Enter a valid recipient phone number\." →/);
+    assert.match(knowledge, /«گیرندگان»/);
+    for (const internal of ["PEP check", "ECDD", "sha256", "signature", "NameScan", "RapidID", "30 uploads", "sanctionedShaba"]) assert.ok(!knowledge.includes(internal), internal);
+  }
+  const rules = assistantRules("fa");
+  assert.match(rules, /exact message shown under it/);
+  assert.match(rules, /never suggest a way around one/);
+});
+
+test("numbers copied with hidden marks and odd spaces pass the recipient form", () => {
+  const { normalizeRecipientInput } = source("lib/dashboard/recipient-input.ts");
+  const { cleanPhoneNumber } = source("lib/pasted-text.ts");
+  const base = { direction: "irt", label: "Ali — Mellat", bank_name: "Mellat", bank_city: "Tehran", full_name: "\u200eAli Rezaei\u200f", shaba_number: "IR06 2960 0000 0010 0324 2000 01", irt_address: "No 1 Vali Asr St", irt_city: "Tehran", irt_state: "Tehran", irt_country: "Iran" };
+  for (const phone of ["+98 912 345 6789", "+98\u00a0912\u00a0345\u00a06789", "\u202a+98 912 345 6789\u202c", "\u200e+98 912 345 6789", "+98\u202f912\u202f345\u202f6789", "+98.912.345.6789", "+98\u2011912\u2011345\u20116789", "+98\u200b912 345 6789", "۰۹۱۲ ۳۴۵ ۶۷۸۹"]) {
+    const result = normalizeRecipientInput({ ...base, irt_phone: phone });
+    assert.ok(result.data, `${JSON.stringify(phone)}: ${JSON.stringify(result.fieldErrors)}`);
+    assert.match(result.data.irt_phone, /^\+?[0-9 -]+$/);
+    assert.equal(result.data.full_name, "Ali Rezaei");
+  }
+  assert.ok(normalizeRecipientInput({ ...base, shaba_number: "IR06\u00a02960\u00a00000 0010 0324 2000 01", irt_phone: "+98 912 345 6789" }).data);
+  assert.equal(normalizeRecipientInput({ ...base, irt_phone: "call me" }).fieldErrors.irt_phone, "Enter a valid recipient phone number.");
+  assert.equal(cleanPhoneNumber("\u202a+61\u00a0412\u2013345\u2013678\u202c"), "+61 412-345-678");
 });
 
 test("each model gets the settings it accepts", () => {

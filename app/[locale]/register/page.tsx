@@ -14,6 +14,7 @@ import { supabase } from "@/lib/supabase";
 import { trackSiteEvent } from "@/lib/analytics/track";
 import { dashboardReturnPath } from "@/lib/requests/navigation";
 import { PASSWORD_RULES, passwordProblem } from "@/components/auth/password";
+import { cleanPastedText, latinDigits } from "@/lib/pasted-text";
 import styles from "@/components/auth/AuthForm.module.css";
 
 type View = "choose" | "details" | "verify" | "success";
@@ -27,6 +28,21 @@ const COUNTRY_CODES = [
   { code: "+1", label: "United States / Canada (+1)" },
   { code: "+971", label: "United Arab Emirates (+971)" },
 ];
+
+/**
+ * The mobile number as digits only, Persian digits included. A number pasted with its country
+ * code ("+98 912 …" or "0098 912 …") moves that code to the Code box instead of doubling it.
+ */
+function splitMobile(value: string, phoneCode: string): { phoneCode: string; mobile: string } {
+  const typed = latinDigits(cleanPastedText(value)).trim();
+  const digits = typed.replace(/\D/g, "");
+  if (/^(\+|00)/.test(typed)) {
+    const international = typed.startsWith("00") ? digits.slice(2) : digits;
+    const country = [...COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length).find((c) => international.startsWith(c.code.slice(1)));
+    if (country) return { phoneCode: country.code, mobile: international.slice(country.code.length - 1) };
+  }
+  return { phoneCode, mobile: digits };
+}
 
 type Form = {
   firstName: string; middleName: string; lastName: string;
@@ -91,8 +107,8 @@ function RegisterContent() {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     const key = name as keyof Form;
-    const next = type === "checkbox" ? (e.target as HTMLInputElement).checked : key === "mobile" ? value.replace(/\D/g, "") : value;
-    setForm((prev) => ({ ...prev, [key]: next }));
+    if (key === "mobile") setForm((prev) => ({ ...prev, ...splitMobile(value, prev.phoneCode) }));
+    else setForm((prev) => ({ ...prev, [key]: type === "checkbox" ? (e.target as HTMLInputElement).checked : value }));
     setErrors((prev) => {
       if (!prev[key] && !(type === "checkbox" && prev.policies) && !prev.general) return prev;
       const rest = { ...prev };
