@@ -11,6 +11,7 @@ import { ArrowLeft, ArrowRight, ArrowUpDown, Info, UserCircle, AlertTriangle } f
 import { useRates } from "@/context/RateContext";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
+import type { CustomerRequestType } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
@@ -43,7 +44,12 @@ function formatNumberByLocale(num: number, isEn: boolean, isToman: boolean = fal
   return formatLocalizedNumber(Number(num || 0), isEn ? "en" : "fa", options);
 }
 
-export default function ConverterFa() {
+type Props = {
+  /** Told whenever the visitor turns the transfer the other way, by a route button or the currency list. */
+  onDirectionChange?: (direction: CustomerRequestType) => void;
+};
+
+export default function ConverterFa({ onDirectionChange }: Props) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
 
@@ -116,10 +122,14 @@ export default function ConverterFa() {
 
   const handleCurrencyChange = (value: string) => {
     const currency = value as Currency;
-    const sendAmount = inputSide === "send" ? amountNum : estimate?.fundingTotal ?? 0;
+    if (currency === from) return;
+    // The AUD amount stays the same and moves to the other field; the Toman side is calculated again.
+    const typedInAud = (inputSide === "send" ? from : to) === "AUD";
+    const audAmount = typedInAud ? amountNum : estimate?.rawAmountAud ?? 0;
     setFrom(currency);
-    setInputSide("send");
-    setAmountText(sendAmount > 0 ? formatNumberByLocale(sendAmount, isEn, currency === "IRT") : "");
+    onDirectionChange?.(currency === "AUD" ? "sell_aud" : "buy_aud");
+    setInputSide(currency === "AUD" ? "send" : "receive");
+    setAmountText(audAmount > 0 ? formatNumberByLocale(audAmount, isEn) : "");
   };
 
   const continueOnline = () => {

@@ -1,8 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
 import Frame from "@/components/ui/Frame/Frame";
 import shared from "@/components/ui/Section/Section.module.css";
+import type { CustomerRequestType } from "@/lib/pricing";
 import ConverterFa from "./ConverterFa";
 import PriceChart from "./PriceChart";
 import styles from "./RateSection.module.css";
@@ -11,6 +13,7 @@ import styles from "./RateSection.module.css";
 export default function RateSection() {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
+  const [direction, setDirection] = useState<CustomerRequestType>("sell_aud");
 
   return (
     <section id="rates" className={`${shared.section} ${styles.section}`} aria-labelledby="rate-section-title">
@@ -29,9 +32,10 @@ export default function RateSection() {
 
         <div className={styles.stage}>
           <div className={styles.panel}>
-            <ConverterFa />
+            <ConverterFa onDirectionChange={setDirection} />
             <div className={styles.chartCol}>
-              <PriceChart />
+              {/* The chart follows the rate the calculator uses: Zarman buys the dollars sent to Iran and sells the ones sent to Australia. */}
+              <PriceChart rate={direction === "sell_aud" ? "buy_aud" : "sell_aud"} />
             </div>
           </div>
         </div>

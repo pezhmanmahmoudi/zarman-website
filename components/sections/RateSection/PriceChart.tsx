@@ -9,6 +9,9 @@ import type { ChartDataPoint } from "@/lib/rates-types";
 
 export type Timeframe = "1W" | "1M" | "3M" | "1Y" | "3Y" | "ALL";
 
+/** Which published rate the line shows: Zarman buying AUD or selling it. */
+export type ChartRate = "buy_aud" | "sell_aud";
+
 export type PreparedChartPoint = ChartDataPoint & {
   timestamp: number;
   value: number;
@@ -87,7 +90,7 @@ function calculateNiceTicks(rawMin: number, rawMax: number, maxTicks = 6) {
 }
 
 
-export default function PriceChart() {
+export default function PriceChart({ rate }: { rate: ChartRate }) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
   const tabs = isEn ? TABS_EN : TABS_FA;
@@ -101,7 +104,7 @@ export default function PriceChart() {
       .map((item) => ({
         ...item,
         timestamp: parseDateToTimestamp(item.date),
-        value: item.sell_aud, 
+        value: item[rate],
       }))
       .sort((a, b) => a.timestamp - b.timestamp);
 
@@ -120,7 +123,7 @@ export default function PriceChart() {
 
     const cutoff = lastDataDate - filterMs;
     return timeSeriesData.filter((d) => d.timestamp >= cutoff);
-  }, [chartDataDaily, timeframe]);
+  }, [chartDataDaily, timeframe, rate]);
 
   const yAxisConfig = useMemo(() => {
     if (chartData.length === 0) return { min: 0, max: 100, ticks: [0, 50, 100] };
@@ -170,7 +173,7 @@ export default function PriceChart() {
           <div className={styles.emptyState}>{isEn ? "No data available for this range." : "داده‌ای برای این بازه یافت نشد."}</div>
         ) : (
           <div className={styles.plot}>
-            <LazyPlot data={chartData} yAxis={yAxisConfig} timeframe={timeframe} isEn={isEn} />
+            <LazyPlot data={chartData} yAxis={yAxisConfig} rate={rate} timeframe={timeframe} isEn={isEn} />
           </div>
         )}
       </div>
