@@ -6,6 +6,7 @@ import { fillLiveValues } from "@/lib/blog-live-values";
 import type { FinanceConfig } from "@/lib/pricing";
 import type { AssistantLocale } from "./config";
 import { documentFacts } from "./documents";
+import { formHelpText } from "./form-help";
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'", mdash: "—", ndash: "–" };
 
@@ -113,6 +114,7 @@ export function buildKnowledge(locale: AssistantLocale, config: FinanceConfig): 
     sitePages(locale),
     PROCESS,
     documentFacts(),
+    formHelpText(),
     serviceTexts(locale, config),
     faqText(locale),
     guides(locale),

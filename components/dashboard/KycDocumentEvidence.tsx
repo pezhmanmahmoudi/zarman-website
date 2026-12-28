@@ -11,6 +11,7 @@ import { KYC_ID_DOCUMENTS, KYC_ADDRESS_DOCUMENTS, KYC_FILE_ACCEPT, isIranCountry
 import styles from "@/styles/dashboard/KycDocumentEvidence.module.css";
 import flow from "@/styles/dashboard/DashboardProfileFlow.module.css";
 import { useLocale } from "@/context/LocaleContext";
+import { cleanPastedText, latinDigits } from "@/lib/pasted-text";
 
 type Props = {
   country?: string;
@@ -19,6 +20,12 @@ type Props = {
   errors: Record<string, string>; disabled: boolean; motionEnabled: boolean;
   onBusyChange: (busy: boolean) => void; children?: React.ReactNode;
 };
+
+/** A Medicare number is printed in groups ("2123 45670 1"), so spaces, marks and Persian digits are dropped before the 10 digits are kept. */
+function documentNumberFrom(value: string, documentType: string): string {
+  const typed = latinDigits(cleanPastedText(value));
+  return documentType === "medicare" ? typed.replace(/\D/g, "").slice(0, 10) : typed;
+}
 
 export function KycDocumentEvidence({ country, documentType, onDocumentTypeChange, evidence, onChange, errors, disabled, motionEnabled, onBusyChange, children }: Props) {
   const locale = useLocale();
@@ -87,11 +94,11 @@ export function KycDocumentEvidence({ country, documentType, onDocumentTypeChang
     {doc && <>
       {children}
       {doc.profileType === "none" && <div className={styles.fields}>
-        <div><label htmlFor="kyc-document-number" className={styles.label}>{iranResident ? "Iranian passport number" : documentType === "medicare" ? "Medicare card number" : "Document / registration number"}</label><input id="kyc-document-number" className={dashboardInputClass} value={evidence.documentNumber} maxLength={documentType === "medicare" ? 10 : 200} inputMode={documentType === "medicare" ? "numeric" : undefined} disabled={locked} onChange={event => onChange({...evidence, documentNumber:event.target.value})} aria-invalid={!!errors.documentNumber}/>{error("documentNumber")}</div>
+        <div><label htmlFor="kyc-document-number" className={styles.label}>{iranResident ? "Iranian passport number" : documentType === "medicare" ? "Medicare card number" : "Document / registration number"}</label><input id="kyc-document-number" className={dashboardInputClass} value={evidence.documentNumber} maxLength={documentType === "medicare" ? undefined : 200} inputMode={documentType === "medicare" ? "numeric" : undefined} disabled={locked} onChange={event => onChange({...evidence, documentNumber:documentNumberFrom(event.target.value, documentType)})} aria-invalid={!!errors.documentNumber}/>{error("documentNumber")}</div>
         {!doc.textOnly && <div><label htmlFor="kyc-document-issuer" className={styles.label}>{iranResident ? "Issuing country" : "Issuing country and authority"}</label><input id="kyc-document-issuer" className={dashboardInputClass} value={evidence.documentIssuer} maxLength={200} readOnly={iranResident} disabled={locked} onChange={event => onChange({...evidence, documentIssuer:event.target.value})} aria-invalid={!!errors.documentIssuer}/>{error("documentIssuer")}</div>}
       </div>}
       {documentType === "medicare" && <div className={styles.fields}>
-        <div><label htmlFor="kyc-medicare-irn" className={styles.label}>Individual reference number (beside your name)</label><input id="kyc-medicare-irn" className={dashboardInputClass} value={evidence.medicareIRN || ""} maxLength={1} inputMode="numeric" disabled={locked} onChange={event => onChange({...evidence,medicareIRN:event.target.value})} aria-invalid={!!errors.medicareIRN}/>{error("medicareIRN")}</div>
+        <div><label htmlFor="kyc-medicare-irn" className={styles.label}>Individual reference number (beside your name)</label><input id="kyc-medicare-irn" className={dashboardInputClass} value={evidence.medicareIRN || ""} maxLength={1} inputMode="numeric" disabled={locked} onChange={event => onChange({...evidence,medicareIRN:latinDigits(event.target.value).replace(/\D/g, "").slice(-1)})} aria-invalid={!!errors.medicareIRN}/>{error("medicareIRN")}</div>
         <div><label className={styles.label}>Medicare card colour</label><SelectBox value={evidence.medicareColour || ""} labeledOptions={[{value:"green",label:"Green"},{value:"blue",label:"Blue"},{value:"yellow",label:"Yellow"}]} placeholder="Choose card colour" dir="ltr" disabled={locked} className={flow.control} onChange={value => onChange({...evidence,medicareColour:value,medicareExpiry:""})}/>{error("medicareColour")}</div>
         <div><label htmlFor="kyc-medicare-expiry" className={styles.label}>Valid to {evidence.medicareColour === "green" ? "(month and year)" : "(day, month and year)"}</label><input id="kyc-medicare-expiry" type={evidence.medicareColour === "green" ? "month" : "date"} className={dashboardInputClass} value={evidence.medicareExpiry || ""} disabled={locked || !evidence.medicareColour} onChange={event => onChange({...evidence,medicareExpiry:event.target.value})} aria-invalid={!!errors.medicareExpiry}/>{error("medicareExpiry")}</div>
       </div>}
