@@ -33,7 +33,7 @@ function homeCopy(locale: string) {
         description: "Check AUD to Iranian toman exchange rates, calculate your transfer and request an Australia to Iran remittance with Zarman. Support in English and Persian.",
       }
     : {
-        title: "حواله استرالیا به ایران و نرخ دلار استرالیا",
+        title: "صرافی ایرانی آنلاین در استرالیا، حواله به ایران",
         description: "نرخ خرید و فروش دلار استرالیا به تومان را ببینید، مبلغ حواله را محاسبه کنید و درخواست انتقال پول از استرالیا به ایران را با پشتیبانی فارسی در زرمان ثبت کنید.",
       };
 }
