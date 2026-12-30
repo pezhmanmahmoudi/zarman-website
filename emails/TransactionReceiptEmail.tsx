@@ -239,7 +239,7 @@ export function renderTransactionReceiptHtml(props: TransactionReceiptProps): st
   <tr>
     <td bgcolor="#0f172a" style="background:#0f172a;padding:22px 44px;text-align:center;border-top:3px solid #2563eb;">
       <div style="color:#94a3b8;font-family:${F};font-size:10px;font-weight:400;line-height:2;letter-spacing:0.04em;">
-        ABN: 70 692 742 957&nbsp;&nbsp;|&nbsp;&nbsp;ACN: 692 742 957&nbsp;&nbsp;|&nbsp;&nbsp;AUSTRAC: ND100907570<br/>
+        ABN: 70 692 742 957&nbsp;&nbsp;|&nbsp;&nbsp;ACN: 692 742 957&nbsp;&nbsp;|&nbsp;&nbsp;AUSTRAC: IND100907570<br/>
         Zarman Exchange Pty Ltd.
       </div>
     </td>
