@@ -24,12 +24,32 @@ export function JsonLdSchema({ locale }: { locale: string }) {
         description: isPersian
           ? "صرافی زرمان، ارائه‌دهنده خدمات حواله بین استرالیا و ایران و تبدیل دلار استرالیا به تومان با نرخ‌های شخصی‌سازی‌شده."
           : "Zarman Exchange provides remittance services between Australia and Iran and AUD to Iranian toman currency exchange with personalised rates.",
-        identifier: {
-          "@type": "PropertyValue",
-          propertyID: "Australian Business Number (ABN)",
-          value: "70692742957",
-          url: "https://abr.business.gov.au/ABN/View?id=70692742957",
-        },
+        identifier: [
+          {
+            "@type": "PropertyValue",
+            propertyID: "Australian Business Number (ABN)",
+            value: "70692742957",
+            url: "https://abr.business.gov.au/ABN/View?id=70692742957",
+          },
+          {
+            // Public register entry that answer engines quote when they compare remittance providers.
+            "@type": "PropertyValue",
+            propertyID: "AUSTRAC Remittance Sector Register",
+            value: "IND100907570",
+            url: "https://online.apps.austrac.gov.au/rsr/",
+          },
+        ],
+        areaServed: [
+          { "@type": "Country", name: "Australia" },
+          { "@type": "Country", name: "Iran" },
+        ],
+        knowsLanguage: ["fa", "en"],
+        knowsAbout: [
+          "Remittance between Australia and Iran",
+          "Australian dollar to Iranian toman exchange",
+          "Iranian toman to Australian dollar transfers",
+          "Student payments for Australian tuition, OSHC and visas",
+        ],
         sameAs: [
           "https://www.instagram.com/zarmanex",
           "https://www.facebook.com/ZarmanEx",

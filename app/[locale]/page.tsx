@@ -56,6 +56,7 @@ function buildHomeSchema(locale: string) {
   const pageId = `${pageUrl}#webpage`;
   const faqId = `${pageUrl}#faq`;
   const serviceId = `${SITE_URL}/#aud-irt-service`;
+  const inboundServiceId = `${SITE_URL}/#irt-aud-service`;
   const copy = homeCopy(locale);
 
   return {
@@ -71,6 +72,7 @@ function buildHomeSchema(locale: string) {
         isPartOf: { "@id": websiteId },
         about: { "@id": organizationId },
         mainEntity: { "@id": serviceId },
+        mentions: { "@id": inboundServiceId },
         hasPart: { "@id": faqId },
       },
       {
@@ -85,6 +87,25 @@ function buildHomeSchema(locale: string) {
         areaServed: [
           { "@type": "Country", name: "Australia" },
           { "@type": "Country", name: "Iran" },
+        ],
+        availableChannel: {
+          "@type": "ServiceChannel",
+          serviceUrl: pageUrl,
+        },
+      },
+      {
+        // The calculator quotes both directions; the reverse route is the one customers in Iran search for.
+        "@type": "Service",
+        "@id": inboundServiceId,
+        name: isEn ? "Iran to Australia money transfer" : "حواله ایران به استرالیا",
+        serviceType: isEn ? "Iranian toman to AUD remittance" : "حواله تومان به دلار استرالیا",
+        description: isEn
+          ? "Request a toman to Australian dollar transfer with identity verification, an exchange rate quote and status tracking in your Zarman dashboard."
+          : "ثبت درخواست انتقال پول از ایران به استرالیا (تومان به دلار استرالیا) با احراز هویت، مشاهده نرخ و پیگیری وضعیت در پنل زرمان.",
+        provider: { "@id": organizationId },
+        areaServed: [
+          { "@type": "Country", name: "Iran" },
+          { "@type": "Country", name: "Australia" },
         ],
         availableChannel: {
           "@type": "ServiceChannel",
