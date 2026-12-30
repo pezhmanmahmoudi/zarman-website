@@ -441,11 +441,15 @@ test("list rows carry the transfer page's milestone numbers and names, with a no
 test("the list shows the reference in its own column and the recipient under the sender", () => {
   const h = queueHarness();
   const { TransactionQueue } = h.load("components/admin/transactions/TransactionQueue.tsx");
-  const exam = row("exam", { status: "ready", quote: { ...request.quote, institution_name: "OET Exam Centre", recipient_snapshot: {} } });
-  const rows = [row("online", { status: "ready" }), exam, row("manual", null, { recipients: { full_name: "Sam Lee" } })];
+  const exam = row("exam", { status: "ready", quote: { ...request.quote, institution_name: "OET Exam Centre", recipient_snapshot: {}, payment_link: "https://pay.example.test/oet" } });
+  const unsafe = row("unsafe", { status: "ready", quote: { ...request.quote, payment_link: "javascript:alert(1)" } });
+  const rows = [row("online", { status: "ready" }), exam, unsafe, row("manual", null, { recipients: { full_name: "Sam Lee" } })];
   const html = markup(h.render(TransactionQueue, { rows, bankAccounts: [] }));
   assert.match(html, />Reference</); assert.match(html, />Sender \/ recipient</);
-  for (const name of ["Alex Morgan", "OET Exam Centre", "Sam Lee"]) assert.match(html, new RegExp(`Recipient: </span><bdi>${name}</bdi>`));
+  for (const name of ["Alex Morgan", "Sam Lee"]) assert.match(html, new RegExp(`Recipient: </span><bdi>${name}</bdi>`));
+  // Payment requests link to the institution's payment page instead of naming a recipient.
+  assert.match(html, /href="https:\/\/pay\.example\.test\/oet" target="_blank" rel="noopener noreferrer" title="Open payment page · OET Exam Centre">.*?Payment link/);
+  assert.doesNotMatch(html, /javascript:/);
   assert.match(html, /data-step="4"><span[^>]*>4<\/span>.*?Funds Confirmed/);
   for (const label of ["Request Review", "Approved (Ready to Pay)", "Receipt Review", "Funds Confirmed", "Transfer Completed"]) assert.ok(html.includes(label), label);
 });

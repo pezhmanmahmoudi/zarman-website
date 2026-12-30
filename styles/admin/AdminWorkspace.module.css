@@ -267,6 +267,9 @@ a.customer:hover { color: var(--accent); text-decoration: underline; text-underl
 .transactionsTable.transactionsTable .referenceCell { padding-inline: 1.25rem 1rem; }
 .recipientLine { color: var(--text-soft); font-size: .75rem; line-height: 1.45; overflow-wrap: break-word; }
 .recipientLine > svg { display: inline-block; margin-inline-end: .3rem; vertical-align: -2px; color: #a3afc0; }
+.recipientLink { color: var(--accent); font-weight: 550; text-decoration: none; }
+.recipientLink > svg:last-of-type { margin-inline: .25rem 0; color: currentColor; opacity: .75; }
+.recipientLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* One column of badges, whatever the length of each name. */
 .transactionsTable .milestone { display: flex; width: 100%; max-width: 200px; margin-inline: auto; }
 .transactionsTable .rowActions { display: grid; grid-template-columns: minmax(0, 164px) 32px; align-items: center; justify-content: center; width: 202px; min-width: 0; max-width: 100%; margin-inline: auto; gap: .375rem; }

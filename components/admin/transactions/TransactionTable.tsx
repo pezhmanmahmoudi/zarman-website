@@ -13,7 +13,7 @@ import { CompletedTransactionEditor } from "./CompletedTransactionEditor";
 import { CompletionEmailAction } from "./CompletionEmailAction";
 import { isRequestTerminal, requestDate, requestMoney, requestRate } from "@/components/requests/request-labels";
 import { calcExecutionRateFromSettlement } from "@/lib/pricing";
-import { transactionActionPresentation, transactionMilestonePresentation, transactionRecipientName, transactionRequest, transactionRequestHref, type TransactionActionPresentation } from "@/lib/admin-transaction-workspace";
+import { transactionActionPresentation, transactionMilestonePresentation, transactionPaymentLink, transactionRecipientName, transactionRequest, transactionRequestHref, type TransactionActionPresentation } from "@/lib/admin-transaction-workspace";
 import type { BankAccountOption, TransactionRow } from "./TransactionsManager";
 import styles from "@/styles/admin/AdminWorkspace.module.css";
 
@@ -44,6 +44,7 @@ function recordPresentation(row: TransactionRow) {
     reference: request?.reference_code || row.reference_code || row.id,
     name: customerName || request?.quote.sender_snapshot?.name || "Unknown customer",
     recipient: transactionRecipientName(row),
+    paymentLink: transactionPaymentLink(row),
     requestHref: request ? transactionRequestHref(request.id) : null,
     fundingCurrency: request?.quote.funding_currency || (row.type === "buy_aud" ? "AUD" : "IRT"),
     recipientCurrency: request?.quote.recipient_currency || (row.type === "buy_aud" ? "IRT" : "AUD"),
@@ -68,6 +69,16 @@ function MilestoneStatus({ row }: { row: TransactionRow }) {
   </span>;
 }
 
+/** Under the sender: who receives the money, or for a payment request a link to the institution's payment page. */
+function RecipientLine({ recipient, paymentLink }: { recipient: string | null; paymentLink: string | null }) {
+  if (paymentLink) return <a className={`${styles.recipientLine} ${styles.recipientLink}`} href={paymentLink} target="_blank" rel="noopener noreferrer"
+    title={recipient ? `Open payment page · ${recipient}` : "Open payment page"}>
+    <CornerDownRight size={12} aria-hidden="true" />Payment link<ExternalLink size={11} aria-hidden="true" /><span className={styles.srOnly}> (opens in a new tab)</span>
+  </a>;
+  if (!recipient) return null;
+  return <span className={styles.recipientLine} title={`Recipient: ${recipient}`}><CornerDownRight size={12} aria-hidden="true" /><span className={styles.srOnly}>Recipient: </span><bdi>{recipient}</bdi></span>;
+}
+
 function TransferActionContent({ action }: { action: TransactionActionPresentation }) {
   return <>
     <span className={styles.transferActionLabel}>{action.label}</span>
@@ -78,8 +89,7 @@ function TransferActionContent({ action }: { action: TransactionActionPresentati
 function RecipientDetails({ row }: { row: TransactionRow }) {
   const request = transactionRequest(row);
   const recipient = request?.quote.recipient_snapshot ?? row.recipients;
-  const paymentLink = request?.quote.payment_link ?? row.payment_link ?? row.reason_for_transfer?.match(/لینک پرداخت:\s*(\S+)/)?.[1];
-  const safeLink = paymentLink && /^https?:\/\//i.test(paymentLink) ? paymentLink : null;
+  const safeLink = transactionPaymentLink(row);
   const field = (key: string) => recipient && typeof recipient === "object" && key in recipient
     ? String((recipient as Record<string, unknown>)[key] ?? "") : "";
   const details = [
@@ -167,7 +177,7 @@ export function TransactionTable({ rows, isPending, bankAccounts, selectedIds = 
       { key: "date", label: <>{isPending ? "Due / created" : "Created"}<span className={styles.timeZone}>Sydney time</span></> },
       { key: "actions", label: isPending ? "Next step" : "Actions" },
     ]}>{rows.map(row => {
-          const { request, reference, name, recipient, requestHref, fundingCurrency, recipientCurrency, funding, recipientAmount, rate } = recordPresentation(row);
+          const { request, reference, name, recipient, paymentLink, requestHref, fundingCurrency, recipientCurrency, funding, recipientAmount, rate } = recordPresentation(row);
           const action = transactionActionPresentation(row);
           const actionDescription = `${action.step ? `Step ${action.step}: ` : ""}${action.label} · ${reference}`;
           const id = String(row.id);
@@ -178,7 +188,7 @@ export function TransactionTable({ rows, isPending, bankAccounts, selectedIds = 
             {!isPending && <AdminTableCell kind="selection"><label className={styles.checkTarget}><input type="checkbox" aria-label={`Select transaction ${reference}`} checked={selectedIds.has(id)} disabled={!selectable} onChange={event => onToggleRow?.(id, event.target.checked)} /></label></AdminTableCell>}
             <AdminTableCell label="Reference" className={styles.referenceCell}><bdi className={styles.reference}>{reference}</bdi>{request?.service_tier === "priority" && <span className={styles.priority}>Priority</span>}</AdminTableCell>
             <AdminTableCell kind="primary"><AdminTableIdentity name={name} href={`/admin/users?userId=${encodeURIComponent(row.user_id)}`}
-              detail={recipient && <span className={styles.recipientLine} title={`Recipient: ${recipient}`}><CornerDownRight size={12} aria-hidden="true" /><span className={styles.srOnly}>Recipient: </span><bdi>{recipient}</bdi></span>} /></AdminTableCell>
+              detail={(recipient || paymentLink) && <RecipientLine recipient={recipient} paymentLink={paymentLink} />} /></AdminTableCell>
             <AdminTableCell label="Trade"><strong>{row.type === "buy_aud" ? "Buy AUD" : "Sell AUD"}</strong><span className={styles.detail}>{fundingCurrency === "IRT" ? "Toman → AUD" : "AUD → Toman"}</span></AdminTableCell>
             <AdminTableCell label="Rate / AUD" align="right"><bdi>{rate > 0 ? requestRate(Math.round(rate * 1_000_000) / 1_000_000, "en") : "—"}</bdi></AdminTableCell>
             <AdminTableCell label="Customer pays" align="right"><strong dir="ltr">{requestMoney(funding, fundingCurrency, "en")}</strong></AdminTableCell>

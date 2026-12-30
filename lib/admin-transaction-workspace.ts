@@ -86,6 +86,12 @@ export function transactionRecipientName(row: RequestLinkedTransaction & {
   return request?.quote.institution_name?.trim() || name(request?.quote.recipient_snapshot) || name(row.recipients) || null;
 }
 
+/** The institution's payment page for payment requests (exam, travel, refund) and old manual records; web links only. */
+export function transactionPaymentLink(row: RequestLinkedTransaction & { payment_link?: string | null; reason_for_transfer?: string | null }): string | null {
+  const link = transactionRequest(row)?.quote.payment_link ?? row.payment_link ?? row.reason_for_transfer?.match(/لینک پرداخت:\s*(\S+)/)?.[1];
+  return link && /^https?:\/\//i.test(link.trim()) ? link.trim() : null;
+}
+
 export type TransactionActionPresentation = {
   /** The milestone the transfer has reached, so the button shares its colour. */
   step: MilestoneStep | null;
