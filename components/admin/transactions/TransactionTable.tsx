@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Download, ExternalLink, FileText, MoreHorizontal, RotateCcw, X } from "lucide-react";
+import { ArrowRight, CornerDownRight, Download, ExternalLink, MoreHorizontal, X } from "lucide-react";
 import { AdminRecordDrawer } from "@/components/admin/ui/AdminRecordDrawer";
-import { AdminBadge, AdminDataTable, AdminTableRow, AdminTableCell, AdminTableIdentity, AdminTableDate } from "@/components/admin/ui/AdminDataTable";
+import { AdminDataTable, AdminTableRow, AdminTableCell, AdminTableIdentity, AdminTableDate } from "@/components/admin/ui/AdminDataTable";
 import { TransactionApproveButton } from "@/components/admin/TransactionApproveButton";
 import { RejectApprovedButton } from "@/components/admin/RejectApprovedButton";
 import { EditableReferenceCode } from "@/components/admin/EditableReferenceCode";
@@ -13,7 +13,7 @@ import { CompletedTransactionEditor } from "./CompletedTransactionEditor";
 import { CompletionEmailAction } from "./CompletionEmailAction";
 import { isRequestTerminal, requestDate, requestMoney, requestRate } from "@/components/requests/request-labels";
 import { calcExecutionRateFromSettlement } from "@/lib/pricing";
-import { transactionActionPresentation, transactionQueueState, transactionRequest, transactionRequestHref, type TransactionActionPresentation } from "@/lib/admin-transaction-workspace";
+import { transactionActionPresentation, transactionMilestonePresentation, transactionPaymentLink, transactionRecipientName, transactionRequest, transactionRequestHref, type TransactionActionPresentation } from "@/lib/admin-transaction-workspace";
 import type { BankAccountOption, TransactionRow } from "./TransactionsManager";
 import styles from "@/styles/admin/AdminWorkspace.module.css";
 
@@ -36,33 +36,51 @@ function rowAction(row: TransactionRow): SelectionAction | null {
 
 function recordPresentation(row: TransactionRow) {
   const request = transactionRequest(row);
-  const state = transactionQueueState(row);
-  const successful = request ? request.status === "completed" : row.status === "approved";
   // Customer identity follows profile corrections; the quote retains its original snapshot.
   const customerName = [row.profiles?.first_name, row.profiles?.last_name]
     .map(part => part?.trim()).filter(Boolean).join(" ");
   return {
-    request, state,
+    request,
     reference: request?.reference_code || row.reference_code || row.id,
     name: customerName || request?.quote.sender_snapshot?.name || "Unknown customer",
+    recipient: transactionRecipientName(row),
+    paymentLink: transactionPaymentLink(row),
     requestHref: request ? transactionRequestHref(request.id) : null,
     fundingCurrency: request?.quote.funding_currency || (row.type === "buy_aud" ? "AUD" : "IRT"),
     recipientCurrency: request?.quote.recipient_currency || (row.type === "buy_aud" ? "IRT" : "AUD"),
     rate: Number(request?.quote.applied_rate ?? row.applied_rate) || calcExecutionRateFromSettlement(Number(row.amount_aud), Number(row.equivalent_toman), Number(row.ledger_fee_aud ?? 0), row.type === "buy_aud" ? "buy_aud" : "sell_aud"),
     funding: request?.quote.funding_total ?? Number(row.type === "buy_aud" ? row.amount_aud : row.equivalent_toman),
     recipientAmount: request?.quote.recipient_amount ?? Number(row.type === "buy_aud" ? row.equivalent_toman : row.amount_aud),
-    tone: state.stage === "closed" ? successful ? "success" as const : row.status === "archived" ? "closed" as const : "rejected" as const : state.stage,
   };
 }
 
-function TransferStatus({ row }: { row: TransactionRow }) {
-  const { state, tone } = recordPresentation(row);
-  return <AdminBadge tone={tone}>{state.label}</AdminBadge>;
+/** The milestone badge and name from the transfer page, with the reason when the transfer is held there. */
+function MilestoneStatus({ row }: { row: TransactionRow }) {
+  const { request, fundingCurrency } = recordPresentation(row);
+  const milestone = transactionMilestonePresentation(row);
+  const note = request?.funding_status === "partial"
+    ? `Part payment: ${requestMoney(request.funding_received, fundingCurrency, "en")} received` : milestone.note;
+  return <span className={styles.milestone} data-step={milestone.step ?? undefined}>
+    <span className={styles.milestoneBadge} aria-hidden="true">{milestone.step === "alert" ? "!" : milestone.step ?? "–"}</span>
+    <span className={styles.milestoneText}>
+      <strong>{typeof milestone.step === "number" && <span className={styles.srOnly}>Milestone {milestone.step}: </span>}{milestone.label}</strong>
+      {note && <small>{note}</small>}
+    </span>
+  </span>;
+}
+
+/** Under the sender: who receives the money, or for a payment request a link to the institution's payment page. */
+function RecipientLine({ recipient, paymentLink }: { recipient: string | null; paymentLink: string | null }) {
+  if (paymentLink) return <a className={`${styles.recipientLine} ${styles.recipientLink}`} href={paymentLink} target="_blank" rel="noopener noreferrer"
+    title={recipient ? `Open payment page · ${recipient}` : "Open payment page"}>
+    <CornerDownRight size={12} aria-hidden="true" />Payment link<ExternalLink size={11} aria-hidden="true" /><span className={styles.srOnly}> (opens in a new tab)</span>
+  </a>;
+  if (!recipient) return null;
+  return <span className={styles.recipientLine} title={`Recipient: ${recipient}`}><CornerDownRight size={12} aria-hidden="true" /><span className={styles.srOnly}>Recipient: </span><bdi>{recipient}</bdi></span>;
 }
 
 function TransferActionContent({ action }: { action: TransactionActionPresentation }) {
   return <>
-    <span className={styles.transferStep} aria-hidden="true">{action.step ?? (action.tone === "refund" ? <RotateCcw size={13} /> : <FileText size={13} />)}</span>
     <span className={styles.transferActionLabel}>{action.label}</span>
     <ArrowRight size={13} className={styles.transferActionArrow} aria-hidden="true" />
   </>;
@@ -71,8 +89,7 @@ function TransferActionContent({ action }: { action: TransactionActionPresentati
 function RecipientDetails({ row }: { row: TransactionRow }) {
   const request = transactionRequest(row);
   const recipient = request?.quote.recipient_snapshot ?? row.recipients;
-  const paymentLink = request?.quote.payment_link ?? row.payment_link ?? row.reason_for_transfer?.match(/لینک پرداخت:\s*(\S+)/)?.[1];
-  const safeLink = paymentLink && /^https?:\/\//i.test(paymentLink) ? paymentLink : null;
+  const safeLink = transactionPaymentLink(row);
   const field = (key: string) => recipient && typeof recipient === "object" && key in recipient
     ? String((recipient as Record<string, unknown>)[key] ?? "") : "";
   const details = [
@@ -106,7 +123,7 @@ function TransactionDetails({ row, bankAccounts, onClose }: { row: TransactionRo
       {request && requestHref && !isRequestTerminal(request.status) && !["processing", "reconciliation"].includes(request.status)
         && <Link className={`${styles.action} ${styles.rejectAction}`} href={`${requestHref}?intent=reject`}><X size={14} aria-hidden="true" />Reject request</Link>}
     </div>}>
-      <div className={styles.detailStatus}><TransferStatus row={row} /><time dateTime={row.created_at}>{requestDate(row.created_at, "en")} · Sydney</time></div>
+      <div className={styles.detailStatus}><MilestoneStatus row={row} /><time dateTime={row.created_at}>{requestDate(row.created_at, "en")} · Sydney</time></div>
       <section className={styles.detailSection} aria-label="Transfer amounts">
         <dl className={styles.amountSummary}>
           <div><dt>Customer pays</dt><dd>{request || completed ? requestMoney(funding, fundingCurrency, "en") : <><EditableAmount transactionId={row.id} field={row.type === "buy_aud" ? "amount_aud" : "equivalent_toman"} currentValue={funding} /><span className={styles.currency}>{fundingCurrency === "IRT" ? "Toman" : fundingCurrency}</span></>}</dd></div>
@@ -155,12 +172,12 @@ export function TransactionTable({ rows, isPending, bankAccounts, selectedIds = 
   return <>
     <AdminDataTable className={styles.transactionsTable} label={isPending ? "Active transaction queue" : "Transaction history"} selection={!isPending ? selectAll : undefined} columns={[
       ...(!isPending ? [{ key: "select", label: "Select transfer", selection: true }] : []),
-      { key: "customer", label: "Customer" }, { key: "type", label: "Trade" }, { key: "rate", label: "Rate / AUD", align: "end" }, { key: "pays", label: "Customer pays", align: "end" },
+      { key: "reference", label: "Reference" }, { key: "customer", label: "Sender / recipient" }, { key: "type", label: "Trade" }, { key: "rate", label: "Rate / AUD", align: "end" }, { key: "pays", label: "Customer pays", align: "end" },
       { key: "gets", label: "Recipient gets", align: "end" }, { key: "status", label: "Status" },
       { key: "date", label: <>{isPending ? "Due / created" : "Created"}<span className={styles.timeZone}>Sydney time</span></> },
       { key: "actions", label: isPending ? "Next step" : "Actions" },
     ]}>{rows.map(row => {
-          const { request, reference, name, requestHref, fundingCurrency, recipientCurrency, funding, recipientAmount, rate } = recordPresentation(row);
+          const { request, reference, name, recipient, paymentLink, requestHref, fundingCurrency, recipientCurrency, funding, recipientAmount, rate } = recordPresentation(row);
           const action = transactionActionPresentation(row);
           const actionDescription = `${action.step ? `Step ${action.step}: ` : ""}${action.label} · ${reference}`;
           const id = String(row.id);
@@ -169,12 +186,14 @@ export function TransactionTable({ rows, isPending, bankAccounts, selectedIds = 
           const due = isPending ? request?.handling_due_at : null;
           return <AdminTableRow key={id} data-selected={selectedIds.has(id) || undefined}>
             {!isPending && <AdminTableCell kind="selection"><label className={styles.checkTarget}><input type="checkbox" aria-label={`Select transaction ${reference}`} checked={selectedIds.has(id)} disabled={!selectable} onChange={event => onToggleRow?.(id, event.target.checked)} /></label></AdminTableCell>}
-            <AdminTableCell kind="primary"><AdminTableIdentity name={name} href={`/admin/users?userId=${encodeURIComponent(row.user_id)}`} detail={<><bdi>{reference}</bdi>{request?.service_tier === "priority" && <span className={styles.priority}>Priority</span>}</>} /></AdminTableCell>
+            <AdminTableCell label="Reference" className={styles.referenceCell}><bdi className={styles.reference}>{reference}</bdi>{request?.service_tier === "priority" && <span className={styles.priority}>Priority</span>}</AdminTableCell>
+            <AdminTableCell kind="primary"><AdminTableIdentity name={name} href={`/admin/users?userId=${encodeURIComponent(row.user_id)}`}
+              detail={(recipient || paymentLink) && <RecipientLine recipient={recipient} paymentLink={paymentLink} />} /></AdminTableCell>
             <AdminTableCell label="Trade"><strong>{row.type === "buy_aud" ? "Buy AUD" : "Sell AUD"}</strong><span className={styles.detail}>{fundingCurrency === "IRT" ? "Toman → AUD" : "AUD → Toman"}</span></AdminTableCell>
             <AdminTableCell label="Rate / AUD" align="right"><bdi>{rate > 0 ? requestRate(Math.round(rate * 1_000_000) / 1_000_000, "en") : "—"}</bdi></AdminTableCell>
             <AdminTableCell label="Customer pays" align="right"><strong dir="ltr">{requestMoney(funding, fundingCurrency, "en")}</strong></AdminTableCell>
             <AdminTableCell label="Recipient gets" align="right"><span dir="ltr">{requestMoney(recipientAmount, recipientCurrency, "en")}</span></AdminTableCell>
-            <AdminTableCell label="Status"><TransferStatus row={row} />{request?.funding_status === "partial" && <span className={styles.detail}>{requestMoney(request.funding_received, fundingCurrency, "en")} received</span>}</AdminTableCell>
+            <AdminTableCell label="Status"><MilestoneStatus row={row} /></AdminTableCell>
             <AdminTableCell label="Sydney time"><AdminTableDate value={due || row.created_at} time prefix={due ? "Due " : ""} /></AdminTableCell>
             <AdminTableCell kind="actions">
               {requestHref && <Link className={`${styles.action} ${styles.transferAction}`} data-step={action.step ?? undefined} data-tone={action.tone}

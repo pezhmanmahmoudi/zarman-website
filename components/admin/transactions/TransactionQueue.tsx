@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowRight, CheckCheck, Search } from "lucide-react";
-import { matchesTransactionSearch, sortTransactionQueue, transactionQueueState, TRANSACTION_WORKFLOW_STEPS } from "@/lib/admin-transaction-workspace";
+import { matchesTransactionSearch, sortTransactionQueue, transactionQueueState, TRANSFER_MILESTONE_STEPS } from "@/lib/admin-transaction-workspace";
 import { TransactionTable } from "./TransactionTable";
 import type { BankAccountOption, TransactionRow } from "./TransactionsManager";
 import styles from "@/styles/admin/AdminWorkspace.module.css";
@@ -28,15 +28,15 @@ export function TransactionQueue({ rows, bankAccounts }: { rows: TransactionRow[
       </div>
       <span className={styles.recordCount}>{visible.length.toLocaleString("en-AU")} active</span>
     </div>
-    <div className={styles.historyControls}>
+    <div className={`${styles.historyControls} ${styles.queueControls}`}>
       <label className={styles.search}><Search size={16} aria-hidden="true" /><span className={styles.srOnly}>Search active transactions</span>
         <input type="search" placeholder="Search customer, reference or recipient" value={search} onChange={event => setSearch(event.target.value)} />
       </label>
       <div className={styles.transferWorkflow}>
-        <span className={styles.workflowCaption}>Workflow</span>
-        <ol aria-label="Transfer workflow steps">{TRANSACTION_WORKFLOW_STEPS.map(step => <li key={step.number}>
-          <span className={styles.workflowStep} data-step={step.number}><span className={styles.transferStep}>{step.number}</span>{step.label}</span>
-          {step.number < 3 && <ArrowRight size={12} aria-hidden="true" />}
+        <span className={styles.workflowCaption}>Milestones</span>
+        <ol aria-label="Transfer milestones">{TRANSFER_MILESTONE_STEPS.map(step => <li key={step.number}>
+          <span className={styles.workflowStep} data-step={step.number}><span className={styles.milestoneBadge} aria-hidden="true">{step.number}</span>{step.label}</span>
+          {step.number < TRANSFER_MILESTONE_STEPS.length && <ArrowRight size={12} aria-hidden="true" />}
         </li>)}</ol>
       </div>
     </div>

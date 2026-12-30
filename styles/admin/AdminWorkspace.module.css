@@ -199,10 +199,10 @@ a.customer:hover { color: var(--accent); text-decoration: underline; text-underl
 @keyframes admin-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 
-/* Fixed-size checkpoint controls: numbers convey sequence, verbs convey work. */
+/* Fixed-size checkpoint controls: the colour follows the milestone reached, the verb names the work. */
 .transferAction.transferAction {
   display: inline-flex; justify-content: flex-start; gap: .5rem;
-  width: 184px; min-width: 0; min-height: 36px; padding: .375rem .5rem;
+  width: 164px; min-width: 0; min-height: 36px; padding: .375rem .625rem;
   border: 1px solid #d9e2ef; border-radius: .5rem; background: #fff;
   color: #293c58; font-size: .75rem; font-weight: 600; line-height: 1.35;
   white-space: nowrap; box-shadow: 0 1px 2px rgb(23 32 51 / 3%);
@@ -210,23 +210,30 @@ a.customer:hover { color: var(--accent); text-decoration: underline; text-underl
 .transferAction.transferAction:hover { background: #f4f7fd; border-color: #aabddc; color: #1c417e; }
 .transferActionLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .transferActionArrow { flex: 0 0 auto; margin-inline-start: auto; color: #7d8da6; }
-.transferStep {
+/* Transfer milestones: the numbers, colours and names of the transfer page's milestone card (RequestWorkspace .stepBadge). */
+:is(.milestone, .transferAction, .workflowStep) { --ms: #8a97ab; --ms-ink: #59687e; --ms-tint: #f8fafc; --ms-line: #e3e8f0; }
+:is(.milestone, .transferAction, .workflowStep)[data-step="1"] { --ms: #365bd6; --ms-ink: #2a49b3; --ms-tint: #eef2ff; --ms-line: #cfd9fb; }
+:is(.milestone, .transferAction, .workflowStep)[data-step="2"] { --ms: #7c4dff; --ms-ink: #5b34d6; --ms-tint: #f3efff; --ms-line: #ddd2ff; }
+:is(.milestone, .transferAction, .workflowStep)[data-step="3"] { --ms: #b45309; --ms-ink: #92400e; --ms-tint: #fff4e0; --ms-line: #f1d9b2; }
+:is(.milestone, .transferAction, .workflowStep)[data-step="4"] { --ms: #0f766e; --ms-ink: #0b5f58; --ms-tint: #e6f6f3; --ms-line: #bfe4dd; }
+:is(.milestone, .transferAction, .workflowStep)[data-step="5"] { --ms: #15803d; --ms-ink: #116632; --ms-tint: #e8f6ec; --ms-line: #c4e6cf; }
+.milestone[data-step="alert"] { --ms: #b42318; }
+.milestoneBadge {
   display: inline-flex; align-items: center; justify-content: center;
-  flex: 0 0 22px; width: 22px; height: 22px; border-radius: .375rem;
-  background: var(--step-fill, #edf1f6); color: var(--step-ink, #59687e);
-  font-size: .6875rem; line-height: 1; font-weight: 750; font-variant-numeric: tabular-nums;
+  flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--ms); color: #fff;
+  font-size: .6875rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums;
 }
-.transferAction[data-step="1"], .workflowStep[data-step="1"] { --step-fill: #eee8fb; --step-ink: #6744a1; }
-.transferAction[data-step="2"], .workflowStep[data-step="2"] { --step-fill: #e5efff; --step-ink: #245ebc; }
-.transferAction[data-step="3"], .workflowStep[data-step="3"] { --step-fill: #e1f3eb; --step-ink: #176b52; }
-.transferAction[data-tone="active"][data-step="1"] { background: #f3effc; border-color: #dacff0; }
-.transferAction[data-tone="active"][data-step="1"]:hover { background: #ebe3f8; border-color: #c7b6e5; }
-.transferAction[data-tone="active"][data-step="2"] { background: #edf4ff; border-color: #ccddf8; }
-.transferAction[data-tone="active"][data-step="2"]:hover { background: #e1edff; border-color: #acc8ef; }
-.transferAction[data-tone="active"][data-step="3"] { background: #edf8f2; border-color: #cbe6d8; }
-.transferAction[data-tone="active"][data-step="3"]:hover { background: #e0f2e8; border-color: #add3bf; }
+.milestone { display: inline-flex; align-items: center; gap: .55rem; max-width: 210px; text-align: start; vertical-align: middle; overflow-wrap: normal; }
+.milestoneText { display: grid; gap: .15rem; min-width: 0; }
+.milestoneText strong { color: #33435c; font-size: .8125rem; font-weight: 600; line-height: 1.35; }
+.milestoneText small { color: var(--text-soft); font-size: .75rem; line-height: 1.35; }
+.transferAction[data-tone="active"][data-step] { background: var(--ms-tint); border-color: var(--ms-line); color: var(--ms-ink); }
+.transferAction[data-tone="active"][data-step]:hover { background: color-mix(in srgb, var(--ms-tint) 92%, var(--ms)); border-color: color-mix(in srgb, var(--ms-line) 60%, var(--ms)); color: var(--ms-ink); }
+.transferAction[data-tone="active"][data-step] .transferActionArrow { color: currentColor; opacity: .7; }
 .transferAction[data-tone="waiting"], .transferAction[data-tone="closed"] { background: #f8fafc; color: #65748a; border-color: #e3e8f0; box-shadow: none; }
-.transferAction[data-tone="refund"] { --step-fill: #fff0cf; --step-ink: #8c570c; background: #fffaf0; border-color: #ead9b6; color: #805312; }
+.transferAction[data-tone="refund"] { background: #fdf1f0; border-color: #f2cdc9; color: #9b1c12; }
+.transferAction[data-tone="refund"]:hover { background: #fbe6e4; border-color: #e9aaa3; color: #9b1c12; }
 .transferMore {
   display: inline-flex; align-items: center; justify-content: center;
   width: 32px; min-height: 36px; padding: 0; border: 1px solid transparent;
@@ -237,26 +244,57 @@ a.customer:hover { color: var(--accent); text-decoration: underline; text-underl
 .transferAction:focus-visible, .transferMore:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .transferDrawerActions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 .transferDrawerActions > .action { min-height: var(--control-h, 2.25rem); }
-.transferDrawerActions > .transferAction { width: auto; min-width: 184px; }
+.transferDrawerActions > .transferAction { width: auto; min-width: 164px; }
 .transferDrawerActions > .rejectAction { background: transparent; border-color: transparent; font-size: .75rem; }
 .transferDrawerActions > .rejectAction:hover { border-color: #efc2cb; background: #fff3f5; }
 .transferWorkflow { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-inline-start: auto; }
+/* The search keeps room for its placeholder; the milestone legend drops to its own line when both do not fit. */
+.queueControls { justify-content: space-between; }
+.queueControls > .search { flex-basis: 320px; }
+.queueControls > .transferWorkflow { margin-inline-start: 0; }
 .workflowCaption { color: var(--text-soft); font-size: .6875rem; }
 .transferWorkflow ol { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; list-style: none; margin: 0; padding: 0; }
 .transferWorkflow li { display: inline-flex; align-items: center; gap: .6rem; color: #a7b1c1; }
 .workflowStep { display: inline-flex; align-items: center; gap: .375rem; color: #58677e; font-size: .6875rem; font-weight: 500; white-space: nowrap; }
-.workflowStep .transferStep { width: 19px; height: 19px; flex-basis: 19px; font-size: .625rem; }
+.workflowStep .milestoneBadge { width: 18px; height: 18px; flex-basis: 18px; font-size: .625rem; }
 .table .actionsCell { white-space: normal; }
 .table .dataCell .detail { margin-top: .25rem; white-space: nowrap; }
 .transactionsTable.transactionsTable :is(th,td) { padding-inline: .75rem; text-align: center; vertical-align: middle; }
 .transactionsTable .identityCell { min-width: 160px; }
 .transactionsTable .identityMeta { justify-content: center; }
-.transactionsTable .status { max-width: 190px; white-space: normal; }
-.transactionsTable .rowActions { display: grid; grid-template-columns: minmax(0, 184px) 32px; align-items: center; justify-content: center; width: 222px; min-width: 0; max-width: 100%; margin-inline: auto; gap: .375rem; }
+.referenceCell .reference { display: block; color: #33435c; font-size: .8125rem; font-weight: 600; letter-spacing: .01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.referenceCell .priority { display: inline-block; margin-top: .35rem; }
+.transactionsTable.transactionsTable .referenceCell { padding-inline: 1.25rem 1rem; }
+.recipientLine { color: var(--text-soft); font-size: .75rem; line-height: 1.45; overflow-wrap: break-word; }
+.recipientLine > svg { display: inline-block; margin-inline-end: .3rem; vertical-align: -2px; color: #a3afc0; }
+.recipientLink { color: var(--accent); font-weight: 550; text-decoration: none; }
+.recipientLink > svg:last-of-type { margin-inline: .25rem 0; color: currentColor; opacity: .75; }
+.recipientLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* One column of badges, whatever the length of each name. */
+.transactionsTable .milestone { display: flex; width: 100%; max-width: 200px; margin-inline: auto; }
+.transactionsTable .rowActions { display: grid; grid-template-columns: minmax(0, 164px) 32px; align-items: center; justify-content: center; width: 202px; min-width: 0; max-width: 100%; margin-inline: auto; gap: .375rem; }
 .transactionsTable .rowActions > :is(a,button) { flex-shrink: 0; white-space: nowrap; }
 .transactionsTable .rowActions .action { max-width: none; }
+/* Room for each milestone name on one or two lines, while the table still fits. */
+@container admin-data (min-width: 1270px) { .transactionsTable .milestone { min-width: 160px; } }
+/* Laptop widths: ten columns stay on screen without sideways scrolling. */
+@container admin-data (max-width: 1400px) {
+  .transactionsTable.transactionsTable :is(th, td) { padding-inline: .5rem; }
+  .transactionsTable.transactionsTable .referenceCell { padding-inline: .75rem .5rem; }
+}
+@container admin-data (max-width: 1250px) {
+  .transactionsTable.transactionsTable :is(th, td) { padding-inline: .375rem; }
+  .transactionsTable.transactionsTable .referenceCell { padding-inline: .625rem .375rem; }
+  .transactionsTable.transactionsTable .identityCell { min-width: 140px; }
+}
 @container admin-data (max-width: 1150px) {
-  .transactionsTable.transactionsTable .identityCell { padding-inline: 2.5rem; }
+  .transactionsTable.transactionsTable .identityCell { padding-inline: 2.5rem; order: -2; }
+  .transactionsTable .milestone { display: inline-flex; width: auto; margin-inline: 0; }
+  /* Cards lead with the sender; the reference sits on one line beneath. */
+  .transactionsTable.transactionsTable .referenceCell { order: -1; grid-column: 1 / -1; margin-top: -.5rem; }
+  .transactionsTable .referenceCell > :is(.mobileLabel, .reference) { display: inline; margin: 0; }
+  .transactionsTable .referenceCell > .mobileLabel { margin-inline-end: .4rem; }
+  .transactionsTable .referenceCell > .priority { margin: 0 0 0 .5rem; }
   .transactionsTable .rowActions { width: min(100%, 320px); grid-template-columns: minmax(0, 1fr) 32px; }
   .transactionsTable .rowActions > .transferAction { width: 100%; }
 }
@@ -267,6 +305,6 @@ a.customer:hover { color: var(--accent); text-decoration: underline; text-underl
 @media (pointer: coarse) {
   .transferAction.transferAction, .transferMore { min-height: 44px; }
   .transferMore { width: 44px; }
-  .transactionsTable .rowActions { grid-template-columns: minmax(0, 184px) 44px; width: 234px; }
+  .transactionsTable .rowActions { grid-template-columns: minmax(0, 164px) 44px; width: 214px; }
 }
 @media (prefers-reduced-motion: reduce) { .transferMore { transition: none; } }

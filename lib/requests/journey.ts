@@ -60,20 +60,30 @@ export type RequestMilestone = {
   key: string; label: [string, string]; at: string | null; done: boolean; current: boolean;
 };
 
+/** Milestone names [English, Persian]: one source for the transfer page, the customer view and the admin list. */
+export const REQUEST_MILESTONE_LABELS: Record<"submitted" | "approved" | "approvedRefund" | "receipt" | "received" | "completed", [string, string]> = {
+  submitted: ["Request Review", "بررسی درخواست"],
+  approved: ["Approved (Ready to Pay)", "تأیید درخواست (آماده واریز)"],
+  approvedRefund: ["Approved (Waiting for the refund)", "تأیید درخواست (در انتظار دریافت وجه)"],
+  receipt: ["Receipt Review", "بررسی رسید بانکی"],
+  received: ["Funds Confirmed", "تأیید دریافت وجه"],
+  completed: ["Transfer Completed", "تکمیل تراکنش"],
+};
+
 export function requestMilestones(request: ExchangeRequest, events: RequestEvent[] = []): RequestMilestone[] {
   const journey = getRequestJourney(request);
   const earliest = (types: string[]) => events.filter(event => types.includes(event.event_type))
     .sort((a, b) => a.sequence - b.sequence)[0]?.created_at || null;
   const completedAt = earliest(["complete", "reconcile_complete"]);
   const rows: Array<[string, [string, string], string | null, boolean]> = [
-    ["submitted", ["Request Review", "بررسی درخواست"], request.created_at, true],
-    ["approved", ["Approved (Ready to Pay)", "تأیید درخواست (آماده واریز)"], request.payment_approved_at || null, journey.approved],
-    ["receipt", ["Receipt Review", "بررسی رسید بانکی"], journey.receiptSubmitted ? earliest(["receipt_uploaded", "payment_evidence"]) || request.evidence_submitted_at : null, journey.receiptSubmitted],
-    ["received", ["Funds Confirmed", "تأیید دریافت وجه"], request.funds_confirmed_at || earliest(["ready", "resume_funded_request"]), journey.fundsReceived],
-    ["completed", ["Transfer Completed", "تکمیل تراکنش"], completedAt, request.status === "completed"],
+    ["submitted", REQUEST_MILESTONE_LABELS.submitted, request.created_at, true],
+    ["approved", REQUEST_MILESTONE_LABELS.approved, request.payment_approved_at || null, journey.approved],
+    ["receipt", REQUEST_MILESTONE_LABELS.receipt, journey.receiptSubmitted ? earliest(["receipt_uploaded", "payment_evidence"]) || request.evidence_submitted_at : null, journey.receiptSubmitted],
+    ["received", REQUEST_MILESTONE_LABELS.received, request.funds_confirmed_at || earliest(["ready", "resume_funded_request"]), journey.fundsReceived],
+    ["completed", REQUEST_MILESTONE_LABELS.completed, completedAt, request.status === "completed"],
   ];
   if (journey.institutionRefund) {
-    rows[1][1] = ["Approved (Waiting for the refund)", "تأیید درخواست (در انتظار دریافت وجه)"];
+    rows[1][1] = REQUEST_MILESTONE_LABELS.approvedRefund;
     rows.splice(2, 1);
   }
   return rows.map(([key, label, at, done], index) => ({ key, label, at: at || null, done, current: !journey.closed && index === journey.milestoneIndex }));
@@ -140,6 +150,13 @@ export function canRetryRequestEmail(delivery: RequestDelivery, now = Date.now()
 
 /** Journey step (1-5, matching requestMilestones) for each milestone key. */
 export const REQUEST_STEP_BY_MILESTONE: Record<string, number> = { submitted: 1, approved: 2, receipt: 3, received: 4, completed: 5 };
+
+/** The milestone a request has reached: the last one done, as the transfer page lists them. Null once it is closed. */
+export function latestRequestMilestone(request: ExchangeRequest): { key: string; step: number; label: [string, string] } | null {
+  if (getRequestJourney(request).closed) return null;
+  const reached = requestMilestones(request).filter(milestone => milestone.done).at(-1);
+  return reached ? { key: reached.key, step: REQUEST_STEP_BY_MILESTONE[reached.key], label: reached.label } : null;
+}
 
 const EVENT_STEPS: Record<string, number | "alert"> = {
   submitted: 1, pricing_revised: 1, pricing_accepted: 1, review: 1, request_info: 1, respond: 1, reopened: 1, approval_undone: 1,
