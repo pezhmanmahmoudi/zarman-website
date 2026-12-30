@@ -402,3 +402,50 @@ test("date filters keep drafts, reject reversed ranges and preserve other filter
   const query = new URL(pushed[0], "https://example.test").searchParams;
   for (const [key, value] of Object.entries({ status: "approved", q: "Alex", page: "1", start: "2026-09-20", end: "2026-09-25" })) assert.equal(query.get(key), value);
 });
+
+test("list rows carry the transfer page's milestone numbers and names, with a note only when the transfer is held", () => {
+  const h = dashboardHarness();
+  const { transactionMilestonePresentation, transactionActionPresentation, TRANSFER_MILESTONE_STEPS } = h.load("lib/admin-transaction-workspace.ts");
+  const journey = h.load("lib/requests/journey.ts");
+  const fresh = { status: "submitted", funding_status: "unpaid", payment_approved_at: null, evidence_submitted_at: null, funds_confirmed_at: null };
+  const approved = { ...fresh, status: "awaiting_funds", payment_approved_at: "2026-09-15T01:30:00Z" };
+  const cases = [
+    ["new", fresh, 1, "Request Review", null],
+    ["approved", approved, 2, "Approved (Ready to Pay)", null],
+    ["receipt", { ...approved, status: "under_review", evidence_submitted_at: "2026-09-15T02:00:00Z" }, 3, "Receipt Review", null],
+    ["funded", { status: "ready" }, 4, "Funds Confirmed", null],
+    ["done", { status: "completed" }, 5, "Transfer Completed", null],
+    ["question", { ...fresh, customer_action_required: "Please check the Sheba number" }, 1, "Request Review", "Waiting for customer reply"],
+    ["hold", { status: "under_review" }, 4, "Funds Confirmed", "On hold for review"],
+    ["refund", { status: "cancelled", funding_status: "refund_pending" }, "alert", "Refund required", null],
+    ["expired", { ...fresh, status: "expired" }, "alert", "Expired", null],
+  ];
+  for (const [id, workflow, step, label, note] of cases) {
+    const record = row(id, workflow);
+    assert.deepEqual(transactionMilestonePresentation(record), { step, label, note }, id);
+    if (typeof step !== "number") continue;
+    // Same name and number as the last milestone the transfer page lists as done.
+    const reached = journey.requestMilestones(record.request).filter(milestone => milestone.done).at(-1);
+    assert.equal(reached.label[0], label, id);
+    assert.equal(journey.REQUEST_STEP_BY_MILESTONE[reached.key], step, id);
+    // Open work shares the milestone colour; a finished transfer keeps a neutral "View details".
+    assert.equal(transactionActionPresentation(record).step, id === "done" ? null : step, id);
+  }
+  assert.deepEqual(TRANSFER_MILESTONE_STEPS.map(milestone => milestone.label),
+    journey.requestMilestones(row("all", { status: "completed" }).request).map(milestone => milestone.label[0]));
+  assert.deepEqual(transactionMilestonePresentation(row("manual")), { step: 1, label: "Request Review", note: null });
+  assert.equal(transactionMilestonePresentation(row("booked", null, { status: "approved" })).step, 5);
+  assert.equal(transactionMilestonePresentation(row("archived", null, { status: "archived" })).step, null);
+});
+
+test("the list shows the reference in its own column and the recipient under the sender", () => {
+  const h = queueHarness();
+  const { TransactionQueue } = h.load("components/admin/transactions/TransactionQueue.tsx");
+  const exam = row("exam", { status: "ready", quote: { ...request.quote, institution_name: "OET Exam Centre", recipient_snapshot: {} } });
+  const rows = [row("online", { status: "ready" }), exam, row("manual", null, { recipients: { full_name: "Sam Lee" } })];
+  const html = markup(h.render(TransactionQueue, { rows, bankAccounts: [] }));
+  assert.match(html, />Reference</); assert.match(html, />Sender \/ recipient</);
+  for (const name of ["Alex Morgan", "OET Exam Centre", "Sam Lee"]) assert.match(html, new RegExp(`Recipient: </span><bdi>${name}</bdi>`));
+  assert.match(html, /data-step="4"><span[^>]*>4<\/span>.*?Funds Confirmed/);
+  for (const label of ["Request Review", "Approved (Ready to Pay)", "Receipt Review", "Funds Confirmed", "Transfer Completed"]) assert.ok(html.includes(label), label);
+});

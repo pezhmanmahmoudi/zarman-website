@@ -1,4 +1,4 @@
-import { getRequestJourney } from "./requests/journey";
+import { getRequestJourney, latestRequestMilestone, REQUEST_MILESTONE_LABELS } from "./requests/journey";
 import type { ExchangeRequest } from "./requests/types";
 
 export type TransactionQueueStage = "review" | "funding" | "ready" | "waiting" | "refund" | "closed";
@@ -37,14 +37,58 @@ export function transactionQueueState(row: RequestLinkedTransaction): { stage: T
   return { stage: "waiting", label: "Awaiting customer payment", next: "View transfer" };
 }
 
-export const TRANSACTION_WORKFLOW_STEPS = [
-  { number: 1, label: "Review" },
-  { number: 2, label: "Payment" },
-  { number: 3, label: "Settlement" },
-] as const;
+/** The legend above the queue: the transfer page's milestones, in order, with the same numbers and names. */
+export const TRANSFER_MILESTONE_STEPS = ([
+  [1, "submitted"], [2, "approved"], [3, "receipt"], [4, "received"], [5, "completed"],
+] as const).map(([number, key]) => ({ number, label: REQUEST_MILESTONE_LABELS[key][0] }));
+
+export type MilestoneStep = 1 | 2 | 3 | 4 | 5;
+export type TransactionMilestonePresentation = {
+  /** Number and colour of the transfer page's milestone badge; "alert" matches its red "!" for refunds and closed requests. */
+  step: MilestoneStep | "alert" | null;
+  label: string;
+  /** Why the transfer is held at this milestone, when it is not the usual next move. */
+  note: string | null;
+};
+
+// Queue labels that only repeat what the milestone name already says.
+const ROUTINE_QUEUE_LABELS = new Set(["Awaiting approval", "Awaiting customer payment", "Payment to verify", "Funds received", "Completed"]);
+const QUEUE_NOTES: Record<string, string> = { "Waiting for customer": "Waiting for customer reply", "Funds received · on hold": "On hold for review" };
+
+/** Where the transfer stands, named and numbered exactly as on its Transfer milestones card. */
+export function transactionMilestonePresentation(row: RequestLinkedTransaction): TransactionMilestonePresentation {
+  const request = transactionRequest(row);
+  const state = transactionQueueState(row);
+  if (!request) {
+    if (row.status === "pending") return { step: 1, label: REQUEST_MILESTONE_LABELS.submitted[0], note: null };
+    if (row.status === "approved") return { step: 5, label: REQUEST_MILESTONE_LABELS.completed[0], note: null };
+    return { step: row.status === "archived" ? null : "alert", label: state.label, note: null };
+  }
+  if (state.stage === "refund") return { step: "alert", label: state.label, note: null };
+  const milestone = latestRequestMilestone(request);
+  if (!milestone) return { step: "alert", label: state.label, note: request.funding_status === "refunded" ? "Funds returned" : null };
+  return {
+    step: milestone.step as MilestoneStep, label: milestone.label[0],
+    note: ROUTINE_QUEUE_LABELS.has(state.label) ? null : QUEUE_NOTES[state.label] ?? state.label,
+  };
+}
+
+/** The person or institution that receives the money, as the transfer page names them. */
+export function transactionRecipientName(row: RequestLinkedTransaction & {
+  recipients?: { full_name?: string | null; account_name?: string | null; label?: string | null } | null;
+}): string | null {
+  const request = transactionRequest(row);
+  const name = (source: unknown) => {
+    if (!source || typeof source !== "object") return "";
+    const record = source as Record<string, unknown>;
+    return ["account_name", "full_name", "label"].map(key => typeof record[key] === "string" ? (record[key] as string).trim() : "").find(Boolean) ?? "";
+  };
+  return request?.quote.institution_name?.trim() || name(request?.quote.recipient_snapshot) || name(row.recipients) || null;
+}
 
 export type TransactionActionPresentation = {
-  step: 1 | 2 | 3 | null;
+  /** The milestone the transfer has reached, so the button shares its colour. */
+  step: MilestoneStep | null;
   label: string;
   tone: "active" | "waiting" | "refund" | "closed";
 };
@@ -52,8 +96,10 @@ export type TransactionActionPresentation = {
 /** Display the admin checkpoint, independently of queue filters and bank state. */
 export function transactionActionPresentation(row: RequestLinkedTransaction): TransactionActionPresentation {
   const request = transactionRequest(row);
+  const reached = transactionMilestonePresentation(row).step;
+  const step = typeof reached === "number" ? reached : null;
   if (!request) return row.status === "pending"
-    ? { step: 1, label: "Review transfer", tone: "active" }
+    ? { step, label: "Review transfer", tone: "active" }
     : { step: null, label: "View details", tone: "closed" };
 
   const state = transactionQueueState(row);
@@ -62,19 +108,14 @@ export function transactionActionPresentation(row: RequestLinkedTransaction): Tr
 
   const journey = getRequestJourney(request);
   // A funded hold still belongs to payment verification, even in the Review filter.
-  if (journey.pricingPending) return { step: 2, label: "Verify payment", tone: "active" };
-  if (journey.customerActionRequired) return {
-    step: journey.fundsReceived && request.ready_at ? 3 : journey.approved ? 2 : 1,
-    label: "View conversation", tone: "waiting",
-  };
-  if (journey.fundsReceived) return state.stage === "ready"
-    ? { step: 3, label: "Review settlement", tone: "active" }
-    : { step: 2, label: "Review funds", tone: "active" };
-  if (!journey.approved) return { step: 1, label: "Review request", tone: "active" };
-  if (request.action_required) return { step: 2, label: "Review payment", tone: "active" };
-  if (journey.receiptSubmitted) return { step: 2, label: "Verify payment", tone: "active" };
-  if (["submitted", "under_review"].includes(request.status)) return { step: 2, label: "Resume payment", tone: "active" };
-  return { step: 2, label: "View payment", tone: "waiting" };
+  if (journey.pricingPending) return { step, label: "Verify payment", tone: "active" };
+  if (journey.customerActionRequired) return { step, label: "View conversation", tone: "waiting" };
+  if (journey.fundsReceived) return { step, label: state.stage === "ready" ? "Review settlement" : "Review funds", tone: "active" };
+  if (!journey.approved) return { step, label: "Review request", tone: "active" };
+  if (request.action_required) return { step, label: "Review payment", tone: "active" };
+  if (journey.receiptSubmitted) return { step, label: "Verify payment", tone: "active" };
+  if (["submitted", "under_review"].includes(request.status)) return { step, label: "Resume payment", tone: "active" };
+  return { step, label: "View payment", tone: "waiting" };
 }
 
 export function matchesTransactionSearch(row: {
