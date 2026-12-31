@@ -96,6 +96,19 @@
   text-overflow: ellipsis;
 }
 
+/* New Year week: the countdown to midnight, then the greeting, in cobalt. */
+.festive {
+  color: #1e49e2;
+  font-weight: 600;
+}
+.countdown {
+  font-family: "IRANSansX", var(--font-primary);
+  font-variant-numeric: tabular-nums;
+  /* Hours, minutes, seconds left to right in both languages (see .time). */
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 @media (max-width: 768px) {
   .clocks { padding: 12px 4px; border-radius: 20px; }
   .city { gap: 10px; }

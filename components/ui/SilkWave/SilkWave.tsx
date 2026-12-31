@@ -30,6 +30,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { isSoftwareRenderer } from "./software-renderer";
+import { SILK_SUMMER } from "@/lib/seasonal/summer-new-year";
 
 // The site's original gradient colours: cyan, indigo, fuchsia, rose.
 export const SILK_PALETTE = ["#06b6d4", "#4f46e5", "#c026d3", "#fda4af"];
@@ -46,6 +47,8 @@ uniform float uTime;
 uniform float uMirror;
 uniform vec2 uFrame;   // x offset of the sweep, vertical stretch
 uniform vec3 uC[4];
+uniform float uSparkle; // 0: none; 1: sun glitter on the silk (summer New Year)
+uniform float uDpr;     // device pixels per CSS pixel on this canvas
 
 float h1(float n) { return fract(sin(n * 127.1 + 31.7) * 43758.5453); }
 float vn(float x) {
@@ -133,6 +136,28 @@ vec4 sheet(vec2 p, float l0, float l1, float l2, float w0, float w1, float c0, f
 }
 vec4 over(vec4 d, vec4 s) { return s + d * (1.0 - s.a); }
 
+// Sun glitter: short glints of light that flash along the silk's threads and fade,
+// like the sun catching a summer sea. One candidate glint per screen cell (~16 CSS
+// px); about one cell in twelve holds one, each on its own slow rhythm. A glint is
+// a soft streak a few pixels long that lies along the threads (the band's own
+// direction at that height), sized in CSS pixels so it looks the same on any screen.
+float glitter(vec2 frag, float qy, float t) {
+  float cell = 16.0 * uDpr;
+  vec2 g = frag / cell;
+  vec2 id = floor(g);
+  float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+  if (r < 0.92) return 0.0;
+  float r2 = fract(r * 91.7);
+  float r3 = fract(r * 317.3);
+  float tw = pow(max(0.0, sin(t * (0.5 + r2 * 0.7) + r3 * 6.2832)), 18.0);
+  if (tw < 0.002) return 0.0;
+  vec2 d = (fract(g) - 0.5 - (vec2(r2, r3) - 0.5) * 0.5) * cell / uDpr; // CSS px
+  // The threads' direction on screen: the band's edge slope, mirrored with it.
+  vec2 dir = normalize(vec2((0.5 + 0.52 * qy) * uRes.x * (uMirror > 0.5 ? -1.0 : 1.0), -uFrame.y * uRes.y));
+  float along = dot(d, dir) / (2.6 + 1.6 * r2);
+  float across = dot(d, vec2(-dir.y, dir.x)) / 0.75;
+  return tw * exp(-along * along - across * across);
+}
 void main() {
   vec2 p = gl_FragCoord.xy / uRes;
   p.y = 1.0 - p.y;
@@ -147,6 +172,12 @@ void main() {
   c = over(c, sheet(q, 0.30, 0.52, 0.22, 0.50, 0.26, 0.28, 0.74, 0.70, 1.7, 0.78, 0.25, 1.15, 0.9));
   c = over(c, sheet(q, 0.50, 0.62, 0.34, 0.70, 0.70, 0.55, 1.00, 1.00, 2.9, 0.97, 0.02, 1.00, 0.8));
   c = over(c, sheet(q, 0.66, 0.66, 0.42, 0.56, 0.36, 0.88, 1.00, 1.00, 4.4, 0.55, 0.50, 1.35, 1.1));
+  if (uSparkle > 0.0 && c.a > 0.6) {
+    // Brighter silk catches more light; warm white, kept inside the silk's own alpha.
+    float lum = dot(c.rgb / c.a, vec3(0.30, 0.55, 0.15));
+    float s = glitter(gl_FragCoord.xy, q.y, uTime) * uSparkle * smoothstep(0.6, 0.95, c.a) * (0.5 + 0.6 * lum);
+    c.rgb = min(c.rgb + s * vec3(1.0, 0.96, 0.86) * c.a, vec3(c.a));
+  }
   o = c;
 }`;
 
@@ -192,16 +223,23 @@ function whenIdle(cb: () => void): () => void {
   };
 }
 
-// Pre-rendered stills of this shader (first frame, default palette), used where the
-// live wave can't run. Landscape canvases all share one composition; portrait ones
-// match it only with the hero's portraitStretch of 0.75.
+// Pre-rendered stills of this shader (first frame), used where the live wave can't
+// run: the default palette, and the summer one for the New Year week. Landscape
+// canvases all share one composition; portrait ones match it only with the hero's
+// portraitStretch of 0.75.
+const STILL_SETS: Record<string, string> = {
+  [SILK_PALETTE.join(",")]: "",
+  [SILK_SUMMER.join(",")]: "-summer",
+};
+
 function stillImageFor(canvas: HTMLCanvasElement, mirror: boolean, palette: string, narrowShift: number, portraitStretch?: number) {
-  if (palette !== SILK_PALETTE.join(",")) return undefined;
+  const set = STILL_SETS[palette];
+  if (set === undefined) return undefined;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h || (narrowShift && w < 700)) return undefined;
   const dir = mirror ? "-rtl" : "";
-  if (h < w) return `/images/silk/landscape${dir}.webp`;
-  if (h > w && portraitStretch === 0.75) return `/images/silk/portrait${dir}.webp`;
+  if (h < w) return `/images/silk/landscape${dir}${set}.webp`;
+  if (h > w && portraitStretch === 0.75) return `/images/silk/portrait${dir}${set}.webp`;
   return undefined;
 }
 
@@ -221,11 +259,13 @@ type SilkWaveProps = {
   speed?: number;
   /** Optional lower cap on pixel density, for small or secondary canvases. */
   maxPixelRatio?: number;
+  /** Sun glitter on the silk, 0 (none, the default) to 1. */
+  sparkle?: number;
   className?: string;
   style?: React.CSSProperties;
 };
 
-export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, portraitStretch, speed = 1, maxPixelRatio, className, style }: SilkWaveProps) {
+export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narrowShift = 0, portraitStretch, speed = 1, maxPixelRatio, sparkle = 0, className, style }: SilkWaveProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stillRef = useRef<HTMLCanvasElement>(null);
   // false: live WebGL. Otherwise a static stand-in: a pre-rendered still of the
@@ -328,8 +368,10 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       const uRes = gl.getUniformLocation(program, "uRes");
       const uTime = gl.getUniformLocation(program, "uTime");
       const uFrame = gl.getUniformLocation(program, "uFrame");
+      const uDpr = gl.getUniformLocation(program, "uDpr");
       gl.uniform1f(gl.getUniformLocation(program, "uMirror"), mirror ? 1 : 0);
       gl.uniform3fv(gl.getUniformLocation(program, "uC"), new Float32Array(paletteKey.split(",").flatMap(hexToRgb)));
+      gl.uniform1f(gl.getUniformLocation(program, "uSparkle"), sparkle);
       gl.clearColor(0, 0, 0, 0);
 
       // Reduced motion: one still frame, no animation loop.
@@ -362,6 +404,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
         }
         gl.viewport(0, 0, w, h);
         gl.uniform2f(uRes, w, h);
+        gl.uniform1f(uDpr, w / Math.max(1, canvas.clientWidth));
         // Keep the sweep's angle and position sensible from wide desktops to tall phones.
         const aspect = h / w;
         const shift = canvas.clientWidth < 700 ? narrowShift : 0;
@@ -485,7 +528,7 @@ export default function SilkWave({ mirror = false, palette = SILK_PALETTE, narro
       cancelIdle();
       teardown?.();
     };
-  }, [mirror, paletteKey, speed, narrowShift, portraitStretch, maxPixelRatio]);
+  }, [mirror, paletteKey, speed, narrowShift, portraitStretch, maxPixelRatio, sparkle]);
 
   if (fallback && fallback.image) {
     return (

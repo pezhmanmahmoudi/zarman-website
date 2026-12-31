@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NEW_YEAR, NEW_YEAR_MIDNIGHT } from "@/lib/seasonal/summer-new-year";
 import styles from "./WorldClocks.module.css";
 
 // Sydney and Tehran side by side, like the world clock on a phone: a small
@@ -8,7 +9,7 @@ import styles from "./WorldClocks.module.css";
 // after mount only, so the server's clock never shows.
 
 type City = {
-  key: string;
+  key: "syd" | "thr";
   zone: string;
   fa: string;
   en: string;
@@ -33,6 +34,25 @@ function partsIn(zone: string, now: Date) {
   return { h: get("hour"), m: get("minute"), s: get("second") };
 }
 
+const DAY = 86_400_000;
+
+// New Year week: the last day of the year counts down to midnight in each city, and
+// its first day says "Happy New Year" in place of the date. Null on other days.
+function newYearLine(city: City["key"], now: Date, isEn: boolean) {
+  const left = NEW_YEAR_MIDNIGHT[city] - now.getTime();
+  const nf = new Intl.NumberFormat(isEn ? "en-AU" : "fa-IR", { minimumIntegerDigits: 2, useGrouping: false });
+  const year = isEn ? String(NEW_YEAR) : nf.format(NEW_YEAR);
+  if (left > 0 && left <= DAY) {
+    const total = Math.ceil(left / 1000);
+    const hms = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60].map((n) => nf.format(n)).join(":");
+    return { kind: "countdown" as const, hms, year };
+  }
+  if (left <= 0 && left > -DAY) {
+    return { kind: "greeting" as const, text: isEn ? "Happy New Year" : `سال ${year} مبارک` };
+  }
+  return null;
+}
+
 function Face({ h, m, s, night }: { h: number; m: number; s: number; night: boolean }) {
   const hourDeg = ((h % 12) + m / 60) * 30;
   const minuteDeg = (m + s / 60) * 6;
@@ -52,15 +72,22 @@ function Face({ h, m, s, night }: { h: number; m: number; s: number; night: bool
   );
 }
 
-export default function WorldClocks({ isEn }: { isEn: boolean }) {
+export default function WorldClocks({ isEn, newYear = false }: { isEn: boolean; newYear?: boolean }) {
   const [now, setNow] = useState<Date | null>(null);
+
+  // While a city counts down to the New Year the clocks tick every second;
+  // otherwise they move every 15 seconds.
+  const counting = newYear && now !== null && CITIES.some((c) => {
+    const left = NEW_YEAR_MIDNIGHT[c.key] - now.getTime();
+    return left > -1000 && left <= DAY;
+  });
 
   useEffect(() => {
     const tick = () => setNow(new Date());
     tick();
-    const id = window.setInterval(tick, 15_000);
+    const id = window.setInterval(tick, counting ? 1_000 : 15_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [counting]);
 
   return (
     <div className={styles.clocks} aria-label={isEn ? "Time in Sydney and Tehran" : "ساعت سیدنی و تهران"}>
@@ -83,6 +110,7 @@ export default function WorldClocks({ isEn }: { isEn: boolean }) {
               month: isEn ? "short" : "long",
             })
           : "";
+        const festive = newYear && now ? newYearLine(city.key, now, isEn) : null;
         return (
           <div key={city.key} className={styles.city}>
             <Face h={t?.h ?? 10} m={t?.m ?? 10} s={t?.s ?? 0} night={t ? t.h < 6 || t.h >= 18 : false} />
@@ -91,9 +119,18 @@ export default function WorldClocks({ isEn }: { isEn: boolean }) {
               <time className={styles.time} suppressHydrationWarning>
                 {time || " "}
               </time>
-              <span className={styles.date} suppressHydrationWarning>
-                {date || " "}
-              </span>
+              {festive?.kind === "countdown" ? (
+                <span className={`${styles.date} ${styles.festive}`}>
+                  <span className={styles.countdown}>{festive.hms}</span>
+                  {isEn ? ` to ${festive.year}` : ` مانده به ${festive.year}`}
+                </span>
+              ) : festive ? (
+                <span className={`${styles.date} ${styles.festive}`}>{festive.text}</span>
+              ) : (
+                <span className={styles.date} suppressHydrationWarning>
+                  {date || " "}
+                </span>
+              )}
             </div>
           </div>
         );
