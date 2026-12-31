@@ -35,6 +35,7 @@
 .tone_users   { --tone: #f472b6; }
 .tone_calendar { --tone: #fbbf24; }
 .tone_pause    { --tone: #fb923c; }
+.tone_sun      { --tone: #fb923c; }
 
 /* ── Card ──────────────────────────────────────────────────── */
 .card {
@@ -426,3 +427,4 @@
 .light .tone_users   { --tone: #db2777; }
 .light .tone_calendar { --tone: #d97706; }
 .light .tone_pause    { --tone: #c2410c; }
+.light .tone_sun      { --tone: #c2410c; }

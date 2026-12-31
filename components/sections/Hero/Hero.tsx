@@ -89,7 +89,7 @@ function buildSpark(data: ChartDataPoint[], isEn: boolean) {
   };
 }
 
-export default function Hero({ summer: summerFromServer = false }: { summer?: boolean }) {
+export default function Hero({ summer: summerFromServer = false, renderedAt }: { summer?: boolean; renderedAt?: number }) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
   // Summer New Year week: warm silk with sun glitter, clocks counting to midnight,
@@ -221,7 +221,7 @@ export default function Hero({ summer: summerFromServer = false }: { summer?: bo
           </div>
 
           <div className={styles.stripContainer}>
-            <MessageStrip variant="light" />
+            <MessageStrip variant="light" renderedAt={renderedAt} />
           </div>
 
           <div className={styles.visual}>

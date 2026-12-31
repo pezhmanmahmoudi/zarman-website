@@ -28,6 +28,16 @@ export function isSummerNewYear(now: number = Date.now()): boolean {
 }
 
 /**
+ * For the home page's server render (rebuilt every few minutes): the moment it is
+ * drawn, which the dated parts in the browser hydrate against, and whether the
+ * summer look is on then.
+ */
+export function homeRenderMoment(): { renderedAt: number; summer: boolean } {
+  const renderedAt = Date.now();
+  return { renderedAt, summer: isSummerNewYear(renderedAt) };
+}
+
+/**
  * The silk's summer colours, cool to warm, like a summer evening by the sea:
  * turquoise shallows, cobalt water (the logo's blue), sunset pink and the mango
  * of a low sun. (Cobalt straight into coral went a muddy mauve in the middle;

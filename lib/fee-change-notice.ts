@@ -10,8 +10,8 @@
  * Delete this file and its uses once the notice has expired.
  */
 
-const EFFECTIVE_AT = Date.parse("2027-01-01T00:00:00+11:00"); // 1 Jan 2027, 00:00 Sydney (AEDT)
-const SHOW_UNTIL = Date.parse("2027-02-01T00:00:00+11:00"); // shown through January
+export const EFFECTIVE_AT = Date.parse("2027-01-01T00:00:00+11:00"); // 1 Jan 2027, 00:00 Sydney (AEDT)
+export const SHOW_UNTIL = Date.parse("2027-02-01T00:00:00+11:00"); // shown through January
 
 export type FeeChangeNoticeText = { title: string; body: string; short: string };
 

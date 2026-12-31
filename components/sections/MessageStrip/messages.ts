@@ -1,4 +1,9 @@
-import { getFeeChangeNotice } from "@/lib/fee-change-notice";
+import { EFFECTIVE_AT, SHOW_UNTIL, getFeeChangeNotice } from "@/lib/fee-change-notice";
+import {
+  NEW_YEAR_MIDNIGHT,
+  SUMMER_NEW_YEAR_ENDS,
+  SUMMER_NEW_YEAR_STARTS,
+} from "@/lib/seasonal/summer-new-year";
 
 /**
  * MessageStrip — configurable message list
@@ -9,7 +14,8 @@ import { getFeeChangeNotice } from "@/lib/fee-change-notice";
  *  • `en`   English text shown when locale === "en"
  *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check" | "calendar"
  *    ("calendar" is for dated announcements, such as a fee change;
- *    "pause" is the live route notice the strip adds while a transfer route is closed)
+ *    "pause" is the live route notice the strip adds while a transfer route is closed;
+ *    "sun" is the summer New Year greeting)
  *
  * The card grows to fit the longest message, so nothing is truncated; keeping
  * each string under ~90 characters keeps it to one line on desktop.
@@ -25,7 +31,8 @@ export type StripIconType =
   | "users"
   | "check"
   | "calendar"
-  | "pause";
+  | "pause"
+  | "sun";
 
 export interface StripMessage {
   id: number;
@@ -85,14 +92,44 @@ const REGULAR_MESSAGES: StripMessage[] = [
   },
 ];
 
-// Fee-change announcement (December 2026 to January 2027): shown first while it is
-// current, then it drops out by itself (see lib/fee-change-notice.ts).
-function feeChangeMessage(): StripMessage | null {
-  const fa = getFeeChangeNotice("fa");
-  const en = getFeeChangeNotice("en");
+// Fee-change announcement (December 2026 to January 2027): shown while it is current,
+// then it drops out by itself (see lib/fee-change-notice.ts).
+function feeChangeMessage(now: number): StripMessage | null {
+  const fa = getFeeChangeNotice("fa", now);
+  const en = getFeeChangeNotice("en", now);
   return fa && en ? { id: 100, fa: fa.short, en: en.short, icon: "calendar" } : null;
 }
 
-const FEE_MESSAGE = feeChangeMessage();
+// New Year greeting for the summer New Year week (lib/seasonal/summer-new-year.ts):
+// "in advance" until midnight in Sydney, then for the new year. It leads the strip
+// and drops out by itself on 8 January.
+function newYearMessage(now: number): StripMessage | null {
+  if (now < SUMMER_NEW_YEAR_STARTS || now >= SUMMER_NEW_YEAR_ENDS) return null;
+  return now < NEW_YEAR_MIDNIGHT.syd
+    ? {
+        id: 300,
+        fa: "پیشاپیش سال نو میلادی مبارک؛ سپاس از اعتمادی که در سال ۲۰۲۶ به زرمان داشتید.",
+        en: "Happy New Year in advance! Thank you for trusting Zarman in 2026.",
+        icon: "sun",
+      }
+    : {
+        id: 300,
+        fa: "سال ۲۰۲۷ مبارک؛ سپاس از اعتمادی که در سال گذشته به زرمان داشتید.",
+        en: "Happy 2027! Thank you for trusting Zarman over the past year.",
+        icon: "sun",
+      };
+}
 
-export const STRIP_MESSAGES: StripMessage[] = FEE_MESSAGE ? [FEE_MESSAGE, ...REGULAR_MESSAGES] : REGULAR_MESSAGES;
+/** The strip's messages at a given moment, dated ones first. */
+export function stripMessagesAt(now: number): StripMessage[] {
+  return [newYearMessage(now), feeChangeMessage(now), ...REGULAR_MESSAGES].filter(
+    (m): m is StripMessage => m !== null,
+  );
+}
+
+const CHANGES = [EFFECTIVE_AT, SHOW_UNTIL, SUMMER_NEW_YEAR_STARTS, NEW_YEAR_MIDNIGHT.syd, SUMMER_NEW_YEAR_ENDS];
+
+/** When the list last changed before `now` (0 if never): the same number until the next change. */
+export function stripListSince(now: number): number {
+  return Math.max(0, ...CHANGES.filter((t) => t <= now));
+}
