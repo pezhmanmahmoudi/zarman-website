@@ -20,11 +20,12 @@ import {
   Play,
   ShieldCheck,
   Star,
+  Sun,
   Users,
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { STRIP_MESSAGES } from "./messages";
+import { stripListSince, stripMessagesAt } from "./messages";
 import type { StripIconType, StripMessage } from "./messages";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { routeNotice } from "@/lib/requests/route-copy";
@@ -41,11 +42,14 @@ const ICON_MAP: Record<StripIconType, LucideIcon> = {
   check: CircleCheck,
   calendar: CalendarClock,
   pause: PauseCircle,
+  sun: Sun,
 };
 
 const INTERVAL_MS = 6000;
 const SWIPE_THRESHOLD = 40;
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+
+const noSubscription = () => () => {};
 
 function subscribeReducedMotion(onChange: () => void) {
   const mq = window.matchMedia(REDUCED_MOTION);
@@ -53,15 +57,25 @@ function subscribeReducedMotion(onChange: () => void) {
   return () => mq.removeEventListener("change", onChange);
 }
 
-export default function MessageStrip({ variant = "dark" }: { variant?: "dark" | "light" } = {}) {
+export default function MessageStrip({ variant = "dark", renderedAt }: { variant?: "dark" | "light"; renderedAt?: number } = {}) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
+  // Dated messages (the fee change, the New Year greeting) follow the clock. The page
+  // passes the moment the server drew it, so the first paint matches the server's
+  // HTML; once running, the visitor's clock decides. stripListSince only changes
+  // when the list does, so this re-renders at most at those moments.
+  const listSince = useSyncExternalStore(
+    noSubscription,
+    () => stripListSince(Date.now()),
+    () => stripListSince(renderedAt ?? Date.now()),
+  );
   // While a transfer route is closed, that news leads the strip.
   const routePolicy = useRoutePolicy();
   const messages = useMemo<StripMessage[]>(() => {
+    const dated = stripMessagesAt(listSince);
     const fa = routeNotice(routePolicy, "fa"), en = routeNotice(routePolicy, "en");
-    return fa && en ? [{ id: 200, fa: fa.short, en: en.short, icon: "pause" }, ...STRIP_MESSAGES] : STRIP_MESSAGES;
-  }, [routePolicy]);
+    return fa && en ? [{ id: 200, fa: fa.short, en: en.short, icon: "pause" }, ...dated] : dated;
+  }, [routePolicy, listSince]);
   const COUNT = messages.length;
 
   const [{ active, leaving }, setSlides] = useState({ active: 0, leaving: -1 });

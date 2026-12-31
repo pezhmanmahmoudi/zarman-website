@@ -145,6 +145,9 @@
 }
 :global([dir="ltr"]) .titleAccent { padding: 0 0.04em 0.12em 0; }
 
+/* Summer New Year week: the accent takes the summer silk's colours. */
+.hero[data-summer] .titleAccent { background-image: var(--silk-ink-summer); }
+
 .titleAccentEn {
   font-size: 0.82em;
 }

@@ -2,8 +2,9 @@
 
 import { formatLocalizedNumber } from "@/lib/numbers";
 
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Button from "@/components/ui/Button/Button";
 import { Info } from "lucide-react";
@@ -20,6 +21,11 @@ import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import WorldClocks from "./WorldClocks";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
+import { useSummerNewYear } from "@/hooks/useSummerNewYear";
+import { SILK_SUMMER } from "@/lib/seasonal/summer-new-year";
+
+// Loaded only in the New Year week, so other days carry none of its code.
+const NewYearFireworks = dynamic(() => import("./NewYearFireworks"), { ssr: false });
 
 // Small trend line under the rates: the last few weeks of sell and buy prices,
 // one point per day, both lines on a shared scale.
@@ -83,9 +89,17 @@ function buildSpark(data: ChartDataPoint[], isEn: boolean) {
   };
 }
 
-export default function Hero() {
+export default function Hero({ summer: summerFromServer = false, renderedAt }: { summer?: boolean; renderedAt?: number }) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
+  // Summer New Year week: warm silk with sun glitter, clocks counting to midnight,
+  // fireworks of light (lib/seasonal/summer-new-year.ts).
+  const summer = useSummerNewYear(summerFromServer);
+  const heroRef = useRef<HTMLElement>(null);
+  const waveRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
   const { currentRates, chartDataDaily, isLoading } = useRates();
   const routePolicy = useRoutePolicy();
   const spark = useMemo(() => buildSpark(chartDataDaily, isEn), [chartDataDaily, isEn]);
@@ -115,17 +129,18 @@ export default function Hero() {
 
 
   return (
-    <section id="hero" className={styles.hero} aria-label={isEn ? "Zarman Exchange" : "معرفی زرمان"}>
+    <section ref={heroRef} id="hero" className={styles.hero} data-summer={summer || undefined} aria-label={isEn ? "Zarman Exchange" : "معرفی زرمان"}>
       {/* The guides come first, so the silk and the message banner pass over them. */}
       <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
-      <div className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} />
+      <div ref={waveRef} className={styles.wave} aria-hidden="true">
+        <SilkWave mirror={!isEn} palette={summer ? SILK_SUMMER : undefined} sparkle={summer ? 1 : 0} />
       </div>
+      {summer && <NewYearFireworks hostRef={heroRef} waveRef={waveRef} boardRef={boardRef} wordsRef={contentRef} mirror={!isEn} />}
 
       <div className={styles.container}>
         <div className={styles.layout}>
 
-          <div className={styles.content}>
+          <div ref={contentRef} className={styles.content}>
             {/* No label above the headline (design rule). The headline is the page's
                 h1; its first words stay for search engines and screen readers. The note
                 about Uluru stands beside the h1, not in it, so the heading that search
@@ -206,11 +221,11 @@ export default function Hero() {
           </div>
 
           <div className={styles.stripContainer}>
-            <MessageStrip variant="light" />
+            <MessageStrip variant="light" renderedAt={renderedAt} />
           </div>
 
           <div className={styles.visual}>
-            <div className={styles.boardStack}>
+            <div ref={boardRef} className={styles.boardStack}>
               <div className={styles.rateWidget} aria-label={isEn ? "Latest exchange rates" : "آخرین نرخ ارز"}>
                 {/* The hero's own silk wave runs through the top of the card. */}
                 <div className={styles.boardBand} aria-hidden="true">
@@ -218,6 +233,8 @@ export default function Hero() {
                       the dense middle of the sweep, edge to edge, with no white corner. */}
                   <SilkWave
                     mirror={!isEn}
+                    palette={summer ? SILK_SUMMER : undefined}
+                    sparkle={summer ? 1 : 0}
                     maxPixelRatio={1.5}
                     style={{ inset: "auto", top: 0, left: isEn ? "-80%" : 0, width: "180%", height: "500%" }}
                   />
@@ -294,7 +311,7 @@ export default function Hero() {
                 </div>
               </div>
               <div className={styles.clockSlot}>
-                <WorldClocks isEn={isEn} />
+                <WorldClocks isEn={isEn} newYear={summer} />
               </div>
             </div>
           </div>

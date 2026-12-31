@@ -15,6 +15,7 @@ import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { getFaqItems, getFaqAnswerText } from "@/data/faq";
 import { SITE_URL, organizationId, websiteId, getPageMetadata, serializeJsonLd } from "@/lib/seo";
 import HomeAppPrompt from "@/components/sections/AppPrompt/HomeAppPrompt";
+import { homeRenderMoment } from "@/lib/seasonal/summer-new-year";
 
 export const revalidate = 300;
 
@@ -135,6 +136,9 @@ export default async function Home({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
+  // Summer New Year week (31 Dec 2026 to 7 Jan 2027) and the strip's dated messages:
+  // decided here too, so the first paint already matches. Rebuilt every few minutes.
+  const { renderedAt, summer } = homeRenderMoment();
   const [rateSnapshot, financeConfig, routePolicy] = await Promise.all([
     getRatesSnapshot(),
     getFinanceConfig(),
@@ -149,7 +153,7 @@ export default async function Home({
       />
       <Header />
       <div className="flex flex-col w-full relative">
-        <Hero />
+        <Hero summer={summer} renderedAt={renderedAt} />
         <RateSection />
         <HomeAppPrompt />
         <AboutSection />
@@ -158,7 +162,7 @@ export default async function Home({
         <HowItWorks />
         <TestimonialSection locale={locale} />
         <FAQSection locale={locale} />
-        <FinalCTA />
+        <FinalCTA summer={summer} />
       </div>
       <Footer />
     </MarketProviders>

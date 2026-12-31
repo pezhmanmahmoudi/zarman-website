@@ -30,6 +30,10 @@
   color: transparent;
 }
 :global([dir="ltr"]) .ink { padding-bottom: 0.12em; }
+/* Summer New Year week: the summer silk's colours (phones keep plain ink, below). */
+@media (min-width: 1024px) {
+  .section[data-summer] .ink { background-image: var(--silk-ink-summer); }
+}
 .ink > span { white-space: nowrap; }
 
 .card {

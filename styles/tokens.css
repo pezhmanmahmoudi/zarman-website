@@ -53,6 +53,9 @@
   /* The login headline's silk ink, for one accent phrase at a time. The angle is
      mirrored for right-to-left text so it starts cool where reading starts. */
   --silk-ink: linear-gradient(92deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
+  /* The same ink in the summer silk's colours (New Year week, lib/seasonal):
+     turquoise, cobalt, sunset pink, mango, at the usual ink's contrast. */
+  --silk-ink-summer: linear-gradient(92deg, #0fb5a0 0%, #1e49e2 38%, #e43f80 72%, #f2902f 100%);
 
   /* =========================================
      2. TYPOGRAPHY SYSTEM (Persian-First + English Inter)
@@ -174,6 +177,7 @@
 
 [dir="rtl"] {
   --silk-ink: linear-gradient(268deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
+  --silk-ink-summer: linear-gradient(268deg, #0fb5a0 0%, #1e49e2 38%, #e43f80 72%, #f2902f 100%);
 }
 
 /* =========================================
