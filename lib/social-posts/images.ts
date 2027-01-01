@@ -69,17 +69,18 @@ function draw(text: string, { font, size, y, fill, left, right, maxWidth }: Text
   return { svg: `<path fill="${fill}" transform="translate(${start.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(6)} ${(-scale).toFixed(6)})" d="${outline}"/>`, left: start, width, size: fitted };
 }
 
+/** The only format Instagram takes, and a third of the size of a PNG. */
+const JPEG = { quality: 93, chromaSubsampling: "4:4:4" };
 const asset = (name: string) => readFile(join(process.cwd(), "lib/social-posts/assets", `${name}.png`));
 
 async function compose(background: "rates" | "special", body: string) {
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1080 1080">${body}</svg>`;
-  return sharp(await asset(background)).composite([{ input: Buffer.from(overlay) }]).png().toBuffer();
+  return sharp(await asset(background)).composite([{ input: Buffer.from(overlay) }]).jpeg(JPEG).toBuffer();
 }
 
-/** Stories are JPEG: the only format Instagram takes. */
 async function composeStory(background: "story-rates" | "story-special", body: string) {
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${body}</svg>`;
-  return sharp(await asset(background)).composite([{ input: Buffer.from(overlay) }]).jpeg({ quality: 93, chromaSubsampling: "4:4:4" }).toBuffer();
+  return sharp(await asset(background)).composite([{ input: Buffer.from(overlay) }]).jpeg(JPEG).toBuffer();
 }
 
 /** Open directions first. */

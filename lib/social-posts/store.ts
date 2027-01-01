@@ -5,11 +5,11 @@ import { toRoutePolicy } from "@/lib/requests/route-policy";
 import { activeSpecial } from "@/lib/special-rate";
 import { SITE_URL } from "@/lib/seo";
 import { rateCaption, specialCaption } from "./captions";
-import { renderRateImage, renderRateStory, renderSpecialImage, renderSpecialStory, type ChannelDirection } from "./images";
+import { renderRateImage, renderRateStory, renderSpecialImage, renderSpecialStory, type ChannelDirection, type ChannelRates } from "./images";
 import { deleteFacebookStory, deleteInstagramStory, postFacebookStory, postInstagramStory } from "./meta";
 import { previousDay, sydneyClock, type DayRates } from "./rules";
 import { NotSent, syncRates, type ChannelDeps, type ChannelPost, type Place, type PlaceResult } from "./run";
-import { storyPath, type Story } from "./story-link";
+import { picturePath, type Square, type Story } from "./story-link";
 import { deletePost, replacePhoto, sendPhoto, sendSticker } from "./telegram";
 
 /** Ready-made date stickers, one file a day, in the public media repository. */
@@ -124,11 +124,14 @@ const ALREADY_THERE = "23505";
 type Senders = Pick<ChannelDeps, "sendSticker" | "sendRates" | "editRates" | "sendSpecial">;
 const noSticker = async () => { throw new NotSent("The date sticker only goes to Telegram."); };
 
+const pictureUrl = (picture: Story | Square) => `${SITE_URL}${picturePath(picture, process.env.SUPABASE_SERVICE_ROLE_KEY ?? "")}`;
+const ratePicture = async (rates: ChannelRates) => ({ file: await drawn(renderRateImage(rates)), url: pictureUrl({ square: true, rates }) });
+
 const telegram: Senders = {
   sendSticker: async (file) => String((await sendSticker(file)).message_id),
-  sendRates: async (rates) => String((await sendPhoto(await drawn(renderRateImage(rates)), rateCaption(rates), "rate")).message_id),
-  editRates: async (messageId, rates) => { await replacePhoto(messageId, await drawn(renderRateImage(rates)), rateCaption(rates), "rate"); return messageId; },
-  sendSpecial: async (special) => String((await sendPhoto(await drawn(renderSpecialImage(special)), specialCaption(special), "special-rate")).message_id),
+  sendRates: async (rates) => String((await sendPhoto(await ratePicture(rates), rateCaption(rates), "rate")).message_id),
+  editRates: async (messageId, rates) => { await replacePhoto(messageId, await ratePicture(rates), rateCaption(rates), "rate"); return messageId; },
+  sendSpecial: async (special) => String((await sendPhoto({ file: await drawn(renderSpecialImage(special)), url: pictureUrl({ square: true, special }) }, specialCaption(special), "special-rate")).message_id),
 };
 
 /**
@@ -158,7 +161,7 @@ function stories(place: Place, post: (story: Story) => Promise<string>): Senders
 
 const senders: Record<Place, Senders> = {
   telegram,
-  instagram: stories("instagram", (story) => postInstagramStory(`${SITE_URL}${storyPath(story, process.env.SUPABASE_SERVICE_ROLE_KEY ?? "")}`)),
+  instagram: stories("instagram", (story) => postInstagramStory(pictureUrl(story))),
   facebook: stories("facebook", async (story) => postFacebookStory(await drawn("special" in story ? renderSpecialStory(story.special) : renderRateStory(story.rates, story.date)))),
 };
 
