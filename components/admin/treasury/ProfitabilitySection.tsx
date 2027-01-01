@@ -3,7 +3,7 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { fmtAUD, fmtIRT, fmtRate } from "@/lib/accounting-engine";
 import { EXPENSE_CATEGORY_FA } from "@/lib/treasury-utils";
-import type { MoneyLine, ProfitStatement, ProfitTrendPoint, RateSource } from "@/lib/profit-statement";
+import type { MoneyLine, ProfitStatement, ProfitTrendPoint, RateSource, SuspectTrade } from "@/lib/profit-statement";
 import ProfitPeriodPicker from "@/components/admin/treasury/ProfitPeriodPicker";
 import ProfitTrendSection from "@/components/admin/treasury/ProfitTrendSection";
 import MonthCloseCard from "@/components/admin/treasury/MonthCloseCard";
@@ -92,6 +92,32 @@ function ratesUsed(st: ProfitStatement): string {
   return `نرخ ابتدای دوره ${fmtRate(st.openingRate)} (${RATE_SOURCE_FA[st.rateSources.opening]})، ${closing}.`;
 }
 
+/** Trades whose Toman amount does not fit AUD × rate: a digit too many or too few moves the whole month's profit. */
+function SuspectTrades({ trades }: { trades: SuspectTrade[] }) {
+  if (!trades.length) return null;
+  const totalAUD = trades.reduce((sum, trade) => sum + trade.effectAUD, 0);
+  return (
+    <div className={s.alert} role="alert">
+      <CircleAlert size={18} aria-hidden="true" />
+      <div>
+        <p>
+          {trades.length === 1 ? "مبلغ تومانِ این معامله" : `مبلغ تومانِ ${trades.length} معامله`} با دلار و نرخش جور نیست و احتمالاً اشتباه تایپی است.
+          {" "}به همین خاطر سود این دوره حدود <Aud value={Math.abs(totalAUD)} /> دلار {totalAUD > 0 ? "بیشتر" : "کمتر"} از واقع نشان داده می‌شود.
+        </p>
+        <ul className={s.suspectList}>
+          {trades.map(trade => (
+            <li key={trade.id}>
+              <span>{trade.date}{trade.sender && <> · <bdi dir="auto">{trade.sender}</bdi></>}</span>
+              <span>ثبت‌شده: <Aud value={trade.aud} /> دلار و <Irt value={trade.toman} /> تومان. با نرخش باید حدود <Irt value={trade.expectedToman} /> تومان باشد.</span>
+              <Link href={`/admin/ledger?start=${trade.dateGregorian}&end=${trade.dateGregorian}`} prefetch={false} className={s.link}>اصلاح در لجر</Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function ProfitabilitySection({ statement: st, trend }: { statement?: ProfitStatement | null; trend?: ProfitTrendPoint[] }) {
   if (!st) {
     return <p className={s.empty}>برای ساختن صورت سود، نرخ خرید معتبر و نرخ ثبت آورده مالک لازم است. بخش هشدارهای خزانه را بررسی کنید.</p>;
@@ -124,6 +150,8 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
           <Fact label="مانده پس از برداشت مالک" hint="سود خالص منهای برداشت‌ها" line={owner.retained} />
         </dl>
       </section>
+
+      <SuspectTrades trades={st.suspectTrades ?? []} />
 
       {st.monthClose && (
         <MonthCloseCard key={st.period} state={st.monthClose} netAUD={st.net.aud} />

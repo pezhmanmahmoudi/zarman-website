@@ -209,6 +209,14 @@ test("profitability leads with AUD profit and lists every period", () => {
 
   const mismatch = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, checks: { balancesDifferenceAUD: 0, stockDifferenceAUD: 25, splitDifferenceAUD: 0 } } }));
   assert.match(mismatch, /role="alert"/);
+  // A trade with a digit too many in its Toman amount is named with its ledger day, the amount it should be and its effect.
+  const suspect = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, suspectTrades: [{ id: "typo", date: "1405/10/11", dateGregorian: "2027-01-01",
+    sender: "Test Customer", aud: 366.5, toman: 733794000, expectedToman: 73794000, effectAUD: 3473.68 }] } }));
+  assert.match(suspect, /role="alert"/);
+  assert.match(suspect, /احتمالاً اشتباه تایپی است/);
+  assert.match(suspect, /73,794,000/);
+  assert.match(suspect, /3,473.68.{0,12} دلار بیشتر/);
+  assert.ok(suspect.includes('href="/admin/ledger?start=2027-01-01&amp;end=2027-01-01"'));
   // Only toman can be on paper: the paper line names the toman still held.
   assert.match(html, /150,000,000.{0,4} تومان در حساب‌ها مانده/);
   assert.doesNotMatch(html, /سود دفتری موجودی|اثر رشد دلار|تسعیر بدهی/);

@@ -18,9 +18,17 @@ import {
   type LedgerRowInput,
   type OwnerLoanRowInput,
 } from "@/lib/accounting-engine";
+import { tradeAmountMismatch } from "@/lib/trade-amount-check";
 
 export type MoneyLine = { aud: number; irt: number };
-export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null };
+export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null; sender?: string | null };
+/** A trade whose Toman amount does not fit its AUD amount and rate: almost always a typo. */
+export type SuspectTrade = {
+  id: string; date: string; dateGregorian: string; sender: string | null;
+  aud: number; toman: number; expectedToman: number;
+  /** How much the gap moves this period's profit, in AUD at the closing rate. */
+  effectAUD: number;
+};
 export type ProfitPeriodRange = { period: string; from: string | null; to: string; openingDate: string | null };
 /** Where a valuation rate came from: a confirmed month-end close, that day's AUD purchases, or the buy rate in Settings. */
 export type RateSource = "closed" | "trades" | "settings";
@@ -81,6 +89,7 @@ export type ProfitStatement = {
     months: (MoneyLine & { month: string; label: string })[];
   };
   adjustmentRows: { id: string; date: string; account: string; aud: number; irt: number; notes: string | null }[];
+  suspectTrades: SuspectTrade[];
   checks: { balancesDifferenceAUD: number; stockDifferenceAUD: number; splitDifferenceAUD: number };
 };
 
@@ -398,6 +407,16 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
         notes: r.notes ?? null,
       }))
       .filter(r => r.aud !== 0 || r.irt !== 0),
+    suspectTrades: ledgerRows
+      .filter(r => (r.entry_type ?? "trade") === "trade" && !r.request_fee_entry_id && inPeriod(r.date_gregorian))
+      .flatMap(r => {
+        const mismatch = tradeAmountMismatch({ aud: Number(r.amount_aud), toman: Number(r.amount_toman), rate: Number(r.exchange_rate), feeAUD: Number(r.fee_aud) });
+        return mismatch ? [{
+          id: r.id, date: r.date_jalali || r.date_gregorian, dateGregorian: r.date_gregorian, sender: r.sender ?? null,
+          aud: Number(r.amount_aud), toman: Number(r.amount_toman), expectedToman: mismatch.expectedToman,
+          effectAUD: signedLeg(r, "IRT", Number(r.amount_toman) - mismatch.expectedToman) / rate,
+        }] : [];
+      }),
     checks: {
       balancesDifferenceAUD: sumLines(...Object.values(balances)).aud - closing.netAssetsAUD,
       stockDifferenceAUD: closing.audInventory - (audDrawers - outsideStockAUD),

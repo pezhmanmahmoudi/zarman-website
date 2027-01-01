@@ -252,6 +252,7 @@ async function loadTreasuryData(
     id: String(r.id),
     date_jalali: r.date_jalali as string | null,
     notes: r.notes as string | null,
+    sender: r.sender as string | null,
     type: r.type as string,
     entry_type: r.entry_type as string | null,
     amount_aud: Number(r.amount_aud ?? 0),

@@ -350,3 +350,29 @@ test("direct settlement transit rows give the same profit, WAC and bank balances
     assert.deepEqual(a.accountingWarnings, b.accountingWarnings);
   }
 });
+
+test("a trade whose Toman amount has a digit too many is flagged, real trades are not", () => {
+  const { tradeAmountMismatch } = compile("lib/trade-amount-check.ts");
+  // ZE43731 (1 Jan 2027): 366.50 AUD + 10 AUD fee at 196,000 was entered as 733,794,000 instead of 73,794,000.
+  const typo = tradeAmountMismatch({ aud: 366.5, toman: 733794000, rate: 196000, feeAUD: 10 });
+  assert.equal(typo.expectedToman, 73794000);
+  assert.equal(tradeAmountMismatch({ aud: 366.5, toman: 73794000, rate: 196000, feeAUD: 10 }), null);
+  assert.ok(tradeAmountMismatch({ aud: 366.5, toman: 7379400, rate: 196000, feeAUD: 10 }), "a missing digit is flagged too");
+  // The widest real gaps on the live ledger: fee on a tiny transfer, rounding to a round Toman figure.
+  assert.equal(tradeAmountMismatch({ aud: 50.38, toman: 9472000, rate: 148000, feeAUD: 10 }), null);
+  assert.equal(tradeAmountMismatch({ aud: 2948, toman: 323760000, rate: 120000, feeAUD: 0 }), null);
+  assert.equal(tradeAmountMismatch({ aud: 170, toman: 30000000, rate: 173000, feeAUD: 10 }), null);
+  // A small payment with fees over 20% is below the 25 AUD floor.
+  assert.equal(tradeAmountMismatch({ aud: 40, toman: 60 * 190000, rate: 190000, feeAUD: 0 }), null);
+  assert.equal(tradeAmountMismatch({ aud: 100, toman: 0, rate: 190000 }), null);
+
+  const bad = { ...sell("typo", "2026-02-20", 100, 150), amount_toman: 150000, sender: "Test Customer" };
+  const st = buildProfitStatement({ ...base, ledgerRows: [...ledgerRows, bad], range: profitPeriodRange("2026-02", base.firstDate, base.today), closingRate: 160, openingRate: 130 });
+  assert.equal(st.suspectTrades.length, 1);
+  assert.equal(st.suspectTrades[0].id, "typo");
+  assert.equal(st.suspectTrades[0].expectedToman, 15000);
+  assert.equal(st.suspectTrades[0].sender, "Test Customer");
+  near(st.suspectTrades[0].effectAUD, (150000 - 15000) / 160);
+  assert.equal(build("2026-02", 160, 130).suspectTrades.length, 0);
+  assert.equal(buildProfitStatement({ ...base, ledgerRows: [...ledgerRows, bad], range: profitPeriodRange("2026-01", base.firstDate, base.today), closingRate: 130, openingRate: 100 }).suspectTrades.length, 0);
+});

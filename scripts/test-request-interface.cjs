@@ -1857,7 +1857,7 @@ test("customer tracking uses five-minute automatic refresh and keeps manual refr
 test("final amounts: one confirmation replaces either amount using Persian digits and advances immediately", async () => {
   for (const [fundingText, funding, recipientText, recipient] of [["۶۳۷٬۰۰۰٬۰۰۰", 637000000, "۳٬۵۰۰", 3500], ["۶۴۰٬۰۰۰٬۰۰۰", 640000000, "۳٬۶۰۰.۲۵", 3600.25]]) {
     const original = { ...request, service_tier: "standard", priority_fee_status: "not_applicable", status: "action_required", funding_status: "partial", funding_received: 637000000,
-      quote: { ...request.quote, funding_currency: "IRT", funding_total: 639090000, recipient_currency: "AUD", recipient_amount: 3500 }, action_required: "Payment needs reconciliation. Please wait for the finance team." };
+      quote: { ...request.quote, funding_currency: "IRT", funding_total: 639090000, recipient_currency: "AUD", recipient_amount: 3500, applied_rate: 182000 }, action_required: "Payment needs reconciliation. Please wait for the finance team." };
     const calls = [], payment = { id: "existing", amount: 637000000, currency: "IRT", account_id: "irt-account", payment_reference: "AUTO-EXISTING", created_at: request.created_at };
     const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: original, payments: [payment], events: [], messages: [], receipts: [] }, 1: false }, actions: {
       mutateAdminRequest: async input => { calls.push(input); return { data: { ...original, version: original.version + 1, funding_received: funding, funding_status: "confirmed", status: "ready", action_required: null,
@@ -1886,6 +1886,32 @@ test("final amounts: one confirmation replaces either amount using Persian digit
     const summary = elements(tree, node => node.type?.name === "RequestPricingSummary")[0];
     assert.equal(summary.props.request.quote.funding_total, funding); assert.equal(summary.props.request.quote.recipient_amount, recipient);
   }
+});
+
+test("final amounts: a Toman amount with a digit too many is caught before sending", async () => {
+  // ZE43731 (1 Jan 2027): 366.50 AUD + 10 AUD fee at 196,000 was confirmed as 733,794,000 Toman instead of 73,794,000.
+  const original = { ...request, service_tier: "standard", priority_fee_status: "not_applicable", status: "awaiting_funds", funding_status: "unpaid",
+    quote: { ...request.quote, funding_currency: "IRT", funding_total: 73794000, recipient_currency: "AUD", recipient_amount: 366.5, applied_rate: 196000, base_fee_aud: 10, priority_fee_aud: 0, priority_fee_amount: 0 } };
+  const calls = [], payment = { id: "existing", amount: 73794000, currency: "IRT", account_id: "irt-account", payment_reference: "AUTO-EXISTING", created_at: request.created_at };
+  const h = load("components/requests/RequestDetailView.tsx", { states: { 0: { request: original, payments: [payment], events: [], messages: [], receipts: [] }, 1: false }, actions: {
+    mutateAdminRequest: async input => { calls.push(input); return { data: original }; },
+    getAdminRequest: async () => ({ error: "Supplementary history unavailable" }),
+  } });
+  const props = { id: request.id, admin: true, locale: "en" };
+  let tree = h.rerender("RequestDetailView", props);
+  requiredField(tree, "request-final-funding").props.onChange({ target: { value: "733,794,000" } });
+  requiredField(tree, "request-confirmation").props.onChange({ target: { checked: true } });
+  tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  tree = h.rerender("RequestDetailView", props);
+  assert.equal(calls.length, 0);
+  assert.match(markup(tree), /does not fit the AUD amount and rate/);
+  assert.match(markup(tree), /73,794,000/);
+  requiredField(tree, "request-final-funding").props.onChange({ target: { value: "73,794,000" } });
+  requiredField(tree, "request-confirmation").props.onChange({ target: { checked: true } });
+  tree = h.rerender("RequestDetailView", props);
+  await elements(tree, node => node.type === "form")[0].props.onSubmit({ preventDefault() {} });
+  assert.equal(calls.length, 1); assert.equal(calls[0].payload.final_funding_total, 73794000);
 });
 
 test("final amounts: invalid precision and missing confirmation never send a mutation", async () => {

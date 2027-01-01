@@ -13,6 +13,7 @@ import { feeLabel, requestDate, requestLabel, requestMoney, requestError, isRequ
 import { customerPhone } from "@/lib/requests/customer-phone";
 import { canRetryRequestEmail, getRequestJourney, requestActivityLabel, requestEmailStatus, requestEventSteps, requestMilestones, requestStageLabel, REQUEST_STEP_BY_MILESTONE } from "@/lib/requests/journey";
 import { isExchangeRate, isMoney } from "@/lib/requests/validation";
+import { requestTradeSides, tradeAmountMismatch } from "@/lib/trade-amount-check";
 import { localiseAmountDraft, normaliseAmountDigits } from "@/lib/numbers";
 import { RequestPricingSummary } from "./RequestPricingSummary";
 import { CompletedTransactionEditor } from "@/components/admin/transactions/CompletedTransactionEditor";
@@ -283,6 +284,15 @@ export function RequestDetailView({ id, admin = false, locale = "en", initialInt
       if (!fundingAccountValue) return invalid("funding-account", fa ? "حساب دریافت‌کننده را انتخاب کنید." : "Select the account that received the customer payment.");
       if (!accountingFeeValue.trim() || !(Number(accountingFeeValue) === 0 || isMoney(Number(accountingFeeValue), 100_000))) return invalid("accounting-fee", "Enter a valid fee in AUD (0 or more).");
       if (!isExchangeRate(Number(accountingRateValue))) return invalid("accounting-rate", "Enter a valid exchange rate.");
+      const sides = requestTradeSides({ amount: Number(finalFundingValue), currency: expectedCurrency },
+        { amount: Number(finalRecipientValue), currency: detail.request.quote.recipient_currency });
+      const mismatch = sides && tradeAmountMismatch({ ...sides, rate: Number(accountingRateValue), feeAUD: Number(accountingFeeValue) });
+      if (sides && mismatch) {
+        const expected = mismatch.expectedToman.toLocaleString("en-US"), rate = Number(accountingRateValue).toLocaleString("en-US");
+        return invalid(expectedCurrency === "IRT" ? "final-funding" : "final-recipient", fa
+          ? `مبلغ تومان با مبلغ دلار و نرخ جور نیست. با نرخ ${rate} باید حدود ${expected} تومان باشد. یک رقم اضافه یا جاافتاده را بررسی کنید.`
+          : `The Toman amount does not fit the AUD amount and rate. At ${rate} it should be about ${expected} Toman. Check for a missing or extra digit.`);
+      }
     }
     if (currentAction === "resume_funded_request" && !honourQuote) return invalid("honour-quote", fa ? "پس از بررسی، نرخ پذیرفته‌شده را تأیید کنید." : "Confirm the accepted quote after completing the checks.");
     if (currentAction === "await_funds" && editedMatch?.issue) return invalid("match-amounts", editedMatch.issue);
