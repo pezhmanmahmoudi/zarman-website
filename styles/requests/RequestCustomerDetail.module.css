@@ -29,7 +29,7 @@
 .exceptionPanel form { margin-block-end: 16px; }
 .exceptionPanel textarea { text-align: start; }
 .exceptionPanel input:not([type="checkbox"]), .exceptionPanel textarea { border-radius: 12px; }
-.exceptionPanel input:focus, .exceptionPanel textarea:focus { outline: none; box-shadow: 0 0 0 1px #a693e1; border-color: #a693e1; }
+.exceptionPanel input:focus, .exceptionPanel textarea:focus { outline: none; box-shadow: var(--field-ring, 0 0 0 1px #a693e1); border-color: var(--field-border-focus, #a693e1); }
 .exceptionPanel button { min-height: 44px; border-radius: 12px; }
 .actionChoices { display: flex; flex-wrap: wrap; gap: 10px; }
 .cancelChoice { color: #a34759 !important; border-color: #ecd7dd !important; background: #fffafb !important; }
@@ -43,7 +43,7 @@
 .conversation form { margin-block-start: 20px; gap: 14px; }
 .conversation form label { color: #655572; font-size: 13px; font-weight: 500; }
 .conversation form textarea { min-height: 128px; margin-block-start: 4px; padding: 14px 16px; border-radius: 14px; background: #fcfbff; color: #302346; font-size: 14px; line-height: 1.9; text-align: start; resize: vertical; }
-.conversation form textarea:focus { outline: none; border-color: #ac96ec; box-shadow: 0 0 0 1px #ac96ec; }
+.conversation form textarea:focus { outline: none; border-color: var(--field-border-focus, #ac96ec); box-shadow: var(--field-ring, 0 0 0 1px #ac96ec); }
 .conversation form textarea::placeholder { text-align: start; font-weight: 400; color: #9a8ca7; }
 .conversation form button { min-height: 44px; }
 .messageCount { font-size: 12px; color: #8b7b98; margin-inline-end: auto; }

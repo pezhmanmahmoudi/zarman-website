@@ -13,7 +13,8 @@
 .danger { color: #a43239; background: #fff5f5; border-color: #eeced1; }
 .danger:hover { background: #ffecec; box-shadow: 0 8px 18px -4px #a4323926; }
 .button:disabled, .secondary:disabled, .danger:disabled { cursor: wait; opacity: .55; }
-.button:focus-visible, .secondary:focus-visible, .danger:focus-visible, .field input:focus-visible, .field select:focus-visible, .field textarea:focus-visible, .service:focus-within { outline: 3px solid #a7b8ef; outline-offset: 3px; }
+.button:focus-visible, .secondary:focus-visible, .danger:focus-visible, .service:focus-within { outline: 3px solid #a7b8ef; outline-offset: 3px; }
+.field :is(input, select, textarea):focus-visible { outline: var(--field-outline, 3px solid #a7b8ef); outline-offset: 3px; border-color: var(--field-border-focus, #cbd8e0); box-shadow: var(--field-ring, none); }
 .grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
 .stack { display: grid; gap: 20px; }
 .card { background: #fff; border: 1px solid var(--request-line, #e5e7eb); border-radius: 16px; padding: clamp(18px, 2.5vw, 28px); box-shadow: none; min-width: 0; }
@@ -36,7 +37,8 @@
 .total { font-size: 18px; color: #20242c; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .field { display: grid; gap: 7px; font-size: 14px; font-weight: 550; }
-.field input, .field select, .field textarea { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #cbd8e0; background: white; color: #17313f; border-radius: 8px; padding: 11px 12px; font: inherit; min-height: 44px; }
+.field input, .field select, .field textarea { width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid var(--field-border, #cbd8e0); background: white; color: #17313f; border-radius: 8px; padding: 11px 12px; font: inherit; min-height: 44px; transition: var(--field-transition, none); }
+.field :is(input, select, textarea):hover:not(:focus, :disabled, [aria-invalid="true"]) { border-color: var(--field-border-hover, #cbd8e0); }
 .field textarea { min-height: 96px; resize: vertical; }
 .full { grid-column: 1 / -1; }
 .checkbox { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.65; margin-block: 16px; }

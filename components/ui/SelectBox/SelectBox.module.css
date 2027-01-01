@@ -27,16 +27,17 @@
 .triggerDefault {
   height: var(--field-h, 2.875rem);
   padding: 0 1rem;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-med, #cbd5e1);
+  background: var(--field-bg, var(--bg-card, #ffffff));
+  border: 1px solid var(--field-border, var(--border-med, #cbd5e1));
   box-sizing: border-box;
 }
+/* --field-* tokens come from the admin theme; elsewhere the fallbacks keep the old look. */
 .triggerDefault:hover {
-  border-color: var(--accent, #4f46e5);
+  border-color: var(--field-border-hover, var(--accent, #4f46e5));
 }
 .triggerOpen.triggerDefault {
-  border-color: var(--accent, #4f46e5);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 79, 70, 229), 0.15);
+  border-color: var(--field-border-focus, var(--accent, #4f46e5));
+  box-shadow: var(--field-ring, 0 0 0 3px rgba(var(--accent-rgb, 79, 70, 229), 0.15));
 }
 
 /* ── Variant: Ghost (استفاده در ماشین حساب) ── */
@@ -62,7 +63,7 @@
   min-width: 0;
   flex: 1;
   font-size: var(--select-font-size, 0.95rem);
-  font-weight: 500;
+  font-weight: var(--select-font-weight, 500);
   color: var(--text-main, inherit);
   white-space: nowrap;
   overflow: hidden;

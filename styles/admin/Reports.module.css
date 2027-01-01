@@ -108,11 +108,12 @@
 }
 
 .customRange input {
-  border: 1px solid #e2e8f0;
-  border-radius: 7px;
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius, .5rem);
   padding: .42rem;
   color: #334155;
-  background: #fff;
+  background: var(--field-bg, #fff);
+  transition: var(--field-transition);
   min-width: 0;
   max-width: 100%;
   min-height: var(--control-h, 2.25rem);
@@ -622,9 +623,10 @@
 
 .statementFilters select,.statementFilters input {
   min-width: 0;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--field-border);
+  border-radius: var(--control-radius, .5rem);
+  background-color: var(--field-bg, #fff);
+  transition: var(--field-transition);
   color: #334155;
   padding: .55rem;
   max-width: 100%;
@@ -758,9 +760,19 @@
   cursor: not-allowed;
 }
 
-.reports a:focus-visible, .reports button:focus-visible, .reports input:focus-visible, .reports select:focus-visible, .tableWrap:focus-visible, .backLink:focus-visible {
+.reports a:focus-visible, .reports button:focus-visible, .tableWrap:focus-visible, .backLink:focus-visible {
   outline: 3px solid rgba(79, 70, 229, .3);
   outline-offset: 3px;
+}
+
+.customRange input:hover:not(:focus), .statementFilters :is(select, input):hover:not(:focus) {
+  border-color: var(--field-border-hover);
+}
+
+.customRange input:focus, .statementFilters :is(select, input):focus {
+  outline: none;
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring);
 }
 
 @media (max-width: 560px) {

@@ -18,10 +18,12 @@
 .currentValue strong span { font-weight: 400; font-size: 0.75rem; color: var(--text-soft, #64748b); }
 .label { display: block; margin: 0 0 0.5rem; color: var(--text-main, #172033); font-size: 0.85rem; font-weight: 600; }
 .inputWrap { position: relative; display: flex; align-items: center; }
-.input { display: block; width: 100%; min-width: 0; min-height: 50px; padding: 0.75rem 1rem; border: 1px solid var(--border-strong, #b9c4d5); border-radius: 0.6rem; background: var(--bg-card, #fff); color: var(--text-main, #172033); font: inherit; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.input { display: block; width: 100%; min-width: 0; min-height: 50px; padding: 0.75rem 1rem; border: 1px solid var(--field-border, #b9c4d5); border-radius: 0.6rem; background: var(--field-bg, #fff); color: var(--text-main, #172033); font: inherit; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; transition: var(--field-transition); }
+.input:hover:not(:focus, [aria-invalid="true"]) { border-color: var(--field-border-hover); }
 .inputWrap:has(.suffix) .input { padding-right: 4.5rem; }
-.input:focus { border-color: var(--accent, #4f46e5); outline: 3px solid rgb(79 70 229 / 16%); outline-offset: 0; }
-.input[aria-invalid="true"] { border-color: var(--danger, #dc2626); }
+.input:focus { outline: none; border-color: var(--field-border-focus, #4f46e5); box-shadow: var(--field-ring, 0 0 0 1px #4f46e5); }
+.input[aria-invalid="true"] { border-color: var(--field-border-invalid, #dc2626); background-color: var(--field-bg-invalid, #fff); }
+.input[aria-invalid="true"]:focus { box-shadow: var(--field-ring-invalid, 0 0 0 1px #dc2626); }
 .suffix { position: absolute; right: 1rem; pointer-events: none; color: var(--text-soft, #64748b); font-size: 0.8rem; font-weight: 600; }
 .error { margin: 0.7rem 0 0; color: var(--danger, #b91c1c); font-size: 0.85rem; line-height: 1.5; overflow-wrap: anywhere; }
 .footer { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 0.65rem; padding: 1rem 1.5rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); border-top: 1px solid var(--border-soft, #e3e8ef); background: var(--bg-card, #fff); }
