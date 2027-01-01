@@ -43,7 +43,7 @@
   border-radius: 0;
 }
 
-.surface :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+.surface :where(button:not([data-field]), a, input:is([type="checkbox"], [type="radio"], [type="file"]), [tabindex]:not(input, select, textarea, [data-field])):focus-visible {
   outline: 3px solid var(--accent, #4338ca);
   outline-offset: 3px;
 }

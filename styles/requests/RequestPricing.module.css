@@ -15,11 +15,12 @@
 .loadingIcon { animation: editAmountsSpin 800ms linear infinite; }
 @keyframes editAmountsSpin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .editAmounts { transition: none; } .loadingIcon { animation: none; } }
-.edit:focus-visible, .editAmounts:focus-visible, .form :is(input, textarea, button):focus-visible { outline: 3px solid #93bcff; outline-offset: 2px; }
+.edit:focus-visible, .editAmounts:focus-visible, .form button:focus-visible { outline: 3px solid #93bcff; outline-offset: 2px; }
+.form :is(input, textarea):focus-visible { outline: var(--field-outline, 3px solid #93bcff); outline-offset: 2px; border-color: var(--field-border-focus, #c7d4e8); box-shadow: var(--field-ring, none); }
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; padding: 1rem; border: 1px solid #cbdcf9; border-radius: .75rem; background: #f8faff; }
 .form label { display: grid; gap: .4rem; color: #425773; font-size: .825rem; }
 .form label > span { color: #596981; font-size: .75rem; }
-.form input, .form textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: .7rem; border: 1px solid #c7d4e8; border-radius: .5rem; background: white; color: #12213a; font: inherit; }
+.form input, .form textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: .7rem; border: 1px solid var(--field-border, #c7d4e8); border-radius: .5rem; background: white; color: #12213a; font: inherit; transition: var(--field-transition, none); }
 .wide { grid-column: 1 / -1; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
 .actions button { padding: .65rem 1rem; border: 1px solid #c7d4e8; border-radius: .5rem; font: inherit; cursor: pointer; background: white; color: #193658; }

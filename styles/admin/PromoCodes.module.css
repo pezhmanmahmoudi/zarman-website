@@ -36,10 +36,12 @@
 .label small { color: var(--text-soft); font-weight: 400; }
 .hint { margin: 0; color: var(--text-soft); font-size: .75rem; line-height: 1.1rem; }
 
-.input { width: 100%; min-width: 0; height: var(--control-h); padding: 0 var(--control-px); border: 1px solid var(--border-med); border-radius: var(--control-radius); background: #fff; color: var(--text-main); font: inherit; font-size: var(--control-font); transition: border-color 150ms, box-shadow 150ms; }
+.input { width: 100%; min-width: 0; height: var(--control-h); padding: 0 var(--control-px); border: 1px solid var(--field-border); border-radius: var(--control-radius); background: var(--field-bg, #fff); color: var(--text-main); font: inherit; font-size: var(--control-font); transition: var(--field-transition); }
+.input:hover:not(:focus, [aria-invalid="true"]) { border-color: var(--field-border-hover); }
 .input::placeholder { color: var(--text-dim); opacity: .8; }
-.input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .18); }
-.input[aria-invalid="true"] { border-color: var(--danger); }
+.input:focus-visible { outline: none; border-color: var(--field-border-focus); box-shadow: var(--field-ring); }
+.input[aria-invalid="true"] { border-color: var(--field-border-invalid); background-color: var(--field-bg-invalid); }
+.input[aria-invalid="true"]:focus-visible { box-shadow: var(--field-ring-invalid); }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; text-transform: uppercase; }
 .fieldError { margin: 0; color: #b4283d; font-size: .75rem; line-height: 1.1rem; }
 

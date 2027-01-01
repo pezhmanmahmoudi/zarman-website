@@ -34,6 +34,23 @@
   --control-radius: .5rem;     /* 8px */
   --control-font: .8125rem;    /* 13px, 20px line box */
   --control-icon: 1rem;        /* 16px */
+  /* Text fields (inputs, selects, text areas, search boxes, list and date pickers).
+     At rest a quiet hairline; when selected, one crisp accent line that hugs the
+     field (the ledger search look), never a second ring or a gap. */
+  --field-bg: #fff;
+  --field-border: var(--border-med);
+  --field-border-hover: #b3bccb;
+  --field-border-focus: var(--accent);
+  --field-ring: 0 0 0 1px var(--accent);
+  --field-border-invalid: var(--danger);
+  --field-ring-invalid: 0 0 0 1px var(--danger);
+  --field-bg-invalid: #fffafb;
+  --field-bg-disabled: #f4f6f9;
+  --field-transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  --field-outline: none;       /* turns off the older offset rings in shared request styles */
+  /* List pickers (SelectBox) read like the text fields next to them. */
+  --select-font-size: .875rem;
+  --select-font-weight: 400;
   /* Persian names come out in the brand font. It must be first: Inter's own fallback (Arial) has Arabic letters too. */
   --font-en-stack: 'IRANSansX Persian', var(--font-en, 'Inter'), system-ui, -apple-system, sans-serif;
   --font-fa-stack: 'IRANSansX', 'Peyda', system-ui, sans-serif;
@@ -58,9 +75,19 @@
 }
 .theme *, .theme *::before, .theme *::after { box-sizing: border-box; }
 .theme :where(button, input, select, textarea) { font-family: inherit; }
-.theme :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+/* Keyboard ring for buttons, links and other controls. Text fields and the
+   list/date pickers ([data-field]) draw their own selected border instead. */
+.theme :where(button:not([data-field]), a, [tabindex]:not(input, select, textarea, [data-field]), input:is([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"])):focus-visible {
   outline: 3px solid #818cf8;
   outline-offset: 3px;
+}
+/* Every text field: accent caret, and when selected one crisp accent line.
+   Field styles in the page modules set the same look with the same tokens. */
+.theme :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]), select, textarea) { caret-color: var(--accent); }
+.theme :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="button"], [type="submit"], [type="reset"], [type="image"]), select, textarea):focus-visible { outline: none; border-color: var(--field-border-focus); box-shadow: var(--field-ring); }
+.theme [data-field]:is(:focus-visible, [aria-expanded="true"]) { outline: none; border-color: var(--field-border-focus); box-shadow: var(--field-ring); }
+@media (forced-colors: active) {
+  .theme :is(input, select, textarea, [data-field]):focus-visible { outline: 2px solid Highlight !important; outline-offset: 0 !important; }
 }
 .theme :where([dir='rtl'], [lang='fa']) { font-family: var(--font-fa-stack); }
 .theme :where(button):disabled { cursor: not-allowed; }

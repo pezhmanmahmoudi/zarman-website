@@ -91,7 +91,8 @@
 .confirmChoice.confirmChoice input { margin: 0; align-self: flex-start; flex: none; margin-top: 1px; }
 .emailChoice.emailChoice input, .confirmChoice.confirmChoice input { width: 18px; height: 18px; }
 .fieldHint { color: #687181; font-size: 12px; line-height: 1.5; font-weight: 400; }
-.fieldset [aria-invalid="true"] { border-color: #b53e3e; outline: 2px solid #b53e3e; outline-offset: 2px; }
+.fieldset [aria-invalid="true"] { border-color: #b53e3e; outline: var(--field-outline, 2px solid #b53e3e); outline-offset: 2px; }
+.fieldset [aria-invalid="true"]:focus-visible { border-color: var(--field-border-invalid, #b53e3e); box-shadow: var(--field-ring-invalid, none); }
 .formFeedback { margin: 0; padding: 10px 12px; border: 1px solid #e7bcbc; border-radius: 8px; background: #fff6f6; color: #923333; font-size: 13px; line-height: 1.5; }
 .paymentDirection { display: grid; gap: 12px; padding: 15px 16px; border: 1px solid #dce3f4; border-radius: 10px; background: #f7f9fe; }
 .paymentDirection > div { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
@@ -168,7 +169,8 @@
 .filter[aria-pressed="true"] { background: #eef2ff; border-color: #d4dcf6; color: #365bd6; }
 .search { display: flex; align-items: center; gap: 8px; flex: 0 1 240px; border: 1px solid #e1e5eb; border-radius: 9px; background: #fff; padding-inline: 12px; color: #687181; }
 .search input { min-width: 0; width: 100%; border: 0; min-height: 42px; color: #333d4d; background: transparent; font: inherit; font-size: 13px; outline: none; }
-.search:focus-within { outline: 3px solid #8fa7ef; outline-offset: 2px; }
+.search:focus-within { outline: var(--field-outline, 3px solid #8fa7ef); outline-offset: 2px; border-color: var(--field-border-focus, #e1e5eb); box-shadow: var(--field-ring, none); }
+.search input:focus-visible { box-shadow: none; }
 .queueTable { border: 1px solid #e5e7eb; border-radius: 12px; background: white; }
 .queueTable table { min-width: 880px; }
 .queueTable thead { background: #fafbfc; }
@@ -278,7 +280,7 @@
 .credentialField { display: grid; gap: 6px; color: #4b5565; font-size: 13px; font-weight: 550; }
 .credentialBox { display: flex; align-items: center; gap: 6px; }
 .credentialBox input { flex: 1; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid #e0e4eb; border-radius: 9px; background: #f8f9fb; color: #1f2937; font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
-.credentialBox input:focus-visible { outline: 3px solid #a7b8ef; outline-offset: 1px; }
+.credentialBox input:focus-visible { outline: var(--field-outline, 3px solid #a7b8ef); outline-offset: 1px; border-color: var(--field-border-focus, #e0e4eb); box-shadow: var(--field-ring, none); }
 
 /* Admin request header: back link, reference, one meta line, grouped actions */
 .adminHeader { display: grid; gap: 6px; margin-block-end: 20px; padding-block-end: 18px; border-block-end: 1px solid #e8ebf0; }

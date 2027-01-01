@@ -265,6 +265,7 @@ export function SelectBox({
         aria-activedescendant={expanded && activeIndex >= 0 && activeIndex < allOptions.length ? `${id}-option-${activeIndex}` : undefined}
         disabled={disabled}
         tabIndex={disabled ? -1 : 0}
+        data-field={variant === "ghost" ? undefined : ""}
         className={triggerClasses}
         onClick={() => expanded ? closeList() : openList()}
         onKeyDown={handleKeyDown}
