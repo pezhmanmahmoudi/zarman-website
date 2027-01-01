@@ -28,7 +28,7 @@ async function call<T>(method: string, fields: Fields, upload?: Upload, wait = 2
  * be there. So a harmless question goes first, repeated until Telegram answers it; while it does not,
  * nothing has been sent for certain. (The first special rate got no answer, 1 Jan 2027.)
  */
-async function send<T>(method: string, fields: Fields, upload?: Upload): Promise<T> {
+async function send<T>(method: string, fields: Fields, upload?: Upload, wait?: number): Promise<T> {
   for (let attempt = 1, answered = false; !answered; attempt++) {
     answered = await call("getMe", {}, undefined, 5_000).then(() => true, (error) => {
       if (error instanceof NotSent) throw error;
@@ -36,8 +36,22 @@ async function send<T>(method: string, fields: Fields, upload?: Upload): Promise
     });
     if (!answered && attempt === 3) throw new NotSent("Telegram is not answering now, so nothing was sent. Try again in a few minutes.");
   }
-  return call<T>(method, fields, upload);
+  return call<T>(method, fields, upload, wait);
 }
+
+/** A picture at a public address, and the same one as a file. */
+export type Picture = { url: string; file: Buffer };
+/**
+ * Telegram fetches the picture itself, so nothing big has to travel from here: both pictures the
+ * live site uploaded (1 and 2 Jan 2027) got no answer, while small requests and Instagram, which
+ * also fetches, went through. Only when Telegram says it cannot read the address is the file sent.
+ */
+const sendPicture = <T>(method: string, { url, file }: Picture, fields: (photo: string) => Fields) =>
+  send<T>(method, fields(url), undefined, 30_000).catch((error: Error) => {
+    if (!(error instanceof NotSent) || !/url|web.?page/i.test(error.message)) throw error;
+    console.error("[social posts] Telegram could not fetch the picture, so it is uploaded", error.message);
+    return call<T>(method, fields("attach://picture"), { field: "picture", file, name: "rate.jpg", type: "image/jpeg" }, 30_000);
+  });
 
 /** The channel's usual buttons: the website in green, then Telegram support in red and WhatsApp in blue. */
 const buttons = (campaign: string) => ({ inline_keyboard: [
@@ -48,11 +62,11 @@ const buttons = (campaign: string) => ({ inline_keyboard: [
 export const sendSticker = (file: Buffer) =>
   send<{ message_id: number }>("sendSticker", {}, { field: "sticker", file, name: "sticker.webm", type: "video/webm" });
 
-export const sendPhoto = (file: Buffer, caption: string, campaign: string) =>
-  send<{ message_id: number }>("sendPhoto", { caption, parse_mode: "HTML", reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" });
+export const sendPhoto = (picture: Picture, caption: string, campaign: string) =>
+  sendPicture<{ message_id: number }>("sendPhoto", picture, (photo) => ({ photo, caption, parse_mode: "HTML", reply_markup: buttons(campaign) }));
 
-export const replacePhoto = (messageId: string, file: Buffer, caption: string, campaign: string) =>
-  send("editMessageMedia", { message_id: Number(messageId), media: { type: "photo", media: "attach://photo", caption, parse_mode: "HTML" }, reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" })
+export const replacePhoto = (messageId: string, picture: Picture, caption: string, campaign: string) =>
+  sendPicture("editMessageMedia", picture, (media) => ({ message_id: Number(messageId), media: { type: "photo", media, caption, parse_mode: "HTML" }, reply_markup: buttons(campaign) }))
     .catch((error: Error) => { if (!/message is not modified/i.test(error.message)) throw error; });
 
 export const deletePost = (messageId: string) => call("deleteMessage", { message_id: Number(messageId) });

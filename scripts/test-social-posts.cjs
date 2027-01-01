@@ -181,13 +181,13 @@ test("two saves at once post once", async () => {
   assert.equal(w.sent.length, 1);
 });
 
-test("a story picture is only drawn for an address the site signed itself", () => {
+test("a picture is only drawn for an address the site signed itself", () => {
   const story = { rates: day, date: "2027-01-01" };
-  const query = new URL(link.storyPath(story, "secret"), "https://x").searchParams;
-  assert.deepEqual(link.readStory(query.get("d"), query.get("s"), "secret"), story);
+  const query = new URL(link.picturePath(story, "secret"), "https://x").searchParams;
+  assert.deepEqual(link.readPicture(query.get("d"), query.get("s"), "secret"), story);
   const forged = Buffer.from(JSON.stringify({ rates: withRates(1, 2), date: "2027-01-01" })).toString("base64url");
   for (const [data, signature, secret] of [[forged, query.get("s"), "secret"], [query.get("d"), "x", "secret"], [query.get("d"), query.get("s"), "other"], [null, null, "secret"], [query.get("d"), query.get("s"), ""]]) {
-    assert.equal(link.readStory(data, signature, secret), null);
+    assert.equal(link.readPicture(data, signature, secret), null);
   }
 });
 
@@ -229,7 +229,7 @@ test("the real fonts and backgrounds give 1280 px pictures for every state", asy
   const open = withRates(195000, 190000, { ir_au: { previous: null }, au_ir: { open: true, previous: 190000 } });
   for (const picture of [images.renderRateImage(day), images.renderRateImage(open), images.renderSpecialImage({ direction: "ir_au", rate: 193500, daily: 195000 })]) {
     const { width, height, format } = await sharp(await picture).metadata();
-    assert.deepEqual([width, height, format], [1280, 1280, "png"]);
+    assert.deepEqual([width, height, format], [1280, 1280, "jpeg"]);
   }
   // Instagram takes stories as JPEG only.
   for (const picture of [images.renderRateStory(day, "2027-01-01"), images.renderSpecialStory({ direction: "au_ir", rate: 191500, daily: 190000 })]) {
@@ -262,15 +262,22 @@ test("Telegram has to answer a harmless question before a post goes, and a post 
   const silence = () => { throw new Error("The operation was aborted due to timeout"); };
   const reply = (body, status = 200) => () => new Response(JSON.stringify(body), { status });
   const attempt = async (...answers) => {
-    const asked = [];
-    globalThis.fetch = async url => { asked.push(url.split("/").pop()); return answers.shift()(); };
+    const asked = [], photos = [];
+    globalThis.fetch = async (url, { body }) => { asked.push(url.split("/").pop()); if (body.has("photo")) photos.push(body.get("photo")); return answers.shift()(); };
     const telegram = compile("lib/social-posts/telegram.ts", { "server-only": {}, "./run": run });
-    return { result: await telegram.sendPhoto(Buffer.from("x"), "متن", "rate").then(({ message_id }) => message_id, error => error), asked };
+    return { result: await telegram.sendPhoto({ url: "https://site.test/picture", file: Buffer.from("x") }, "متن", "rate").then(({ message_id }) => message_id, error => error), asked, photos };
   };
   const yes = reply({ ok: true, result: {} }), posted = reply({ ok: true, result: { message_id: 182 } });
   try {
-    assert.deepEqual(await attempt(yes, posted), { result: 182, asked: ["getMe", "sendPhoto"] });
-    assert.deepEqual(await attempt(silence, silence, yes, posted), { result: 182, asked: ["getMe", "getMe", "getMe", "sendPhoto"] });
+    const byAddress = ["https://site.test/picture"];
+    assert.deepEqual(await attempt(yes, posted), { result: 182, asked: ["getMe", "sendPhoto"], photos: byAddress });
+    assert.deepEqual(await attempt(silence, silence, yes, posted), { result: 182, asked: ["getMe", "getMe", "getMe", "sendPhoto"], photos: byAddress });
+    // Telegram says it cannot read the address, so nothing was posted: the picture is uploaded.
+    for (const description of ["Bad Request: failed to get HTTP URL content", "Bad Request: wrong type of the web page content"]) {
+      assert.deepEqual(await attempt(yes, reply({ ok: false, description }, 400), posted), { result: 182, asked: ["getMe", "sendPhoto", "sendPhoto"], photos: [...byAddress, "attach://picture"] });
+    }
+    const forbidden = await attempt(yes, reply({ ok: false, description: "Forbidden: bot is not a member of the channel chat" }, 403));
+    assert.ok(forbidden.result instanceof run.NotSent); assert.deepEqual(forbidden.asked, ["getMe", "sendPhoto"]);
     const away = await attempt(silence, silence, silence);
     assert.ok(away.result instanceof run.NotSent); assert.deepEqual(away.asked, ["getMe", "getMe", "getMe"]);
     const refused = await attempt(reply({ ok: false, description: "Unauthorized" }, 401));
