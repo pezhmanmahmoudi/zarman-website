@@ -2,14 +2,17 @@ import { ratesKey, rateWarning, specialError, STICKER_HOUR, STICKER_LATEST_HOUR,
 import type { ChannelDirection, ChannelRates, SpecialRate } from "./images";
 
 /**
- * What goes to the Telegram channel and when. Each day gets at most one sticker and one rate
- * post: a post is claimed in the database before it is sent, and later rate changes edit it.
+ * What goes out and when. The same rules run once per place: the Telegram channel, and the
+ * Instagram and Facebook stories. In each place a day gets at most one sticker and one rate
+ * post: a post is claimed in the database before it is sent, and later rate changes replace
+ * what it shows.
  */
+export type Place = "telegram" | "instagram" | "facebook";
 export type PostKind = "sticker" | "rate" | "special";
 export type PostPayload = { key?: string; hold?: string | null; error?: string | null; special?: SpecialRate };
 export type ChannelPost = {
-  id: string; post_date: string; kind: PostKind; status: "pending" | "sending" | "sent" | "removed";
-  message_id: number | null; payload: PostPayload; updated_at: string;
+  id: string; post_date: string; place: Place; kind: PostKind; status: "pending" | "sending" | "sent" | "removed";
+  message_id: string | null; payload: PostPayload; updated_at: string;
 };
 /** installed: false until the database tables exist (migration 85); nothing is posted before that. */
 export type ChannelSettings = { installed: boolean; sticker_enabled: boolean; rates_enabled: boolean };
@@ -17,7 +20,9 @@ export type ChannelSettings = { installed: boolean; sticker_enabled: boolean; ra
 export type Outcome =
   | "off" | "wrong_site" | "no_rate" | "closed" | "waiting" | "held" | "unconfirmed" | "removed"
   | "unchanged" | "sent" | "updated" | "failed" | "too_early" | "too_late";
-export type Result = { outcome: Outcome; detail?: string; messageId?: number };
+export type Result = { outcome: Outcome; detail?: string; messageId?: string };
+
+export type PlaceResult = Result & { place: Place };
 
 export type ChannelDeps = {
   now(): Date;
@@ -30,22 +35,25 @@ export type ChannelDeps = {
   claim(date: string, kind: PostKind, payload: PostPayload): Promise<ChannelPost | null>;
   /** Notes why the day's post is not out yet, without ever touching one that is out. */
   park(date: string, kind: "sticker" | "rate", payload: PostPayload): Promise<void>;
+  /** Marks the post that is out as being changed. False when another change is under way: that one picks up the latest rates. */
+  startEdit(post: ChannelPost): Promise<boolean>;
   update(id: string, patch: Partial<Pick<ChannelPost, "status" | "message_id" | "payload">>): Promise<void>;
   sticker(date: string): Promise<Buffer>;
-  sendSticker(file: Buffer): Promise<number>;
-  sendRates(rates: ChannelRates): Promise<number>;
-  editRates(messageId: number, rates: ChannelRates): Promise<void>;
-  sendSpecial(special: SpecialRate): Promise<number>;
+  sendSticker(file: Buffer): Promise<string>;
+  sendRates(rates: ChannelRates): Promise<string>;
+  /** Makes the post that is out show these rates, and answers with its id: a new one where a post cannot be edited. */
+  editRates(messageId: string, rates: ChannelRates): Promise<string>;
+  sendSpecial(special: SpecialRate): Promise<string>;
 };
 
-/** Nothing was posted for certain. Any other error may have come after the post went out. */
+/** Certainly nothing was posted. Any other error may have come after the post went out. */
 export class NotSent extends Error {}
 
 const messageOf = (error: unknown) => error instanceof Error ? error.message : "Unknown error";
 
 /** Sends a claimed post. After an unclear failure the row stays "sending", so it is never sent twice by itself. */
-async function deliver(deps: ChannelDeps, post: ChannelPost, payload: PostPayload, send: () => Promise<number>): Promise<Result> {
-  let messageId: number;
+async function deliver(deps: ChannelDeps, post: ChannelPost, payload: PostPayload, send: () => Promise<string>): Promise<Result> {
+  let messageId: string;
   try {
     messageId = await send();
   } catch (error) {
@@ -80,7 +88,7 @@ export async function postSticker(deps: ChannelDeps, { force = false } = {}): Pr
 }
 
 /**
- * The day's rates: the first save posts them, later ones edit the same post.
+ * The day's rates: the first save posts them, later ones change the same post.
  * `approvedKey` is the numbers an admin looked at and approved in spite of a warning;
  * `force` posts them whatever the switch and the clock say. `onlyStarted` carries on with rates
  * that a save already put in line (or posted), and never starts a post by itself.
@@ -123,12 +131,14 @@ export async function syncRates(deps: ChannelDeps, { force = false, onlyStarted 
 
   let result: Result;
   if (live) {
+    // One change at a time: a story is replaced by a new one, and two at once would leave an extra one behind.
+    if (!await deps.startEdit(live)) return { outcome: "unconfirmed" };
     try {
-      await deps.editRates(live.message_id!, rates);
-      await deps.update(live.id, { payload: { key } });
-      result = { outcome: "updated", messageId: live.message_id! };
+      const messageId = await deps.editRates(live.message_id!, rates);
+      await deps.update(live.id, { status: "sent", message_id: messageId, payload: { key } });
+      result = { outcome: "updated", messageId };
     } catch (error) {
-      await deps.update(live.id, { payload: { ...live.payload, error: messageOf(error) } });
+      await deps.update(live.id, { status: "sent", payload: { ...live.payload, error: messageOf(error) } });
       return { outcome: "failed", detail: messageOf(error) };
     }
   } else {
@@ -164,7 +174,7 @@ export async function postSpecial(deps: ChannelDeps, direction: ChannelDirection
   if (problem) return { outcome: "failed", detail: problem };
   const twin = (await deps.specials(date)).find(({ status, payload: { special } }) =>
     (status === "sent" || status === "sending") && special?.direction === direction && special.rate === rate);
-  if (twin) return { outcome: "failed", detail: "This special rate was already announced today." };
+  if (twin) return { outcome: twin.status === "sent" ? "unchanged" : "unconfirmed", detail: "This special rate was already announced today." };
   const payload = { special: { direction, rate, daily: rates[direction].rate } };
   const post = await deps.claim(date, "special", payload);
   return post ? deliver(deps, post, payload, () => deps.sendSpecial(payload.special)) : { outcome: "unconfirmed" };

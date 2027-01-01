@@ -1,14 +1,10 @@
 import "server-only";
 import { NotSent } from "./run";
 
-export const CHANNEL_URL = "https://t.me/ZarmanEx";
 const CHANNEL = "@ZarmanEx";
 
 /** The channel's own bot if one is set, otherwise the bot that sends the admin alerts. */
 const token = () => process.env.TELEGRAM_CHANNEL_BOT_TOKEN?.trim() || process.env.TELEGRAM_BOT_TOKEN?.trim() || "";
-
-/** Test and preview sites share the live settings, so only the live site may post. */
-export const canPostFromHere = () => process.env.VERCEL_ENV === "production";
 
 type Fields = Record<string, string | number | boolean | object>;
 type Upload = { field: string; file: Buffer; name: string; type: string };
@@ -39,11 +35,11 @@ export const sendSticker = (file: Buffer) =>
 export const sendPhoto = (file: Buffer, caption: string, campaign: string) =>
   call<{ message_id: number }>("sendPhoto", { caption, parse_mode: "HTML", reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" });
 
-export const replacePhoto = (messageId: number, file: Buffer, caption: string, campaign: string) =>
-  call("editMessageMedia", { message_id: messageId, media: { type: "photo", media: "attach://photo", caption, parse_mode: "HTML" }, reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" })
+export const replacePhoto = (messageId: string, file: Buffer, caption: string, campaign: string) =>
+  call("editMessageMedia", { message_id: Number(messageId), media: { type: "photo", media: "attach://photo", caption, parse_mode: "HTML" }, reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" })
     .catch((error: Error) => { if (!/message is not modified/i.test(error.message)) throw error; });
 
-export const deletePost = (messageId: number) => call("deleteMessage", { message_id: messageId });
+export const deletePost = (messageId: string) => call("deleteMessage", { message_id: Number(messageId) });
 
 /** Whether the bot may post in the channel, for the admin page. */
 export async function channelConnection(): Promise<{ ok: boolean; detail: string }> {
