@@ -1266,7 +1266,11 @@ export async function updateSystemSettings(payload: any) {
     newValue: patch,
   }).catch(() => {});
 
-  return { success: true };
+  // The Telegram channel's rate post follows the saved rates (its own switch decides whether it may).
+  if (patch.buy_aud === undefined && patch.sell_aud === undefined) return { success: true };
+  const { syncRatesSafely } = await import("@/lib/telegram-channel/store");
+  const { ratesNotice } = await import("@/lib/telegram-channel/messages");
+  return { success: true, telegram: ratesNotice(await syncRatesSafely()) };
 }
 
 // ===========================================================================

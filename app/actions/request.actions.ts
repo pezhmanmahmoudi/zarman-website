@@ -936,6 +936,8 @@ export async function saveRequestSettings(input: { expectedVersion: number; sett
     if (error) throw error;
     // Route switches and limits show on public pages: drop their cached copy now.
     try { revalidateTag("request-settings", { expire: 0 }); } catch (cacheError) { console.error("[request settings cache invalidation]", cacheError); }
+    // Opening or closing a direction also changes what today's rate post in the Telegram channel says.
+    after(async () => { await (await import("@/lib/telegram-channel/store")).syncRatesSafely({ onlyStarted: true }); });
     if (changedKeys.length) {
       const { headers } = await import("next/headers");
       const list = await headers();
