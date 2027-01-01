@@ -506,77 +506,65 @@
   border-top: 1px solid rgba(15, 23, 42, 0.07);
 }
 
-/* New Year week only: room above the line for Santa's sleigh, which rides on it. */
+/* New Year week only: room above the line for Santa's sleigh and its reindeer, which ride on it. */
 .lastUpdated.lastUpdatedSleigh {
   position: relative;
-  margin-top: 60px;
+  margin-top: 66px;
 }
 .sleighTrack {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 100%;
-  height: 64px;
+  height: 76px;
   overflow: hidden;
-  /* The sleigh fades in where the line starts and out where it ends. */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
   pointer-events: none;
   container-type: inline-size;
+  /* The team fades in where the line starts and out where it ends. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
+/* The whole team crosses the line, then waits off it before the next run. SleighTeam.tsx sets
+   --sleigh-loop from the line's width so the team moves one stride per gallop cycle. */
 .sleighRide {
   position: absolute;
   left: 0;
-  bottom: 0;
-  width: 60px;
-  animation: sleighRideRtl 12s linear infinite;
+  bottom: -2px;
+  width: 150px;
+  animation: sleighRideRtl var(--sleigh-loop, 7.2s) linear infinite;
   will-change: transform;
 }
-/* A soft shadow on the line under the runners. */
-.sleighRide::after {
-  content: "";
-  position: absolute;
-  left: 4%;
-  right: 8%;
-  bottom: -3px;
-  height: 6px;
-  background: radial-gradient(closest-side, rgba(15, 36, 112, 0.22), rgba(15, 36, 112, 0));
-}
-.sleigh {
+.sleighTeam {
   display: block;
-  position: relative;
-  z-index: 1;
-  width: 100%;
+  overflow: hidden;
+  direction: ltr; /* the strip starts at its left edge on the Persian page too */
+  aspect-ratio: 300 / 134;
+}
+.sleighStrip {
+  display: block;
+  width: 1200%;
   max-width: none;
-  height: auto;
-  transform-origin: 50% 100%;
-  animation: sleighBob 0.9s ease-in-out infinite alternate;
+  height: 100%;
+  animation: sleighGallop 0.5s steps(12) infinite;
 }
 :global([dir="ltr"]) .sleighRide { animation-name: sleighRideLtr; }
-:global([dir="ltr"]) .sleigh { animation-name: sleighBobLtr; }
+:global([dir="ltr"]) .sleighTeam { transform: scaleX(-1); }
 @keyframes sleighRideRtl {
   0% { transform: translateX(100cqw); }
-  80% { transform: translateX(-100%); }
+  50% { transform: translateX(-100%); }
   100% { transform: translateX(-100%); }
 }
 @keyframes sleighRideLtr {
   0% { transform: translateX(-100%); }
-  80% { transform: translateX(100cqw); }
+  50% { transform: translateX(100cqw); }
   100% { transform: translateX(100cqw); }
 }
-/* The runners ride over small bumps in the snow. */
-@keyframes sleighBob {
-  from { transform: translateY(0) rotate(0deg); }
-  to { transform: translateY(-1.5px) rotate(-1.2deg); }
-}
-@keyframes sleighBobLtr {
-  from { transform: scaleX(-1) translateY(0) rotate(0deg); }
-  to { transform: scaleX(-1) translateY(-1.5px) rotate(-1.2deg); }
+@keyframes sleighGallop {
+  to { transform: translateX(-100%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sleighRide { animation: none; transform: translateX(calc(50cqw - 50%)); }
-  .sleigh { animation: none; }
-  :global([dir="ltr"]) .sleigh { transform: scaleX(-1); }
+  .sleighStrip { animation: none; }
 }
 
 .pulseDot {
@@ -692,8 +680,8 @@
   .sparkEnds { margin-inline: 18px; }
   .value { font-size: 28px; }
   .lastUpdated { margin-top: 18px; padding-top: 14px; }
-  .lastUpdated.lastUpdatedSleigh { margin-top: 54px; }
-  .sleighRide { width: 54px; }
+  .lastUpdated.lastUpdatedSleigh { margin-top: 58px; }
+  .sleighRide { width: 130px; }
 
   /* حذف کلمات متا در موبایل و تنظیم فاصله جایگزین (Message Strip) */
   .meta {

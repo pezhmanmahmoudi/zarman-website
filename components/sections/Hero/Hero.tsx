@@ -19,6 +19,7 @@ import MessageStrip from "@/components/sections/MessageStrip/MessageStrip";
 import Frame from "@/components/ui/Frame/Frame";
 import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import WorldClocks from "./WorldClocks";
+import SleighTeam from "./SleighTeam";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
 import { useSummerNewYear } from "@/hooks/useSummerNewYear";
@@ -92,8 +93,8 @@ function buildSpark(data: ChartDataPoint[], isEn: boolean) {
 export default function Hero({ summer: summerFromServer = false, renderedAt }: { summer?: boolean; renderedAt?: number }) {
   const { locale } = useParams<{ locale: string }>();
   const isEn = locale === "en";
-  // Summer New Year week: warm silk with sun glitter, clocks counting to midnight,
-  // fireworks of light (lib/seasonal/summer-new-year.ts).
+  // Summer New Year week: warm silk, a Santa hat on the logo, Santa's sleigh on the board,
+  // clocks counting to midnight, fireworks of light (lib/seasonal/summer-new-year.ts).
   const summer = useSummerNewYear(summerFromServer);
   const heroRef = useRef<HTMLElement>(null);
   const waveRef = useRef<HTMLDivElement>(null);
@@ -306,15 +307,9 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
 
                   {!isLoading && formattedLastUpdated && (
                     <div className={`${styles.lastUpdated} ${summer ? styles.lastUpdatedSleigh : ""}`} aria-live="polite">
-                      {/* New Year week: Santa's sleigh rides along this line, from the chart's oldest
-                          date towards its newest (right to left in Persian, left to right in English). */}
-                      {summer && (
-                        <span className={styles.sleighTrack} aria-hidden="true">
-                          <span className={styles.sleighRide}>
-                            <Image src="/images/seasonal/santa-sleigh.webp" alt="" width={240} height={204} sizes="64px" className={styles.sleigh} />
-                          </span>
-                        </span>
-                      )}
+                      {/* New Year week: Santa's sleigh, pulled by two reindeer, rides along this line from the
+                          chart's oldest date towards its newest (right to left in Persian, left to right in English). */}
+                      {summer && <SleighTeam />}
                       <span className={styles.pulseDot} aria-hidden="true" />
                       <span className={styles.lastUpdatedLabel}>{isEn ? "Updated" : "به‌روزرسانی"}</span>
                       <time className={styles.lastUpdatedTime} dateTime={currentRates.lastUpdated ?? undefined} dir={isEn ? "ltr" : "rtl"}>{formattedLastUpdated}</time>
