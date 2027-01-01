@@ -50,9 +50,9 @@ export async function channelConnection(): Promise<{ ok: boolean; detail: string
   try {
     const id = Number(token().split(":")[0]);
     if (!id) return { ok: false, detail: "No Telegram bot token is set in Vercel." };
-    const member = await call<{ status: string; can_post_messages?: boolean; can_edit_messages?: boolean; user: { username?: string } }>("getChatMember", { user_id: id });
-    const ok = member.status === "administrator" && Boolean(member.can_post_messages && member.can_edit_messages);
-    return { ok, detail: ok ? `@${member.user.username} can post in ${CHANNEL}.` : `@${member.user.username} is not allowed to post and edit in ${CHANNEL}.` };
+    const member = await call<{ status: string; can_post_messages?: boolean; user: { username?: string } }>("getChatMember", { user_id: id });
+    const ok = member.status === "administrator" && member.can_post_messages === true; // a bot may always edit and delete its own posts
+    return { ok, detail: ok ? `@${member.user.username} can post in ${CHANNEL}.` : `@${member.user.username} is not allowed to post in ${CHANNEL}.` };
   } catch (error) {
     return { ok: false, detail: error instanceof Error ? error.message : "Telegram did not answer." };
   }
