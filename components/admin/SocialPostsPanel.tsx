@@ -1,9 +1,9 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle, Clock3, Eye, Send, Sparkles, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCircle, Clock3, Eye, Send, Sparkles, Trash2 } from "lucide-react";
 import {
-  announceSpecial, getSocialPosts, postRatesNow, postStickerNow, previewSpecial, removeSpecial, setSocialPostSwitch,
+  announceSpecial, cancelPlanned, getSocialPosts, postRatesNow, postStickerNow, previewSpecial, removeSpecial, setSocialPostSwitch,
   type PostState, type Preview, type SocialPostsState, type SpecialPost, type Switch,
 } from "@/app/actions/social-posts.actions";
 import { AdminConfirmDialog } from "@/components/admin/ui/AdminConfirmDialog";
@@ -11,6 +11,7 @@ import { AdminToast } from "@/components/admin/ui/AdminToast";
 import { useAdminFeedback } from "@/components/admin/ui/useAdminFeedback";
 import { useAdminTransition } from "@/components/admin/ui/useAdminTransition";
 import { PLACE_NAME, ratesNotice, specialNotice, type Notice } from "@/lib/social-posts/messages";
+import type { PlannedPost, PlannedStatus } from "@/lib/social-posts/planned";
 import type { Place } from "@/lib/social-posts/run";
 import cardStyles from "@/styles/admin/AdminCards.module.css";
 import formStyles from "@/styles/admin/AdminForms.module.css";
@@ -26,6 +27,7 @@ const toman = (value: number) => `${value.toLocaleString("en-AU")} Toman`;
 const STORIES: Place[] = ["instagram", "facebook"];
 const placeUrl = (place: Place, messageId: string) =>
   place === "telegram" ? `https://t.me/ZarmanEx/${messageId}` : place === "instagram" ? "https://www.instagram.com/stories/zarmanex/" : "https://www.facebook.com/ZarmanEx";
+const sydneyTime = (at: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at));
 const longDate = (date: string) => new Intl.DateTimeFormat("en-AU", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${date}T00:00:00Z`));
 const daysLeft = (until: string, today: string) => Math.round((Date.parse(until) - Date.parse(today)) / 86_400_000);
 
@@ -57,6 +59,28 @@ function PreviewCard({ preview, alt }: { preview: Preview; alt: string }) {
     {/* eslint-enable @next/next/no-img-element */}
     <p className={styles.caption} lang="fa">{preview.caption}</p>
   </div>;
+}
+
+const PLANNED: Record<PlannedStatus, { tone: Tone; text: string }> = {
+  planned: { tone: "neutral", text: "Goes out by itself at this time." },
+  preparing: { tone: "neutral", text: "Almost there: the file is being handed over." },
+  publishing: { tone: "neutral", text: "Going out now." },
+  published: { tone: "success", text: "Posted." },
+  unconfirmed: { tone: "warning", text: "Not confirmed. Look there before posting it again." },
+  failed: { tone: "danger", text: "Not posted." },
+  cancelled: { tone: "neutral", text: "Cancelled." },
+};
+
+function PlannedItem({ post, disabled, onCancel }: { post: PlannedPost; disabled: boolean; onCancel: () => void }) {
+  const { tone, text } = PLANNED[post.status];
+  return <li>
+    <div className={styles.planned}>
+      <span>{sydneyTime(post.publish_at)}, {PLACE_NAME[post.place]} {post.kind}{post.song?.title && `, song: ${post.song.title}`}</span>
+      <p lang="fa" dir="rtl">{post.caption.split("\n")[0]}</p>
+      <State tone={tone}>{text}{post.error && ` ${post.error}`} <a href={post.permalink ?? post.media_url} target="_blank" rel="noreferrer">{post.permalink ? "See it" : "See the file"}</a></State>
+    </div>
+    {(post.status === "planned" || post.status === "preparing") && <button type="button" className={`${formStyles.btnSecondaryCompact} ${styles.delete}`} onClick={onCancel} disabled={disabled}><Trash2 size={14} aria-hidden="true" />Remove</button>}
+  </li>;
 }
 
 export function SocialPostsPanel() {
@@ -139,6 +163,16 @@ export function SocialPostsPanel() {
       await load();
     },
   });
+  const cancelPost = (post: PlannedPost) => confirm({
+    title: "Remove this post?",
+    message: `It will not go out on ${PLACE_NAME[post.place]}.`,
+    confirmLabel: "Remove", variant: "danger",
+    onConfirm: async () => {
+      const result = await cancelPlanned(post.id);
+      if (result.error) failed(result.error); else showToast({ type: "success", message: "The post is removed." });
+      await load();
+    },
+  });
   const ratesButton = (places: Place[], allowed: boolean) => {
     const open = places.filter((place) => unfinished(state.rate[place]));
     if (!allowed || !rates || !open.length || open.every((place) => waiting.includes(place))) return null;
@@ -210,59 +244,75 @@ export function SocialPostsPanel() {
         </div>
       </section>
 
-      <section className={cardStyles.panel} aria-labelledby="social-special">
-        <div className={`${cardStyles.panelHeader} ${cardStyles.panelHeaderTight}`}>
-          <div>
-            <h3 id="social-special" className={`${cardStyles.panelTitle} ${cardStyles.panelTitleAccent}`}><Sparkles size={18} aria-hidden="true" />Special rate</h3>
-            <p className={cardStyles.panelSubtitle}>A separate post with its own look{switches.stories ? ", on Telegram and as a story" : " on Telegram"}. The website keeps showing the day&apos;s rate.</p>
+      <div className={styles.column}>
+        <section className={cardStyles.panel} aria-labelledby="social-special">
+          <div className={`${cardStyles.panelHeader} ${cardStyles.panelHeaderTight}`}>
+            <div>
+              <h3 id="social-special" className={`${cardStyles.panelTitle} ${cardStyles.panelTitleAccent}`}><Sparkles size={18} aria-hidden="true" />Special rate</h3>
+              <p className={cardStyles.panelSubtitle}>A separate post with its own look{switches.stories ? ", on Telegram and as a story" : " on Telegram"}. The website keeps showing the day&apos;s rate.</p>
+            </div>
           </div>
-        </div>
-        <div className={`${cardStyles.panelBody} ${styles.stack}`}>
-          <form className={styles.stack} onSubmit={showSpecial}>
-            <fieldset className={styles.directions} aria-label="Direction">
-              {DIRECTIONS.map(({ value, label }) => {
-                const route = rates?.[value];
-                return <label key={value} className={styles.direction}>
-                  <input type="radio" name="special-direction" value={value} checked={direction === value} disabled={!route?.open} onChange={() => { setDirection(value); setSpecial(null); setSpecialError(""); }} />
-                  {label}
-                  <span>{!route ? "No rate today" : route.open ? `Today ${toman(route.rate)}` : "Switched off"}</span>
-                </label>;
+          <div className={`${cardStyles.panelBody} ${styles.stack}`}>
+            <form className={styles.stack} onSubmit={showSpecial}>
+              <fieldset className={styles.directions} aria-label="Direction">
+                {DIRECTIONS.map(({ value, label }) => {
+                  const route = rates?.[value];
+                  return <label key={value} className={styles.direction}>
+                    <input type="radio" name="special-direction" value={value} checked={direction === value} disabled={!route?.open} onChange={() => { setDirection(value); setSpecial(null); setSpecialError(""); }} />
+                    {label}
+                    <span>{!route ? "No rate today" : route.open ? `Today ${toman(route.rate)}` : "Switched off"}</span>
+                  </label>;
+                })}
+              </fieldset>
+              <div className={formStyles.fieldGroup}>
+                <label className={formStyles.label} htmlFor="special-rate">Special rate (Toman)</label>
+                <input id="special-rate" className={formStyles.input} inputMode="numeric" autoComplete="off" placeholder="e.g. 193,500" value={rate} aria-invalid={Boolean(specialError)} aria-describedby={specialError ? "special-rate-error" : undefined}
+                  onChange={(event) => { const digits = event.target.value.replace(/[^\d]/g, "").slice(0, 7); setRate(digits && Number(digits).toLocaleString("en-AU")); setSpecial(null); setSpecialError(""); }} />
+                {specialError && <span id="special-rate-error" className={formStyles.errorText} role="alert">{specialError}</span>}
+              </div>
+              {!special && <div><button type="submit" className={formStyles.btnSecondary} disabled={pending || !rate || !rates?.[direction].open}><Eye size={16} aria-hidden="true" />{pending ? "One moment…" : "See the post"}</button></div>}
+            </form>
+            {special && <>
+              <PreviewCard preview={special.preview} alt="The special rate" />
+              <div className={styles.actions}>
+                <button type="button" className={formStyles.btnPrimary} onClick={sendSpecial} disabled={pending || !canPost.telegram}><Send size={16} aria-hidden="true" />{pending ? "Posting…" : switches.stories ? "Post everywhere" : "Post on Telegram"}</button>
+                <button type="button" className={formStyles.btnSecondary} onClick={() => setSpecial(null)} disabled={pending}>Cancel</button>
+              </div>
+            </>}
+            {state.specials.length > 0 && <ul className={styles.list} aria-label="Recent special rates">
+              {state.specials.map((item) => {
+                const shown = item.places.filter((post) => post.visible), unclear = item.places.filter((post) => post.status === "sending");
+                return <li key={item.places[0].id}>
+                  <span>
+                    {DIRECTIONS.find(({ value }) => value === item.special.direction)?.label}: {toman(item.special.rate)}
+                    <small>
+                      {new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.at))}
+                      {item.places.every((post) => post.status === "removed") && ", deleted"}
+                      {unclear.length > 0 && `, not confirmed on ${unclear.map((post) => PLACE_NAME[post.place]).join(" and ")}: look there`}
+                      {shown.map((post) => <Fragment key={post.id}>{link(post.place, post.messageId, PLACE_NAME[post.place])}</Fragment>)}
+                    </small>
+                  </span>
+                  {shown.length > 0 && state.live && <button type="button" className={`${formStyles.btnSecondaryCompact} ${styles.delete}`} onClick={() => takeDown(item)} disabled={pending}><Trash2 size={14} aria-hidden="true" />Delete</button>}
+                </li>;
               })}
-            </fieldset>
-            <div className={formStyles.fieldGroup}>
-              <label className={formStyles.label} htmlFor="special-rate">Special rate (Toman)</label>
-              <input id="special-rate" className={formStyles.input} inputMode="numeric" autoComplete="off" placeholder="e.g. 193,500" value={rate} aria-invalid={Boolean(specialError)} aria-describedby={specialError ? "special-rate-error" : undefined}
-                onChange={(event) => { const digits = event.target.value.replace(/[^\d]/g, "").slice(0, 7); setRate(digits && Number(digits).toLocaleString("en-AU")); setSpecial(null); setSpecialError(""); }} />
-              {specialError && <span id="special-rate-error" className={formStyles.errorText} role="alert">{specialError}</span>}
+            </ul>}
+          </div>
+        </section>
+
+        {state.planned.length > 0 && <section className={cardStyles.panel} aria-labelledby="social-planned">
+          <div className={`${cardStyles.panelHeader} ${cardStyles.panelHeaderTight}`}>
+            <div>
+              <h3 id="social-planned" className={`${cardStyles.panelTitle} ${cardStyles.panelTitleAccent}`}><CalendarClock size={18} aria-hidden="true" />Planned posts</h3>
+              <p className={cardStyles.panelSubtitle}>Photos and reels you approved, in Sydney time.</p>
             </div>
-            {!special && <div><button type="submit" className={formStyles.btnSecondary} disabled={pending || !rate || !rates?.[direction].open}><Eye size={16} aria-hidden="true" />{pending ? "One moment…" : "See the post"}</button></div>}
-          </form>
-          {special && <>
-            <PreviewCard preview={special.preview} alt="The special rate" />
-            <div className={styles.actions}>
-              <button type="button" className={formStyles.btnPrimary} onClick={sendSpecial} disabled={pending || !canPost.telegram}><Send size={16} aria-hidden="true" />{pending ? "Posting…" : switches.stories ? "Post everywhere" : "Post on Telegram"}</button>
-              <button type="button" className={formStyles.btnSecondary} onClick={() => setSpecial(null)} disabled={pending}>Cancel</button>
-            </div>
-          </>}
-          {state.specials.length > 0 && <ul className={styles.list} aria-label="Recent special rates">
-            {state.specials.map((item) => {
-              const shown = item.places.filter((post) => post.visible), unclear = item.places.filter((post) => post.status === "sending");
-              return <li key={item.places[0].id}>
-                <span>
-                  {DIRECTIONS.find(({ value }) => value === item.special.direction)?.label}: {toman(item.special.rate)}
-                  <small>
-                    {new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.at))}
-                    {item.places.every((post) => post.status === "removed") && ", deleted"}
-                    {unclear.length > 0 && `, not confirmed on ${unclear.map((post) => PLACE_NAME[post.place]).join(" and ")}: look there`}
-                    {shown.map((post) => <Fragment key={post.id}>{link(post.place, post.messageId, PLACE_NAME[post.place])}</Fragment>)}
-                  </small>
-                </span>
-                {shown.length > 0 && state.live && <button type="button" className={`${formStyles.btnSecondaryCompact} ${styles.delete}`} onClick={() => takeDown(item)} disabled={pending}><Trash2 size={14} aria-hidden="true" />Delete</button>}
-              </li>;
-            })}
-          </ul>}
-        </div>
-      </section>
+          </div>
+          <div className={cardStyles.panelBody}>
+            <ul className={`${styles.list} ${styles.plannedList}`}>
+              {state.planned.map((post) => <PlannedItem key={post.id} post={post} disabled={pending} onCancel={() => cancelPost(post)} />)}
+            </ul>
+          </div>
+        </section>}
+      </div>
     </div>
     <AdminConfirmDialog {...dialogProps} />
     <AdminToast {...toastProps} />
