@@ -19,25 +19,25 @@ export function SettingsWorkspace({ platform }: { platform: ReactNode }) {
     <nav className={styles.tabs} aria-label="Settings sections">
       <button type="button" aria-pressed={section === "platform"} aria-controls="platform-settings"
         onClick={() => { setSection("platform"); window.history.replaceState(null, "", "#platform"); }}>
-        <TrendingUp size={17} aria-hidden="true" />Rates, fees & rewards
+        <TrendingUp size={17} aria-hidden="true" />Rates
       </button>
       <button type="button" aria-pressed={section === "transfers"} aria-controls="transfer-settings"
         onClick={() => { setSection("transfers"); window.history.replaceState(null, "", "#request-routes"); }}>
-        <SlidersHorizontal size={17} aria-hidden="true" />Routes &amp; transfer service
+        <SlidersHorizontal size={17} aria-hidden="true" />Transfers
       </button>
       <button type="button" aria-pressed={section === "social"} aria-controls="social-settings"
         onClick={() => { setSection("social"); window.history.replaceState(null, "", "#social"); }}>
-        <Send size={17} aria-hidden="true" />Social posts
+        <Send size={17} aria-hidden="true" />Social
       </button>
     </nav>
     {/* Both forms stay mounted so switching sections preserves unsaved edits. */}
-    <section id="platform-settings" hidden={section !== "platform"} aria-label="Rates, fees and rewards">{platform}</section>
-    <section id="transfer-settings" hidden={section !== "transfers"} aria-label="Transfer service settings">
+    <section id="platform-settings" hidden={section !== "platform"} aria-label="Rates">{platform}</section>
+    <section id="transfer-settings" hidden={section !== "transfers"} aria-label="Transfers">
       <p className={styles.description}>Availability, payment accounts, notifications and timing for new transfers.</p>
       <RequestSettingsForm defaultExpanded />
     </section>
     {/* Opened fresh each time: it shows what is in the channel right now. */}
-    {section === "social" && <section id="social-settings" aria-label="Social posts">
+    {section === "social" && <section id="social-settings" aria-label="Social">
       <SocialPostsPanel />
     </section>}
   </div>;

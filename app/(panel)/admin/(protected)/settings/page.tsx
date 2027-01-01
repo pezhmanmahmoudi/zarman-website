@@ -22,7 +22,7 @@ export default async function SettingsPage() {
 
       <div className={`${shellStyles.pageContent} ${shellStyles.pageContentNarrow}`}>
         {/* Header Section */}
-        <div className={`${cardStyles.sectionHeader} ${cardStyles.sectionHeaderLg}`}>
+        <div className={cardStyles.sectionHeader}>
           <div>
             <h1 className={`${cardStyles.sectionTitle} ${cardStyles.sectionTitleWithIcon}`}>
               <span className={cardStyles.sectionTitleIconAccent}>
@@ -30,9 +30,6 @@ export default async function SettingsPage() {
               </span>
               Settings
             </h1>
-            <p className={cardStyles.sectionDesc}>
-              Manage rates, rewards and the transfer service in one place. Save each section when ready.
-            </p>
           </div>
         </div>
 

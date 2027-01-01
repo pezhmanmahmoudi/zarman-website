@@ -126,25 +126,33 @@ test("announcing one changes the website before anything is posted, and a refusa
   assert.deepEqual(p.steps, []);
 });
 
-test("deleting its posts ends it on the website, but never a newer special rate; it can also end there alone", async () => {
+test("ending it with its posts takes it off the website first, but never a newer special rate; it can also end there alone", async () => {
   const post = { id: "1", place: "telegram", message_id: "9", created_at: new Date().toISOString(), payload: { special: { direction: "ir_au", rate: 193500, daily: 195000 } } };
   const p = panel({ posts: [post], site: { ir_au: 193500, au_ir: null } });
-  assert.deepEqual({ ...await p.actions.removeSpecial(["1"]) }, {});
+  assert.deepEqual({ ...await p.actions.removeSpecial(["1"], true) }, {});
   assert.deepEqual(p.steps, ["site ir_au null", "delete telegram", "removed 1"]);
+  // Old posts about the same number: cleaning them up leaves today's special rate alone.
+  const old = panel({ posts: [post], site: { ir_au: 193500, au_ir: null } });
+  await old.actions.removeSpecial(["1"]);
+  assert.deepEqual(old.steps, ["delete telegram", "removed 1"]);
   const newer = panel({ posts: [post], site: { ir_au: 193000, au_ir: null } });
-  await newer.actions.removeSpecial(["1"]);
+  await newer.actions.removeSpecial(["1"], true);
   assert.deepEqual(newer.steps, ["delete telegram", "removed 1"]);
   const alone = panel();
   await alone.actions.endSiteSpecial("ir_au");
   assert.deepEqual(alone.steps, ["site ir_au null"]);
 });
 
-test("one that a network never confirmed can be sent again there, while it still counts and after the wait", async () => {
-  const row = { id: "1", place: "telegram", updated_at: new Date(Date.now() - 3 * 60_000).toISOString(), payload: { special: { direction: "ir_au", rate: 193500, daily: 195000 }, error: "timeout" } };
+test("one that a network refused or never confirmed can be sent again there, while it still counts and after the wait", async () => {
+  const row = { id: "1", place: "telegram", status: "sending", updated_at: new Date(Date.now() - 3 * 60_000).toISOString(), payload: { special: { direction: "ir_au", rate: 193500, daily: 195000 }, error: "timeout" } };
   const on = { ir_au: 193500, au_ir: null };
   const p = panel({ posts: [row], site: on });
   assert.deepEqual((await p.actions.resendSpecial(["1"])).map(({ place, outcome }) => [place, outcome]), [["telegram", "sent"]]);
   assert.deepEqual(p.steps, ["pending 1", "telegram ir_au 193500"]);
+  // One that was refused is certainly not there: no wait.
+  const refusedRow = panel({ posts: [{ ...row, status: "pending", updated_at: new Date().toISOString() }], site: on });
+  await refusedRow.actions.resendSpecial(["1"]);
+  assert.deepEqual(refusedRow.steps, ["telegram ir_au 193500"]);
   for (const [options, reason] of [[{ posts: [], site: on }, /Nothing is waiting/], [{ posts: [{ ...row, updated_at: new Date().toISOString() }], site: on }, /two minutes/], [{ posts: [row], site: { ir_au: null, au_ir: null } }, /has ended/]]) {
     const refused = panel(options);
     assert.match((await refused.actions.resendSpecial(["1"])).error, reason);
