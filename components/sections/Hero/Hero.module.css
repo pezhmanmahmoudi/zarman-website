@@ -344,12 +344,31 @@
 }
 
 /* The logo tile sits on the band's lower edge. */
+.boardLogoWrap {
+  position: relative;
+  display: block;
+  margin-top: -32px;
+  line-height: 0;
+}
 .boardLogo {
   width: 64px;
   height: 64px;
-  margin-top: -32px;
   border-radius: 16px;
   box-shadow: 0 0 0 4px #fff, 0 10px 24px -10px rgba(30, 73, 226, 0.55);
+}
+
+/* New Year week only: a Santa hat sits on the logo tile, brim over its top edge. */
+.santaHat {
+  position: absolute;
+  left: -4%;
+  top: -97%;
+  width: 128%;
+  max-width: none;
+  height: auto;
+  transform: rotate(-8deg);
+  transform-origin: 42% 83%;
+  filter: drop-shadow(0 5px 6px rgba(15, 36, 112, 0.3));
+  pointer-events: none;
 }
 
 .status,
@@ -592,7 +611,8 @@
   :global([dir="ltr"]) .subtitle { line-height: 1.6; }
   .boardBand { height: 92px; }
   .boardBody { padding: 0 18px 18px; }
-  .boardLogo { width: 56px; height: 56px; margin-top: -28px; border-radius: 14px; }
+  .boardLogoWrap { margin-top: -28px; }
+  .boardLogo { width: 56px; height: 56px; border-radius: 14px; }
   .status, .hero .status { font-size: 16px; margin-top: 12px; }
   .ratesData { margin-top: 18px; }
   .spark { width: calc(100% + 36px); margin: 16px -18px 0; }

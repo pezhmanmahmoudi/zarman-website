@@ -133,7 +133,7 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
       {/* The guides come first, so the silk and the message banner pass over them. */}
       <Frame top={false} split="calc(100% - 24px - 440px - 32px)" />
       <div ref={waveRef} className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} palette={summer ? SILK_SUMMER : undefined} sparkle={summer ? 1 : 0} />
+        <SilkWave mirror={!isEn} palette={summer ? SILK_SUMMER : undefined} />
       </div>
       {summer && <NewYearFireworks hostRef={heroRef} waveRef={waveRef} boardRef={boardRef} wordsRef={contentRef} mirror={!isEn} />}
 
@@ -234,14 +234,17 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
                   <SilkWave
                     mirror={!isEn}
                     palette={summer ? SILK_SUMMER : undefined}
-                    sparkle={summer ? 1 : 0}
                     maxPixelRatio={1.5}
                     style={{ inset: "auto", top: 0, left: isEn ? "-80%" : 0, width: "180%", height: "500%" }}
                   />
                 </div>
 
                 <div className={styles.boardBody}>
-                  <Image src="/images/brand/zarman-mark.svg" alt="" width={56} height={56} className={styles.boardLogo} />
+                  <span className={styles.boardLogoWrap}>
+                    <Image src="/images/brand/zarman-mark.svg" alt="" width={56} height={56} className={styles.boardLogo} />
+                    {/* New Year week: the logo wears a Santa hat (a 3D render, velvet and fur). */}
+                    {summer && <Image src="/images/seasonal/santa-hat.webp" alt="" width={400} height={362} sizes="96px" className={styles.santaHat} />}
+                  </span>
 
                   <p className={styles.status}>
                     {isLoading

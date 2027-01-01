@@ -26,7 +26,7 @@ export default function FinalCTA({ summer: summerFromServer = false }: { summer?
     <section id="contact" className={styles.section} data-summer={summer || undefined} aria-label={isEn ? "Final sign up" : "ثبت نام نهایی"}>
       <Frame split="calc(100% - 24px - 448px - 36px)" />
       <div className={styles.wave} aria-hidden="true">
-        <SilkWave mirror={!isEn} portraitStretch={0.75} maxPixelRatio={1.5} palette={summer ? SILK_SUMMER : undefined} sparkle={summer ? 1 : 0} />
+        <SilkWave mirror={!isEn} portraitStretch={0.75} maxPixelRatio={1.5} palette={summer ? SILK_SUMMER : undefined} />
       </div>
       <div className={`${shared.container} ${styles.layout}`}>
         <div className={styles.pane}>
