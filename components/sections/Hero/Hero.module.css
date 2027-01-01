@@ -506,6 +506,67 @@
   border-top: 1px solid rgba(15, 23, 42, 0.07);
 }
 
+/* New Year week only: room above the line for Santa's sleigh and its reindeer, which ride on it. */
+.lastUpdated.lastUpdatedSleigh {
+  position: relative;
+  margin-top: 66px;
+}
+.sleighTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 76px;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+  /* The team fades in where the line starts and out where it ends. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+/* The whole team crosses the line, then waits off it before the next run. SleighTeam.tsx sets
+   --sleigh-loop from the line's width so the team moves one stride per gallop cycle. */
+.sleighRide {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 150px;
+  animation: sleighRideRtl var(--sleigh-loop, 7.2s) linear infinite;
+  will-change: transform;
+}
+.sleighTeam {
+  display: block;
+  overflow: hidden;
+  direction: ltr; /* the strip starts at its left edge on the Persian page too */
+  aspect-ratio: 300 / 134;
+}
+.sleighStrip {
+  display: block;
+  width: 1200%;
+  max-width: none;
+  height: 100%;
+  animation: sleighGallop 0.5s steps(12) infinite;
+}
+:global([dir="ltr"]) .sleighRide { animation-name: sleighRideLtr; }
+:global([dir="ltr"]) .sleighTeam { transform: scaleX(-1); }
+@keyframes sleighRideRtl {
+  0% { transform: translateX(100cqw); }
+  50% { transform: translateX(-100%); }
+  100% { transform: translateX(-100%); }
+}
+@keyframes sleighRideLtr {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(100cqw); }
+  100% { transform: translateX(100cqw); }
+}
+@keyframes sleighGallop {
+  to { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sleighRide { animation: none; transform: translateX(calc(50cqw - 50%)); }
+  .sleighStrip { animation: none; }
+}
+
 .pulseDot {
   width: 7px;
   height: 7px;
@@ -619,6 +680,8 @@
   .sparkEnds { margin-inline: 18px; }
   .value { font-size: 28px; }
   .lastUpdated { margin-top: 18px; padding-top: 14px; }
+  .lastUpdated.lastUpdatedSleigh { margin-top: 58px; }
+  .sleighRide { width: 130px; }
 
   /* حذف کلمات متا در موبایل و تنظیم فاصله جایگزین (Message Strip) */
   .meta {
