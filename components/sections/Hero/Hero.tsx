@@ -305,7 +305,16 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
                   )}
 
                   {!isLoading && formattedLastUpdated && (
-                    <div className={styles.lastUpdated} aria-live="polite">
+                    <div className={`${styles.lastUpdated} ${summer ? styles.lastUpdatedSleigh : ""}`} aria-live="polite">
+                      {/* New Year week: Santa's sleigh rides along this line, from the chart's oldest
+                          date towards its newest (right to left in Persian, left to right in English). */}
+                      {summer && (
+                        <span className={styles.sleighTrack} aria-hidden="true">
+                          <span className={styles.sleighRide}>
+                            <Image src="/images/seasonal/santa-sleigh.webp" alt="" width={240} height={204} sizes="64px" className={styles.sleigh} />
+                          </span>
+                        </span>
+                      )}
                       <span className={styles.pulseDot} aria-hidden="true" />
                       <span className={styles.lastUpdatedLabel}>{isEn ? "Updated" : "به‌روزرسانی"}</span>
                       <time className={styles.lastUpdatedTime} dateTime={currentRates.lastUpdated ?? undefined} dir={isEn ? "ltr" : "rtl"}>{formattedLastUpdated}</time>

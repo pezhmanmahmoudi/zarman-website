@@ -3,7 +3,8 @@
  *
  * New Year falls in high summer in Australia, so for one week the hero's silk takes
  * the warm colours of a summer evening by the sea (turquoise shallows, cobalt
- * water, sunset pink and a mango sun), the logo on the rate board wears a Santa hat,
+ * water, sunset pink and a mango sun), the logo on the rate board wears a Santa hat and
+ * Santa's sleigh rides along the board's bottom line,
  * the Sydney and Tehran clocks count down to midnight, and a few fireworks of light
  * open over the silk.
  *
