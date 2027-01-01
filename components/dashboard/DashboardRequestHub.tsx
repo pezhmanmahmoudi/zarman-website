@@ -377,7 +377,7 @@ export function DashboardRequestHub({
   const enteredAmount = quoteSource === "irt" ? getRawNumber(equivalentStr) : rawAmount;
   useEffect(() => { setAuthoritativeQuote(null); }, [enteredAmount, quoteSource, txType, selectedRecipientId, appliedPromoCode, sourceOfFunds, reasonForTransfer, institutionId, institutionName, paymentLink, serviceKind]);
   useEffect(() => { if (step !== 2) setAuthoritativeQuote(null); }, [step]);
-  const appliedFee = requestFeeAud(rawAmount, financeConfig, serviceKind);
+  const appliedFee = requestFeeAud(rawAmount, txType, financeConfig, serviceKind);
   const routeLimits = routePolicy ? { sell_aud: { enabled: routePolicy.sell_aud.active, min_aud: routePolicy.sell_aud.min_aud, max_aud: routePolicy.sell_aud.max_aud }, buy_aud: { enabled: routePolicy.buy_aud.active, min_aud: routePolicy.buy_aud.min_aud, max_aud: routePolicy.buy_aud.max_aud } } : null;
   const amountIssue = routeLimits ? routeAmountIssue(routeLimits, txType, rawAmount > 0 ? rawAmount : undefined) : null;
   const amountIssueText = amountIssue && amountIssue.kind !== "inactive" ? routeIssueMessage(amountIssue, locale) : "";

@@ -39,7 +39,7 @@ function compile(file, localRequire) {
 const pricing = compile("lib/pricing.ts", require);
 const numbers = compile("lib/numbers.ts", require);
 const serviceFees = compile("lib/service-fees.ts", id => id === "@/lib/pricing" ? pricing : id === "@/lib/numbers" ? numbers : require(id));
-const quoteMoney = compile("lib/requests/quote-money.ts", id => id === "@/lib/service-fees" ? serviceFees : require(id));
+const quoteMoney = compile("lib/requests/quote-money.ts", id => id === "@/lib/service-fees" ? serviceFees : id === "@/lib/pricing" ? pricing : require(id));
 const validation = compile("lib/requests/validation.ts", id => id === "@/lib/service-fees" ? serviceFees : require(id));
 const routeCopy = compile("lib/requests/route-copy.ts", id => id === "./validation" ? validation : require(id));
 const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id) => {
@@ -129,6 +129,15 @@ assert.equal(render(25000000, "IRT").amount, 455);
 config = { ...config, fee_threshold: 500 };
 assert.equal(render(500, "AUD").amount, 25000000);
 assert.equal(render(25000000, "IRT").amount, 500);
+
+// Each direction has its own threshold (1 Jan 2027): Australia to Iran under 1,000, Iran to Australia under 500.
+config = { fee_threshold: 1000, fee_threshold_buy_aud: 500, applied_fee: 10 };
+assert.equal(render(800, "AUD").amount, 39500000); // Australia to Iran: 800 - 10 fee = 790 AUD converted
+assert.equal(render(40000000, "IRT").amount, 800); // Iran to Australia: 800 AUD has no fee
+assert.equal(render(20000000, "IRT").amount, 390); // Iran to Australia under 500: fee added
+assert.match(render(800, "AUD").html, /Transactions under 1000 AUD incur a 10 AUD fee/);
+assert.match(render(40000000, "IRT").html, /Transactions under 500 AUD incur a 10 AUD fee/);
+assertions += 5;
 
 locale = "fa";
 config = { fee_threshold: 1000, applied_fee: 30 };

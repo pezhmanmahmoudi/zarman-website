@@ -7,7 +7,7 @@ import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { DEFAULT_REQUEST_SETTINGS, normalizeRequestRoutes, publicRequestSettings } from "@/lib/requests/validation";
 import { getFeeChangeNotice } from "@/lib/fee-change-notice";
 import { SERVICE_FEES } from "@/lib/service-fees";
-import type { FinanceConfig } from "@/lib/pricing";
+import { feeThresholdFor, type FinanceConfig } from "@/lib/pricing";
 import type { PublicRequestSettings, RequestSettings } from "@/lib/requests/types";
 import type { RoutePolicy } from "@/lib/requests/route-policy";
 import type { RateSnapshot } from "@/lib/rates-types";
@@ -99,7 +99,8 @@ function nextOpening(service: PublicRequestSettings, today: string): string | nu
  */
 export function describeLiveFacts(data: LiveData, page: { path: string; title?: string }, now = new Date()): string {
   const { rates, finance, routes, service } = data;
-  const threshold = Number(finance.fee_threshold);
+  const threshold = Number(feeThresholdFor(finance, "sell_aud"));
+  const thresholdIranToAu = Number(feeThresholdFor(finance, "buy_aud"));
   const fee = Number(finance.applied_fee);
   const { travelBooking: travel, refund } = SERVICE_FEES;
   const syd = sydneyNow(now);
@@ -119,7 +120,9 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
   }
 
   lines.push(
-    `- Transfer fee rule now: a transfer under ${money(threshold)} AUD pays a flat ${money(fee)} AUD fee; ${money(threshold)} AUD or more has no transfer fee. Australia to Iran: the fee comes off the AUD amount before conversion. Iran to Australia: the fee is added, so the customer pays toman for the AUD amount plus the fee.`,
+    threshold === thresholdIranToAu
+      ? `- Transfer fee rule now: a transfer under ${money(threshold)} AUD pays a flat ${money(fee)} AUD fee; ${money(threshold)} AUD or more has no transfer fee. Australia to Iran: the fee comes off the AUD amount before conversion. Iran to Australia: the fee is added, so the customer pays toman for the AUD amount plus the fee.`
+      : `- Transfer fee rule now, different for each direction: Australia to Iran, a transfer under ${money(threshold)} AUD pays a flat ${money(fee)} AUD fee and ${money(threshold)} AUD or more has none; the fee comes off the AUD amount before conversion. Iran to Australia, a transfer under ${money(thresholdIranToAu)} AUD pays the same ${money(fee)} AUD fee and ${money(thresholdIranToAu)} AUD or more has none; the fee is added, so the customer pays toman for the AUD amount plus the fee.`,
     `- That is the only fee, and it is the same for every ordinary payment: money to a person, tuition, visas, exams, professional registration, insurance and rent. Only two services have a fee of their own:`,
     `  - Booking a hotel or a flight: ${travel.percent} percent of the amount, at most ${travel.maxAud} AUD, on top of the transfer fee. Both together are never above ${travel.maxTotalAud} AUD.`,
     `  - Money an institution pays back for an earlier payment (tuition, accommodation, insurance): ${refund.percent} percent of the amount returned, at most ${refund.maxAud} AUD, in place of the transfer fee and taken from that amount. The rest is converted at the Australia to Iran rate at the time the customer submits the refund request, and that rate then stays fixed.`,

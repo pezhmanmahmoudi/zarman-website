@@ -107,7 +107,7 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
     const db = database();
     const [profileResult, rateResult, volumeResult, recentQuotes] = await Promise.all([
       db.from("profiles").select("id,first_name,last_name,kyc_status,compliance_customer_flag_reason").eq("id", user.id).single(),
-      db.from("rates_history").select("id,buy_aud,sell_aud,market_active,discount_step_volume,discount_percent_per_step,max_discount_percent,fee_threshold,applied_fee").order("date", { ascending: false }).order("id", { ascending: false }).limit(1).single(),
+      db.from("rates_history").select("*").order("date", { ascending: false }).order("id", { ascending: false }).limit(1).single(),
       db.from("transactions").select("amount_aud").eq("user_id", user.id).eq("status", "approved"),
       db.from("exchange_request_quotes").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", new Date(Date.now() - 60_000).toISOString()),
     ]);
@@ -124,6 +124,8 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
       discount_percent_per_step: Number(rate.discount_percent_per_step ?? FINANCE_CONFIG_DEFAULTS.DISCOUNT_PERCENT_PER_STEP),
       max_discount_percent: Number(rate.max_discount_percent ?? FINANCE_CONFIG_DEFAULTS.MAX_DISCOUNT_PERCENT),
       fee_threshold: Number(rate.fee_threshold ?? FINANCE_CONFIG_DEFAULTS.FEE_THRESHOLD),
+      // Iran to Australia has its own threshold; empty means the same as Australia to Iran.
+      fee_threshold_buy_aud: Number(rate.fee_threshold_buy_aud ?? rate.fee_threshold ?? FINANCE_CONFIG_DEFAULTS.FEE_THRESHOLD),
       applied_fee: Number(rate.applied_fee ?? FINANCE_CONFIG_DEFAULTS.APPLIED_FEE),
     };
     if (Object.values(config).some(value => !Number.isFinite(value) || value < 0) || config.discount_step_volume <= 0 || config.max_discount_percent > 1) throw new Error("Exchange fee configuration needs administrator review.");

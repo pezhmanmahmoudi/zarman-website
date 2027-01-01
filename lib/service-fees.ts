@@ -1,5 +1,5 @@
 import { formatLocalizedNumber } from "@/lib/numbers";
-import { calcAppliedFee, type CustomerRequestType, type FinanceConfig } from "@/lib/pricing";
+import { calcAppliedFee, feeThresholdFor, type CustomerRequestType, type FinanceConfig } from "@/lib/pricing";
 
 /**
  * Fees for services beyond an ordinary transfer (Pezhman, 26 Dec 2026).
@@ -35,9 +35,9 @@ function totalFeeCents(amountCents: number, transferFeeCents: number, kind?: Ser
   return transferFeeCents;
 }
 
-/** Everything the customer pays in fees on this AUD amount. */
-export function requestFeeAud(amountAud: number, config: FinanceConfig, kind?: ServiceKind | null): number {
-  return amountAud > 0 ? totalFeeCents(cents(amountAud), cents(calcAppliedFee(amountAud, config)), kind) / 100 : 0;
+/** Everything the customer pays in fees on this AUD amount, in this direction. */
+export function requestFeeAud(amountAud: number, txType: CustomerRequestType, config: FinanceConfig, kind?: ServiceKind | null): number {
+  return amountAud > 0 ? totalFeeCents(cents(amountAud), cents(calcAppliedFee(amountAud, config, txType)), kind) / 100 : 0;
 }
 
 /**
@@ -59,7 +59,7 @@ export function amountFromNet(netCents: number, txType: CustomerRequestType, con
     // Rounding can leave no exact amount; the missing cent then comes off the fee, never onto it.
     const feeCents = txType === "buy_aud" ? netCents - low : low - netCents;
     if (feeCents < 0) continue;
-    if (kind === "refund" || calcAppliedFee(low / 100, config) === transferFee) return { rawCents: low, feeCents };
+    if (kind === "refund" || calcAppliedFee(low / 100, config, txType) === transferFee) return { rawCents: low, feeCents };
   }
   return null;
 }
@@ -78,7 +78,9 @@ export function serviceFeeNote(kind: ServiceKind, locale: string, config: Financ
     ? `کارمزد رزرو ${n(rule.percent)} درصد مبلغ و حداکثر ${n(rule.maxAud)} دلار استرالیا است.`
     : `The booking fee is ${n(rule.percent)}% of the amount, up to AUD ${n(rule.maxAud)}.`;
   if (!(config.applied_fee > 0)) return booking;
+  // A booking is paid in AUD, so it goes Iran to Australia.
+  const threshold = feeThresholdFor(config, "buy_aud");
   return locale === "fa"
-    ? `${booking} برای مبلغ‌های کمتر از ${n(config.fee_threshold)} دلار کارمزد انتقال هم اضافه می‌شود، اما جمع کارمزدها از ${n(rule.maxTotalAud)} دلار بیشتر نمی‌شود.`
-    : `${booking} Amounts under AUD ${n(config.fee_threshold)} also have the transfer fee, but the total is never more than AUD ${n(rule.maxTotalAud)}.`;
+    ? `${booking} برای مبلغ‌های کمتر از ${n(threshold)} دلار کارمزد انتقال هم اضافه می‌شود، اما جمع کارمزدها از ${n(rule.maxTotalAud)} دلار بیشتر نمی‌شود.`
+    : `${booking} Amounts under AUD ${n(threshold)} also have the transfer fee, but the total is never more than AUD ${n(rule.maxTotalAud)}.`;
 }

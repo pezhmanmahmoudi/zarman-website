@@ -196,6 +196,15 @@ test("one fee rule for every payment, with hotel or flight bookings and refunds 
   assert.doesNotMatch(text, /organisation may carry/);
 });
 
+test("each direction's own fee threshold reaches the live facts and the estimate", () => {
+  const split = { ...data, finance: { ...data.finance, fee_threshold: 1000, fee_threshold_buy_aud: 500 } };
+  const text = describeLiveFacts(split, { path: "/en" }, new Date("2027-01-01T01:00:00Z"));
+  assert.match(text, /different for each direction: Australia to Iran, a transfer under 1,000 AUD pays a flat 10 AUD fee/);
+  assert.match(text, /Iran to Australia, a transfer under 500 AUD pays the same 10 AUD fee/);
+  assert.equal(runEstimate({ direction: "iran_to_australia", amount: 800, currency: "AUD" }, split).estimate.feeAud, 0);
+  assert.equal(runEstimate({ direction: "australia_to_iran", amount: 800, currency: "AUD" }, split).estimate.feeAud, 10);
+});
+
 test("the assistant knows every document the identity form asks for", () => {
   const facts = documentFacts();
   for (const { label } of [...KYC_ID_DOCUMENTS, ...KYC_ADDRESS_DOCUMENTS]) assert.ok(facts.includes(`- ${label} («`), `${label}, with its Persian name`);

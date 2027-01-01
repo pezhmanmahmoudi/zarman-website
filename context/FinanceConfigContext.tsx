@@ -8,6 +8,7 @@ const defaultFinanceConfig: FinanceConfig = {
   discount_percent_per_step: FINANCE_CONFIG_DEFAULTS.DISCOUNT_PERCENT_PER_STEP,
   max_discount_percent: FINANCE_CONFIG_DEFAULTS.MAX_DISCOUNT_PERCENT,
   fee_threshold: FINANCE_CONFIG_DEFAULTS.FEE_THRESHOLD,
+  fee_threshold_buy_aud: null,
   applied_fee: FINANCE_CONFIG_DEFAULTS.APPLIED_FEE,
 };
 

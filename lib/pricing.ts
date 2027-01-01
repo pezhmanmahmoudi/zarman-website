@@ -15,7 +15,13 @@ export type FinanceConfig = {
   discount_step_volume: number;
   discount_percent_per_step: number;
   max_discount_percent: number;
+  /** Australia to Iran (the customer sells AUD): amounts under it pay `applied_fee`. */
   fee_threshold: number;
+  /**
+   * Iran to Australia (the customer buys AUD) has its own threshold (Pezhman, 1 Jan 2027:
+   * under AUD 1,000 one way, under AUD 500 the other). Empty = the same as `fee_threshold`.
+   */
+  fee_threshold_buy_aud?: number | null;
   applied_fee: number;
 };
 
@@ -50,12 +56,24 @@ export function calcLoyaltyDiscountPct(
   );
 }
 
+/** The amount, in AUD, under which this direction pays the flat transfer fee. */
+export function feeThresholdFor(config: FinanceConfig, customerRequestType: CustomerRequestType): number {
+  const own = config.fee_threshold_buy_aud;
+  // A bad value is returned as it is, so the quote's fee check refuses it instead of hiding it.
+  return customerRequestType === "buy_aud" && own != null ? Number(own) : config.fee_threshold;
+}
+
+/** Whether the two directions have different thresholds, so copy must name each one. */
+export function feeThresholdsDiffer(config: FinanceConfig): boolean {
+  return feeThresholdFor(config, "buy_aud") !== feeThresholdFor(config, "sell_aud");
+}
+
 /**
- * Returns the flat fee in AUD applied when rawAmountAud is below the threshold.
+ * Returns the flat fee in AUD applied when rawAmountAud is below this direction's threshold.
  * Pure function — identical math to the old FINANCE_CONFIG usage.
  */
-export function calcAppliedFee(rawAmountAud: number, config: FinanceConfig): number {
-  return rawAmountAud > 0 && rawAmountAud < config.fee_threshold
+export function calcAppliedFee(rawAmountAud: number, config: FinanceConfig, customerRequestType: CustomerRequestType): number {
+  return rawAmountAud > 0 && rawAmountAud < feeThresholdFor(config, customerRequestType)
     ? config.applied_fee
     : 0;
 }
@@ -161,7 +179,7 @@ export function calcQuotedRawAudFromEquivalent(
   if (equivalentToman <= 0 || executionRate <= 0) return 0;
 
   const noFeeCandidate = equivalentToman / executionRate;
-  if (calcAppliedFee(noFeeCandidate, config) === 0) {
+  if (calcAppliedFee(noFeeCandidate, config, customerRequestType) === 0) {
     return noFeeCandidate;
   }
 
@@ -180,9 +198,9 @@ export function calcQuotedRawAudFromEquivalent(
   );
 
   // Keep the request-type candidate as the source of truth to avoid fee-sign mistakes.
-  return calcAppliedFee(feeCandidateByRequestType, config) > 0
+  return calcAppliedFee(feeCandidateByRequestType, config, customerRequestType) > 0
     ? feeCandidateByRequestType
-    : (calcAppliedFee(feeCandidate, config) > 0 ? feeCandidate : noFeeCandidate);
+    : (calcAppliedFee(feeCandidate, config, customerRequestType) > 0 ? feeCandidate : noFeeCandidate);
 }
 
 export function calcExecutionRateFromSettlement(

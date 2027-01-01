@@ -19,7 +19,7 @@ import { getFinanceConfig } from "@/lib/finance-config";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { formatLocalizedNumber } from "@/lib/numbers";
-import type { FinanceConfig } from "@/lib/pricing";
+import { feeThresholdFor, feeThresholdsDiffer, type FinanceConfig } from "@/lib/pricing";
 import { SITE_URL, getPageMetadata, organizationId, serializeJsonLd } from "@/lib/seo";
 
 export const revalidate = 300;
@@ -83,8 +83,10 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
         timeStyle: "short",
       })
     : null;
-  const threshold = num(financeConfig.fee_threshold, 2);
+  const threshold = num(feeThresholdFor(financeConfig, "sell_aud"), 2);
+  const thresholdIranToAu = num(feeThresholdFor(financeConfig, "buy_aud"), 2);
   const fee = num(financeConfig.applied_fee, 2);
+  const perDirection = feeThresholdsDiffer(financeConfig);
 
   const faqs = isEn
     ? [
@@ -104,7 +106,9 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
         },
         {
           q: "Is there a transfer fee?",
-          a: `Transfers of AUD ${threshold} or more have no transfer fee. Smaller transfers have a flat fee of AUD ${fee}, which the calculator and tables on this page already include.`,
+          a: perDirection
+            ? `From Australia to Iran, transfers of AUD ${threshold} or more have no transfer fee. From Iran to Australia, transfers of AUD ${thresholdIranToAu} or more have none. Smaller transfers have a flat fee of AUD ${fee}, which the calculator and tables on this page already include.`
+            : `Transfers of AUD ${threshold} or more have no transfer fee. Smaller transfers have a flat fee of AUD ${fee}, which the calculator and tables on this page already include.`,
         },
       ]
     : [
@@ -124,7 +128,9 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
         },
         {
           q: "کارمزد حواله چقدر است؟",
-          a: `برای حواله‌های ${threshold} دلار استرالیا و بیشتر هزینهٔ پرداخت صفر است. برای مبلغ‌های کمتر ${fee} دلار گرفته می‌شود که در ماشین‌حساب و جدول‌های این صفحه حساب شده است.`,
+          a: perDirection
+            ? `برای حواله از استرالیا به ایران از ${threshold} دلار استرالیا و برای حواله از ایران به استرالیا از ${thresholdIranToAu} دلار استرالیا به بالا هزینهٔ پرداخت صفر است. برای مبلغ‌های کمتر ${fee} دلار گرفته می‌شود که در ماشین‌حساب و جدول‌های این صفحه حساب شده است.`
+            : `برای حواله‌های ${threshold} دلار استرالیا و بیشتر هزینهٔ پرداخت صفر است. برای مبلغ‌های کمتر ${fee} دلار گرفته می‌شود که در ماشین‌حساب و جدول‌های این صفحه حساب شده است.`,
         },
       ];
 
