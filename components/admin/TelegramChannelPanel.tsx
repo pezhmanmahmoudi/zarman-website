@@ -152,7 +152,9 @@ export function TelegramChannelPanel() {
               <span className={formStyles.switchSlider} />
             </span>
           </label>
-          {ratePost?.status === "sent" && <State tone="success">Today&apos;s rates are posted. {link(ratePost.message_id)}</State>}
+          {ratePost?.status === "sent" && (ratePost.hold
+            ? <State tone="neutral">The post in the channel still shows the earlier rates. {link(ratePost.message_id)}</State>
+            : <State tone="success">Today&apos;s rates are posted. {link(ratePost.message_id)}</State>)}
           {ratePost?.status === "sending" && <State tone="warning">Telegram did not confirm today&apos;s rates. Look at the channel; if they are not there, send them again.</State>}
           {ratePost?.error && ratePost.status !== "sending" && <State tone="danger">{ratePost.status === "sent" ? "The post still shows the earlier rates" : "Today's rates did not go out"}: {ratePost.error}</State>}
           {state.warning && (ratePost?.hold || ratePost?.status !== "sent") && <State tone="warning">{state.warning} They are only posted if you press the button below.</State>}
@@ -206,7 +208,7 @@ export function TelegramChannelPanel() {
                 {DIRECTIONS.find(({ value }) => value === item.direction)?.label}: {toman(item.rate)} {status === "sent" && link(messageId)}
                 <small>{new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(at))}{status === "removed" ? ", deleted" : status === "sending" ? ", not confirmed: look at the channel" : ""}</small>
               </span>
-              {status === "sent" && state.live && <button type="button" className={formStyles.btnSecondaryCompact} onClick={() => removeSpecial(id)} disabled={pending}><Trash2 size={14} aria-hidden="true" />Delete</button>}
+              {status === "sent" && state.live && <button type="button" className={`${formStyles.btnSecondaryCompact} ${styles.delete}`} onClick={() => removeSpecial(id)} disabled={pending}><Trash2 size={14} aria-hidden="true" />Delete</button>}
             </li>)}
           </ul>}
         </div>

@@ -19,5 +19,7 @@
 .direction:has(input:disabled) { opacity: .55; cursor: not-allowed; }
 .list { display: grid; margin: 0; padding: 0; list-style: none; }
 .list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .625rem 0; border-top: 1px solid var(--border-soft); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.list a { margin-inline-start: .35rem; color: var(--accent); font-weight: 600; }
+.delete { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; white-space: nowrap; }
 .list small { display: block; color: var(--text-soft); font-size: .75rem; }
 @media (max-width: 480px) { .preview { grid-template-columns: 1fr; } }
