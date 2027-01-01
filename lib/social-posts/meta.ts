@@ -1,12 +1,16 @@
 import "server-only";
+import { chooseSong, type FoundSong } from "./song";
 import { NotSent } from "./run";
+import type { PlannedPost, Publisher, Song } from "./planned";
 
 /**
- * Stories on the Facebook page and its Instagram account, straight through Meta's own API.
+ * Stories, photos and reels on the Facebook page and its Instagram account, straight through
+ * Meta's own API.
  * One token is enough (META_ACCESS_TOKEN): it belongs to our own Meta app, which needs no app
  * review for our own accounts. The page's token and the Instagram account are looked up with it.
  */
-const GRAPH = "https://graph.facebook.com/v26.0";
+const VERSION = "v26.0";
+const GRAPH = `https://graph.facebook.com/${VERSION}`;
 const PAGE_ID = process.env.FACEBOOK_PAGE_ID?.trim() || "1213546311835244";
 
 const token = () => process.env.META_ACCESS_TOKEN?.trim() || "";
@@ -38,12 +42,17 @@ async function accounts(): Promise<Accounts> {
   return { pageToken: page.access_token || token(), pageName: page.name, instagram: page.instagram_business_account ?? null };
 }
 
+const instagramAccount = async () => {
+  const { instagram } = await accounts();
+  if (!instagram) throw new NotSent("No Instagram business account is linked to the Facebook page.");
+  return instagram;
+};
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Instagram fetches the picture itself, so it needs a public address. */
 export async function postInstagramStory(imageUrl: string): Promise<string> {
-  const { instagram } = await accounts();
-  if (!instagram) throw new NotSent("No Instagram business account is linked to the Facebook page.");
+  const instagram = await instagramAccount();
   const container = await graph<{ id: string }>("POST", `${instagram.id}/media`, token(), { image_url: imageUrl, media_type: "STORIES" })
     // Preparing a story shows nothing to anyone, so any failure here is a clear one.
     .catch((error: Error) => { throw new NotSent(error.message); });
@@ -80,4 +89,80 @@ export async function metaConnection(): Promise<{ ok: boolean; detail: string }>
   } catch (error) {
     return { ok: false, detail: error instanceof Error ? error.message : "Meta did not answer." };
   }
+}
+
+/** Asking how far a file is changes nothing, so a refused question is simply asked again. */
+async function ask<T>(id: string, accessToken: string, fields: string) {
+  return graph<T>("GET", id, accessToken, { fields }).catch((error: Error) => { throw new Error(error.message); });
+}
+
+/** Looking up the accounts comes before the post itself: if that fails, nothing went out. */
+const beforePosting = <T,>(lookup: Promise<T>) => lookup.catch((error: Error) => { throw new NotSent(error.message); });
+
+/** Photos and reels on the profile. Instagram fetches the files itself: pictures must be JPEG. */
+export const instagramPublisher: Publisher = {
+  async prepare({ kind, media_url, cover_url, caption, song }) {
+    const fields: Fields = kind === "photo" ? { image_url: media_url, caption } : { media_type: "REELS", video_url: media_url, caption, share_to_feed: "true" };
+    if (cover_url) fields.cover_url = cover_url;
+    if (song?.id) fields.audio_configuration = JSON.stringify({ audio_id: song.id, audio_volume: song.song_volume ?? 100, video_volume: song.video_volume ?? 100 });
+    return (await graph<{ id: string }>("POST", `${(await instagramAccount()).id}/media`, token(), fields)).id;
+  },
+  async prepared({ container_id }) {
+    const { status_code: state, status } = await ask<{ status_code: string; status?: string }>(container_id!, token(), "status_code,status");
+    if (state === "ERROR" || state === "EXPIRED") throw new NotSent(`Instagram could not use the file: ${status || state}`);
+    return state === "FINISHED";
+  },
+  async publish({ container_id }) {
+    const { id } = await beforePosting(instagramAccount());
+    return { postId: (await graph<{ id: string }>("POST", `${id}/media_publish`, token(), { creation_id: container_id! })).id, live: true };
+  },
+  live: async () => true,
+  permalink: async (id) => (await ask<{ permalink: string }>(id, token(), "permalink")).permalink,
+};
+
+type Phase = { status?: string; error?: { message?: string }; errors?: { message?: string }[] };
+type VideoStatus = { video_status?: string; uploading_phase?: Phase; processing_phase?: Phase; publishing_phase?: Phase };
+async function videoStatus(id: string): Promise<VideoStatus> {
+  const { status } = await ask<{ status: VideoStatus }>(id, (await accounts()).pageToken, "status");
+  for (const phase of [status.uploading_phase, status.processing_phase, status.publishing_phase]) {
+    const problem = phase?.error?.message ?? phase?.errors?.[0]?.message;
+    if (problem || phase?.status === "error") throw new NotSent(`Facebook could not use the video: ${problem ?? "no reason given"}`);
+  }
+  if (status.video_status === "error") throw new NotSent("Facebook could not use the video.");
+  return status;
+}
+
+/** A photo goes out in one call. A reel is fetched first, then published, then processed once more. */
+export const facebookPublisher: Publisher = {
+  async prepare({ kind, media_url }) {
+    if (kind === "photo") return null;
+    const { pageToken } = await accounts();
+    const { video_id } = await graph<{ video_id: string }>("POST", `${PAGE_ID}/video_reels`, pageToken, { upload_phase: "start" });
+    const response = await fetch(`https://rupload.facebook.com/video-upload/${VERSION}/${video_id}`, {
+      method: "POST", headers: { Authorization: `OAuth ${pageToken}`, file_url: media_url }, cache: "no-store", signal: AbortSignal.timeout(30_000),
+    });
+    const reply = await response.json().catch(() => null) as { success?: boolean; debug_info?: { message?: string } } | null;
+    if (!response.ok || !reply?.success) throw new Error(`Facebook did not take the video: ${reply?.debug_info?.message ?? response.status}`);
+    return video_id;
+  },
+  prepared: async ({ kind, container_id }) => kind === "photo" || (await videoStatus(container_id!)).uploading_phase?.status === "complete",
+  async publish({ kind, media_url, caption, container_id }: PlannedPost) {
+    const { pageToken } = await beforePosting(accounts());
+    if (kind === "photo") {
+      const photo = await graph<{ id: string; post_id?: string }>("POST", `${PAGE_ID}/photos`, pageToken, { url: media_url, caption });
+      return { postId: photo.post_id ?? photo.id, live: true };
+    }
+    await graph("POST", `${PAGE_ID}/video_reels`, pageToken, { upload_phase: "finish", video_id: container_id!, video_state: "PUBLISHED", description: caption });
+    return { postId: container_id!, live: false };
+  },
+  live: async ({ post_id }) => (await videoStatus(post_id!)).publishing_phase?.status === "complete",
+  permalink: async (id) => `https://www.facebook.com/${id.includes("_") ? id : `reel/${id}`}`,
+};
+
+/** Looks a song up in the part of Instagram's library that may be used from outside the app. */
+export async function findSong(song: Song): Promise<Song> {
+  const { data } = await graph<{ data?: FoundSong[] }>("GET", "ig_audio", token(), {
+    audio_type: "music", user_id: (await instagramAccount()).id, search_query: [song.title, song.artist].filter(Boolean).join(" "),
+  });
+  return chooseSong(song, data ?? []);
 }

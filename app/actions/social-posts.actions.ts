@@ -5,6 +5,8 @@ import { requireAdmin } from "@/app/actions/admin.actions";
 import { rateCaption, specialCaption } from "@/lib/social-posts/captions";
 import { renderRateImage, renderRateStory, renderSpecialImage, renderSpecialStory, type ChannelDirection, type SpecialRate } from "@/lib/social-posts/images";
 import { metaConnection } from "@/lib/social-posts/meta";
+import type { PlannedPost } from "@/lib/social-posts/planned";
+import { cancelPlannedPost, listPlannedPosts } from "@/lib/social-posts/planned-store";
 import { ratesKey, rateWarning, specialError, sydneyClock, type DayRates } from "@/lib/social-posts/rules";
 import { postSpecial, postSticker, syncRates, type ChannelPost, type Place, type PlaceResult, type Result } from "@/lib/social-posts/run";
 import { canPostFromHere, channelDb, channelDeps, dayRates, findPost, postSettings, removePost, stickersUntil } from "@/lib/social-posts/store";
@@ -31,6 +33,7 @@ export type SocialPostsState = {
   warning: string | null;
   preview: Preview | null;
   specials: SpecialPost[];
+  planned: PlannedPost[];
 };
 export type Switch = "sticker" | "rates" | "stories";
 
@@ -86,11 +89,11 @@ export async function getSocialPosts(): Promise<SocialPostsState | { error: stri
   try {
     const { date } = sydneyClock(new Date());
     const settings = await postSettings();
-    const [rates, telegram, meta, until, sticker, rate, specials] = await Promise.all([
+    const [rates, telegram, meta, until, sticker, rate, specials, planned] = await Promise.all([
       dayRates(date), channelConnection(), metaConnection(), stickersUntil(),
       settings.installed ? findPost("telegram", date, "sticker") : null,
       Promise.all(PLACES.map(async (place) => settings.installed ? findPost(place, date, "rate") : null)),
-      settings.installed ? recentSpecials() : [],
+      settings.installed ? recentSpecials() : [], listPlannedPosts(),
     ]);
     const key = rates && ratesKey(rates);
     return {
@@ -100,7 +103,7 @@ export async function getSocialPosts(): Promise<SocialPostsState | { error: stri
       rate: { telegram: postState(rate[0], key), instagram: postState(rate[1], key), facebook: postState(rate[2], key) }, rates,
       ratesKey: key, warning: rates && rateWarning(rates),
       preview: rates && await preview(renderRateImage(rates), renderRateStory(rates, date), rateCaption(rates)),
-      specials,
+      specials, planned,
     };
   } catch (error) { return failure(error); }
 }
@@ -192,5 +195,15 @@ export async function removeSpecial(ids: string[]): Promise<{ error?: string }> 
     }
     await audit(admin, "SOCIAL_SPECIAL_REMOVED", { posts: data, problems });
     return problems.length ? { error: `Not deleted everywhere. ${problems.join(" ")}` } : {};
+  } catch (error) { return failure(error); }
+}
+
+/** Takes a planned photo or reel off the list before it goes out. */
+export async function cancelPlanned(id: string): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  try {
+    if (!await cancelPlannedPost(String(id))) return { error: "It is already on its way out, so it can no longer be removed here." };
+    await audit(admin, "SOCIAL_PLANNED_CANCELLED", { id });
+    return {};
   } catch (error) { return failure(error); }
 }

@@ -1,5 +1,6 @@
 .layout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 1.25rem; align-items: start; }
 .stack { display: grid; gap: 1rem; min-width: 0; }
+.column { display: grid; gap: 1.25rem; min-width: 0; }
 .state { display: flex; align-items: flex-start; gap: .5rem; margin: 0; color: var(--text-soft); font-size: .8125rem; line-height: 1.55; overflow-wrap: anywhere; }
 .state > svg { flex-shrink: 0; margin-top: .15rem; }
 .state[data-tone="success"] { color: #09644e; }
@@ -25,3 +26,6 @@
 .list a { margin-inline-start: .35rem; color: var(--accent); font-weight: 600; }
 .delete { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; white-space: nowrap; }
 .list small { display: block; color: var(--text-soft); font-size: .75rem; }
+.plannedList li:first-child { padding-top: 0; border-top: 0; }
+.planned { flex: 1; display: grid; gap: .25rem; min-width: 0; }
+.planned p[lang] { margin: 0; overflow: hidden; color: var(--text-main); font-family: var(--font-primary); line-height: 1.8; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
