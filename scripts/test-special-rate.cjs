@@ -101,7 +101,7 @@ function panel({ settings = { stories_enabled: true }, site = { ir_au: null, au_
     "@/lib/social-posts/run": { postSpecial: async ({ place }, direction, rate) => { p.steps.push(`${place} ${direction} ${rate}`); return { outcome: "sent" }; } },
     "@/lib/social-posts/store": {
       canPostFromHere: () => true, channelDb: db, dayRates: async () => day, postSettings: async () => settings, siteSpecials: async () => site,
-      channelDeps: place => ({ place, update: async id => p.steps.push(`removed ${id}`) }), removePost: async place => p.steps.push(`delete ${place}`),
+      channelDeps: place => ({ place, update: async (id, { status }) => p.steps.push(`${status} ${id}`) }), removePost: async place => p.steps.push(`delete ${place}`),
       setSiteSpecial: async (direction, rate) => { if (broken) throw new Error(broken); p.steps.push(`site ${direction} ${rate}`); },
     },
   });
@@ -137,6 +137,19 @@ test("deleting its posts ends it on the website, but never a newer special rate;
   const alone = panel();
   await alone.actions.endSiteSpecial("ir_au");
   assert.deepEqual(alone.steps, ["site ir_au null"]);
+});
+
+test("one that a network never confirmed can be sent again there, while it still counts and after the wait", async () => {
+  const row = { id: "1", place: "telegram", updated_at: new Date(Date.now() - 3 * 60_000).toISOString(), payload: { special: { direction: "ir_au", rate: 193500, daily: 195000 }, error: "timeout" } };
+  const on = { ir_au: 193500, au_ir: null };
+  const p = panel({ posts: [row], site: on });
+  assert.deepEqual((await p.actions.resendSpecial(["1"])).map(({ place, outcome }) => [place, outcome]), [["telegram", "sent"]]);
+  assert.deepEqual(p.steps, ["pending 1", "telegram ir_au 193500"]);
+  for (const [options, reason] of [[{ posts: [], site: on }, /Nothing is waiting/], [{ posts: [{ ...row, updated_at: new Date().toISOString() }], site: on }, /two minutes/], [{ posts: [row], site: { ir_au: null, au_ir: null } }, /has ended/]]) {
+    const refused = panel(options);
+    assert.match((await refused.actions.resendSpecial(["1"])).error, reason);
+    assert.deepEqual(refused.steps, []);
+  }
 });
 
 test("the database update adds only the two empty columns, can run twice and can be undone", async () => {

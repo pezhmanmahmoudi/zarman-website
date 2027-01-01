@@ -185,6 +185,23 @@ export async function announceSpecial(direction: ChannelDirection, rate: number)
   } catch (error) { return failure(error); }
 }
 
+/** An admin has looked and says that an unconfirmed special rate is not there: it is posted again in those places. */
+export async function resendSpecial(ids: string[]): Promise<PlaceResult[] | { error: string }> {
+  const admin = await requireAdmin();
+  try {
+    const { data, error } = await channelDb().from("channel_posts").select("id,place,payload,updated_at").in("id", ids.slice(0, 3)).eq("kind", "special").eq("status", "sending");
+    if (error) throw error;
+    const posts = data as Pick<ChannelPost, "id" | "place" | "payload" | "updated_at">[], special = posts[0]?.payload.special;
+    if (!special) return { error: "Nothing is waiting for an answer any more." };
+    if (posts.some(({ updated_at }) => Date.now() - new Date(updated_at).getTime() < STUCK_AFTER_MS)) throw new Error("Still waiting for an answer. Try again in two minutes.");
+    if ((await siteSpecials())[special.direction] !== special.rate) return { error: "This special rate has ended on the website, so it was not posted again." };
+    for (const { id, place, payload } of posts) await channelDeps(place).update(id, { status: "pending", payload });
+    const results = await inEach(posts.map(({ place }) => place), (place) => postSpecial(channelDeps(place), special.direction, special.rate));
+    await audit(admin, "SOCIAL_SPECIAL_POSTED", { results, again: true, ...special });
+    return results;
+  } catch (error) { return failure(error); }
+}
+
 /** Ends a special rate on the website only; the posts about it stay. */
 export async function endSiteSpecial(direction: ChannelDirection): Promise<{ error?: string }> {
   const admin = await requireAdmin();

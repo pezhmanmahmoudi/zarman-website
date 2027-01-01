@@ -188,16 +188,16 @@ export async function renderRateStory(rates: ChannelRates, date: string): Promis
 /** A special rate as a story. */
 export async function renderSpecialStory({ direction, rate, daily }: SpecialRate): Promise<Buffer> {
   const { bold, medium } = await loadFonts();
-  const number = draw(toFa(rate), { font: bold, size: 192, right: 930, y: 980.4, fill: INK, maxWidth: 664 });
-  const word = draw("قیمت روز ", { font: medium, size: 46, right: 934, y: 1140, fill: MUTED });
-  const was = draw(toFa(daily), { font: medium, size: 46, right: word.left, y: 1140, fill: MUTED });
+  const number = draw(toFa(rate), { font: bold, size: 192, right: 930, y: 1047.4, fill: INK, maxWidth: 664 });
+  const word = draw("قیمت روز ", { font: medium, size: 46, right: 934, y: 1207, fill: MUTED });
+  const was = draw(toFa(daily), { font: medium, size: 46, right: word.left, y: 1207, fill: MUTED });
   const saving = `${toFa(Math.abs(daily - rate))} تومان ${direction === "ir_au" ? "ارزان‌تر" : "بیشتر"}`;
   return composeStory("story-special", [
-    draw(DIRECTION_LABEL[direction], { font: bold, size: 76, right: 934, y: 760, fill: INK }).svg,
+    draw(DIRECTION_LABEL[direction], { font: bold, size: 76, right: 934, y: 827, fill: INK }).svg,
     number.svg,
-    draw("تومان", { font: medium, size: 46, right: number.left - 24, y: 980.4, fill: MUTED }).svg,
+    draw("تومان", { font: medium, size: 46, right: number.left - 24, y: 1047.4, fill: MUTED }).svg,
     word.svg, was.svg,
-    `<rect x="${(was.left - 2).toFixed(1)}" y="1123" width="${(was.width + 4).toFixed(1)}" height="4" fill="${WARM}"/>`,
-    draw(saving, { font: bold, size: 54, left: 146, y: 1140, fill: GOOD, maxWidth: was.left - 28 - 146 }).svg,
+    `<rect x="${(was.left - 2).toFixed(1)}" y="1190" width="${(was.width + 4).toFixed(1)}" height="4" fill="${WARM}"/>`,
+    draw(saving, { font: bold, size: 54, left: 146, y: 1207, fill: GOOD, maxWidth: was.left - 28 - 146 }).svg,
   ].join(""));
 }

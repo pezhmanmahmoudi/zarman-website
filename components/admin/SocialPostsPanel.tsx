@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle, Clock3, Eye, Send, Sparkles, Trash2 } from "lucide-react";
 import {
-  announceSpecial, cancelPlanned, endSiteSpecial, getSocialPosts, postRatesNow, postStickerNow, previewSpecial, removeSpecial, setSocialPostSwitch,
+  announceSpecial, cancelPlanned, endSiteSpecial, getSocialPosts, postRatesNow, postStickerNow, previewSpecial, removeSpecial, resendSpecial, setSocialPostSwitch,
   type PostState, type Preview, type SocialPostsState, type SpecialPost, type Switch,
 } from "@/app/actions/social-posts.actions";
 import { AdminConfirmDialog } from "@/components/admin/ui/AdminConfirmDialog";
@@ -151,6 +151,11 @@ export function SocialPostsPanel() {
       tell(notice);
       if (notice.tone === "success") { setSpecial(null); setRate(""); }
     }
+    await load();
+  });
+  const sendAgain = ({ places }: SpecialPost) => start(async () => {
+    const result = await resendSpecial(places.filter((post) => post.status === "sending").map(({ id }) => id));
+    if ("error" in result) failed(result.error); else { const { tone, text } = specialNotice(result); showToast({ type: tone, message: text }); }
     await load();
   });
   const endOnSite = (way: Direction) => start(async () => {
@@ -301,10 +306,11 @@ export function SocialPostsPanel() {
                     <small>
                       {new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.at))}
                       {item.places.every((post) => post.status === "removed") && ", deleted"}
-                      {unclear.length > 0 && `, not confirmed on ${unclear.map((post) => PLACE_NAME[post.place]).join(" and ")}: look there`}
+                      {unclear.length > 0 && `, not confirmed on ${unclear.map((post) => PLACE_NAME[post.place]).join(" and ")}: look there, and if it is not there, send it again`}
                       {shown.map((post) => <Fragment key={post.id}>{link(post.place, post.messageId, PLACE_NAME[post.place])}</Fragment>)}
                     </small>
                   </span>
+                  {unclear.length > 0 && state.live && state.site[item.special.direction] === item.special.rate && <button type="button" className={`${formStyles.btnSecondaryCompact} ${styles.delete}`} onClick={() => sendAgain(item)} disabled={pending}><Send size={14} aria-hidden="true" />Send again</button>}
                   {shown.length > 0 && state.live && <button type="button" className={`${formStyles.btnSecondaryCompact} ${styles.delete}`} onClick={() => takeDown(item)} disabled={pending}><Trash2 size={14} aria-hidden="true" />Delete</button>}
                 </li>;
               })}

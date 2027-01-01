@@ -9,18 +9,34 @@ const token = () => process.env.TELEGRAM_CHANNEL_BOT_TOKEN?.trim() || process.en
 type Fields = Record<string, string | number | boolean | object>;
 type Upload = { field: string; file: Buffer; name: string; type: string };
 
-async function call<T>(method: string, fields: Fields, upload?: Upload): Promise<T> {
+async function call<T>(method: string, fields: Fields, upload?: Upload, wait = 20_000): Promise<T> {
   if (!token()) throw new NotSent("No Telegram bot token is set in Vercel.");
   const body = new FormData();
   body.set("chat_id", CHANNEL);
   for (const [key, value] of Object.entries(fields)) body.set(key, typeof value === "object" ? JSON.stringify(value) : String(value));
   if (upload) body.set(upload.field, new Blob([new Uint8Array(upload.file)], { type: upload.type }), upload.name);
-  const response = await fetch(`https://api.telegram.org/bot${token()}/${method}`, { method: "POST", body, signal: AbortSignal.timeout(20_000) });
+  const response = await fetch(`https://api.telegram.org/bot${token()}/${method}`, { method: "POST", body, signal: AbortSignal.timeout(wait) });
   const reply = await response.json().catch(() => null) as { ok?: boolean; result?: T; description?: string } | null;
   // A clear "no" means nothing was posted; a server error or an unreadable answer leaves that open.
   if (reply?.ok === false && response.status < 500) throw new NotSent(reply.description || `Telegram error ${response.status}`);
   if (!reply?.ok) throw new Error(`Telegram did not confirm (${response.status}).`);
   return reply.result as T;
+}
+
+/**
+ * For whatever shows in the channel. A post that gets no answer cannot simply be sent again: it may
+ * be there. So a harmless question goes first, repeated until Telegram answers it; while it does not,
+ * nothing has been sent for certain. (The first special rate got no answer, 1 Jan 2027.)
+ */
+async function send<T>(method: string, fields: Fields, upload?: Upload): Promise<T> {
+  for (let attempt = 1, answered = false; !answered; attempt++) {
+    answered = await call("getMe", {}, undefined, 5_000).then(() => true, (error) => {
+      if (error instanceof NotSent) throw error;
+      return false;
+    });
+    if (!answered && attempt === 3) throw new NotSent("Telegram is not answering now, so nothing was sent. Try again in a few minutes.");
+  }
+  return call<T>(method, fields, upload);
 }
 
 /** The channel's usual buttons: the website in green, then Telegram support in red and WhatsApp in blue. */
@@ -30,13 +46,13 @@ const buttons = (campaign: string) => ({ inline_keyboard: [
 ] });
 
 export const sendSticker = (file: Buffer) =>
-  call<{ message_id: number }>("sendSticker", {}, { field: "sticker", file, name: "sticker.webm", type: "video/webm" });
+  send<{ message_id: number }>("sendSticker", {}, { field: "sticker", file, name: "sticker.webm", type: "video/webm" });
 
 export const sendPhoto = (file: Buffer, caption: string, campaign: string) =>
-  call<{ message_id: number }>("sendPhoto", { caption, parse_mode: "HTML", reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" });
+  send<{ message_id: number }>("sendPhoto", { caption, parse_mode: "HTML", reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" });
 
 export const replacePhoto = (messageId: string, file: Buffer, caption: string, campaign: string) =>
-  call("editMessageMedia", { message_id: Number(messageId), media: { type: "photo", media: "attach://photo", caption, parse_mode: "HTML" }, reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" })
+  send("editMessageMedia", { message_id: Number(messageId), media: { type: "photo", media: "attach://photo", caption, parse_mode: "HTML" }, reply_markup: buttons(campaign) }, { field: "photo", file, name: "rate.png", type: "image/png" })
     .catch((error: Error) => { if (!/message is not modified/i.test(error.message)) throw error; });
 
 export const deletePost = (messageId: string) => call("deleteMessage", { message_id: Number(messageId) });

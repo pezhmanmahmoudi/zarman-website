@@ -253,7 +253,34 @@ test("captions carry the open direction first, no hashtags, and fit Telegram's l
   assert.match(rate, /<b>۱۹۰٬۰۰۰ تومان<\/b>/);
   const special = captions.specialCaption({ direction: "ir_au", rate: 193500, daily: 195000 });
   assert.match(special, /<b>۱۹۳٬۵۰۰ تومان<\/b>/);
-  for (const text of [rate, special]) { assert.ok(text.length < 1024); assert.doesNotMatch(text, /#/); }
+  for (const text of [rate, special]) { assert.ok(text.length < 1024); assert.doesNotMatch(text, /#|پیام بدهید/); }
+});
+
+test("Telegram has to answer a harmless question before a post goes, and a post is never sent twice", async () => {
+  const before = { fetch: globalThis.fetch, token: process.env.TELEGRAM_BOT_TOKEN };
+  process.env.TELEGRAM_BOT_TOKEN = "1:test";
+  const silence = () => { throw new Error("The operation was aborted due to timeout"); };
+  const reply = (body, status = 200) => () => new Response(JSON.stringify(body), { status });
+  const attempt = async (...answers) => {
+    const asked = [];
+    globalThis.fetch = async url => { asked.push(url.split("/").pop()); return answers.shift()(); };
+    const telegram = compile("lib/social-posts/telegram.ts", { "server-only": {}, "./run": run });
+    return { result: await telegram.sendPhoto(Buffer.from("x"), "متن", "rate").then(({ message_id }) => message_id, error => error), asked };
+  };
+  const yes = reply({ ok: true, result: {} }), posted = reply({ ok: true, result: { message_id: 182 } });
+  try {
+    assert.deepEqual(await attempt(yes, posted), { result: 182, asked: ["getMe", "sendPhoto"] });
+    assert.deepEqual(await attempt(silence, silence, yes, posted), { result: 182, asked: ["getMe", "getMe", "getMe", "sendPhoto"] });
+    const away = await attempt(silence, silence, silence);
+    assert.ok(away.result instanceof run.NotSent); assert.deepEqual(away.asked, ["getMe", "getMe", "getMe"]);
+    const refused = await attempt(reply({ ok: false, description: "Unauthorized" }, 401));
+    assert.ok(refused.result instanceof run.NotSent); assert.deepEqual(refused.asked, ["getMe"]);
+    const unclear = await attempt(yes, silence);
+    assert.ok(!(unclear.result instanceof run.NotSent)); assert.deepEqual(unclear.asked, ["getMe", "sendPhoto"]);
+  } finally {
+    globalThis.fetch = before.fetch;
+    if (before.token === undefined) delete process.env.TELEGRAM_BOT_TOKEN; else process.env.TELEGRAM_BOT_TOKEN = before.token;
+  }
 });
 
 test("the person who saves is told what happened, and only when there is something to tell", () => {
