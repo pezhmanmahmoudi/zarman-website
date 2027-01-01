@@ -48,7 +48,8 @@ export function runEstimate(input: EstimateInput, data: LiveData): { result: str
   const rate = txType === "sell_aud" ? data.rates.buyAUD : data.rates.sellAUD;
   if (!rate) return { result: JSON.stringify({ error: "The published rate is not available right now. Do not give a number; send the visitor to the rate page or support." }) };
   const amount = input.currency === "IRT" ? Math.round(input.amount) : round2(input.amount);
-  const config = { ...data.finance, fee_threshold: Number(data.finance.fee_threshold), applied_fee: Number(data.finance.applied_fee) };
+  const config = { ...data.finance, fee_threshold: Number(data.finance.fee_threshold), applied_fee: Number(data.finance.applied_fee),
+    fee_threshold_buy_aud: data.finance.fee_threshold_buy_aud == null ? null : Number(data.finance.fee_threshold_buy_aud) };
   try {
     const quote = calculateQuoteMoney({ amount, currency: input.currency, rate, txType, config });
     const route = data.routes?.[txType];

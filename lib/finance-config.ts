@@ -18,6 +18,7 @@ function buildDefaultConfig(): FinanceConfig {
     discount_percent_per_step: FINANCE_CONFIG_DEFAULTS.DISCOUNT_PERCENT_PER_STEP,
     max_discount_percent: FINANCE_CONFIG_DEFAULTS.MAX_DISCOUNT_PERCENT,
     fee_threshold: FINANCE_CONFIG_DEFAULTS.FEE_THRESHOLD,
+    fee_threshold_buy_aud: null,
     applied_fee: FINANCE_CONFIG_DEFAULTS.APPLIED_FEE,
   };
 }
@@ -35,9 +36,8 @@ async function _fetchFinanceConfig(): Promise<FinanceConfig> {
 
     const { data } = await supabase
       .from("rates_history")
-      .select(
-        "discount_step_volume, discount_percent_per_step, max_discount_percent, fee_threshold, applied_fee",
-      )
+      // "*" keeps the page working if a newer fee column is not installed yet.
+      .select("*")
       .order("date", { ascending: false })
       .order("id", { ascending: false })
       .limit(1)
@@ -52,6 +52,8 @@ async function _fetchFinanceConfig(): Promise<FinanceConfig> {
         data?.max_discount_percent ?? FINANCE_CONFIG_DEFAULTS.MAX_DISCOUNT_PERCENT,
       fee_threshold:
         data?.fee_threshold ?? FINANCE_CONFIG_DEFAULTS.FEE_THRESHOLD,
+      fee_threshold_buy_aud:
+        data?.fee_threshold_buy_aud == null ? null : Number(data.fee_threshold_buy_aud),
       applied_fee:
         data?.applied_fee ?? FINANCE_CONFIG_DEFAULTS.APPLIED_FEE,
     };
@@ -69,6 +71,6 @@ async function _fetchFinanceConfig(): Promise<FinanceConfig> {
  */
 export const getFinanceConfig = unstable_cache(
   _fetchFinanceConfig,
-  ["finance-config-v1"],
+  ["finance-config-v2"],
   { tags: ["system-settings"], revalidate: 3600 },
 );

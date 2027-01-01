@@ -46,7 +46,7 @@ CREATE TABLE transactions (
 CREATE TABLE rates_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), date date NOT NULL UNIQUE,
   buy_aud numeric NOT NULL, sell_aud numeric NOT NULL, market_active boolean NOT NULL DEFAULT true,
-  applied_fee numeric DEFAULT 30, fee_threshold numeric DEFAULT 1000,
+  applied_fee numeric DEFAULT 30, fee_threshold numeric DEFAULT 1000, fee_threshold_buy_aud numeric,
   discount_step_volume numeric DEFAULT 1000, discount_percent_per_step numeric DEFAULT 0.005,
   max_discount_percent numeric DEFAULT 0.25
 );

@@ -11,7 +11,7 @@ import { ArrowLeft, ArrowRight, ArrowUpDown, Info, UserCircle, AlertTriangle } f
 import { useRates } from "@/context/RateContext";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
-import type { CustomerRequestType } from "@/lib/pricing";
+import { feeThresholdFor, type CustomerRequestType } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
@@ -277,8 +277,8 @@ export default function ConverterFa({ onDirectionChange }: Props) {
           <Info size={16} strokeWidth={2} />
           <span>
             {isEn
-              ? `Note: Transactions under ${financeConfig.fee_threshold} AUD incur a ${financeConfig.applied_fee} AUD fee, which is included in the calculation above.`
-              : `توجه: برای تراکنش‌های کمتر از ${formatNumberByLocale(financeConfig.fee_threshold, false)} دلار، مبلغ ${formatNumberByLocale(financeConfig.applied_fee, false)} دلار به عنوان کارمزد کسر می‌گردد که در کادر بالا محاسبه میشود.`}
+              ? `Note: Transactions under ${feeThresholdFor(financeConfig, direction)} AUD incur a ${financeConfig.applied_fee} AUD fee, which is included in the calculation above.`
+              : `توجه: برای تراکنش‌های کمتر از ${formatNumberByLocale(feeThresholdFor(financeConfig, direction), false)} دلار، مبلغ ${formatNumberByLocale(financeConfig.applied_fee, false)} دلار به عنوان کارمزد کسر می‌گردد که در کادر بالا محاسبه میشود.`}
           </span>
         </div>
         <div className={styles.noteItem}>

@@ -1,4 +1,4 @@
-import type { FinanceConfig } from "@/lib/pricing";
+import { feeThresholdFor, type FinanceConfig } from "@/lib/pricing";
 import { amountFromNet, requestFeeAud, type ServiceKind } from "@/lib/service-fees";
 
 export type AmountCurrency = "AUD" | "IRT";
@@ -17,7 +17,8 @@ export function calculateQuoteMoney({ amount, currency, rate, txType, config, pr
     throw Error("Enter a valid amount in the selected currency.");
   }
   const validFee = (value: number) => Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER / 100 && Math.abs(value * 100 - Math.round(value * 100)) <= 0.000001;
-  if (!validFee(priorityFeeAud) || !validFee(config.applied_fee) || !Number.isFinite(config.fee_threshold) || config.fee_threshold < 0) throw Error("A valid fee configuration is required.");
+  const threshold = feeThresholdFor(config, txType);
+  if (!validFee(priorityFeeAud) || !validFee(config.applied_fee) || !Number.isFinite(config.fee_threshold) || config.fee_threshold < 0 || !Number.isFinite(threshold) || threshold < 0) throw Error("A valid fee configuration is required.");
   const rateUnits = BigInt(Math.round(rate * Number(SCALE)));
   if (rateUnits <= BigInt(0)) throw Error("A valid exchange rate is required.");
   const denominator = BigInt(100) * SCALE;
@@ -30,7 +31,7 @@ export function calculateQuoteMoney({ amount, currency, rate, txType, config, pr
   let adjustment = 0;
   if (currency === "AUD") {
     rawCents = cents(amount);
-    fee = requestFeeAud(amount, config, serviceKind);
+    fee = requestFeeAud(amount, txType, config, serviceKind);
     equivalent = convert(rawCents, cents(fee));
   } else {
     // A Toman input is the complete customer budget for buying AUD, or the exact

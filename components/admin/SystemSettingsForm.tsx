@@ -26,6 +26,7 @@ type SystemSettings = {
   discount_percent_per_step: number;
   max_discount_percent: number;
   fee_threshold: number;
+  fee_threshold_buy_aud?: number | null;
   applied_fee: number;
 };
 
@@ -48,6 +49,8 @@ export function SystemSettingsForm({
   const [discountPercentPerStep, setDiscountPercentPerStep] = useState(String(initialSettings.discount_percent_per_step ?? 0.005));
   const [maxDiscountPercent, setMaxDiscountPercent] = useState(String(initialSettings.max_discount_percent ?? 0.25));
   const [feeThreshold, setFeeThreshold] = useState(String(initialSettings.fee_threshold ?? 1000));
+  // Iran to Australia has its own threshold; an empty one used to mean "same as Australia to Iran".
+  const [feeThresholdBuyAud, setFeeThresholdBuyAud] = useState(String(initialSettings.fee_threshold_buy_aud ?? initialSettings.fee_threshold ?? 1000));
   const [appliedFee, setAppliedFee] = useState(String(initialSettings.applied_fee ?? 30));
 
   const [isPending, startTransition] = useTransition();
@@ -62,6 +65,7 @@ export function SystemSettingsForm({
     const parsedDiscountPercent = parseFloat(discountPercentPerStep);
     const parsedMaxDiscount = parseFloat(maxDiscountPercent);
     const parsedFeeThreshold = parseFloat(feeThreshold);
+    const parsedFeeThresholdBuyAud = parseFloat(feeThresholdBuyAud);
     const parsedAppliedFee = parseFloat(appliedFee);
 
     if (parsedBuy !== null && (isNaN(parsedBuy) || parsedBuy <= 0)) {
@@ -74,6 +78,10 @@ export function SystemSettingsForm({
     }
     if (isNaN(parsedDiscountStep) || isNaN(parsedAppliedFee)) {
       setSaveError("Financial fields must be valid numbers.");
+      setSaveStatus("error"); return;
+    }
+    if ([parsedFeeThreshold, parsedFeeThresholdBuyAud, parsedAppliedFee].some(value => !Number.isFinite(value) || value < 0)) {
+      setSaveError("Both fee thresholds and the fee must be zero or more.");
       setSaveStatus("error"); return;
     }
 
@@ -90,6 +98,7 @@ export function SystemSettingsForm({
         discount_percent_per_step: parsedDiscountPercent,
         max_discount_percent: parsedMaxDiscount,
         fee_threshold: parsedFeeThreshold,
+        fee_threshold_buy_aud: parsedFeeThresholdBuyAud,
         applied_fee: parsedAppliedFee,
       });
 
@@ -193,20 +202,28 @@ export function SystemSettingsForm({
             </div>
             <div className={formStyles.fieldRow}>
               <div className={formStyles.fieldGroup}>
-                <label className={formStyles.label}>Fee Threshold (AUD)</label>
+                <label className={formStyles.label} htmlFor="fee-threshold-sell-aud">Threshold, Australia → Iran</label>
                 <div className={formStyles.relative}>
                   <span className={formStyles.currencyPrefix}>$</span>
-                  <input type="number" step="100" className={`${formStyles.input} ${formStyles.inputCurrency}`} value={feeThreshold} onChange={(e) => setFeeThreshold(e.target.value)} />
+                  <input id="fee-threshold-sell-aud" type="number" min="0" step="100" className={`${formStyles.input} ${formStyles.inputCurrency}`} value={feeThreshold} onChange={(e) => setFeeThreshold(e.target.value)} />
                 </div>
               </div>
               <div className={formStyles.fieldGroup}>
-                <label className={formStyles.label}>Applied Fee (AUD)</label>
+                <label className={formStyles.label} htmlFor="fee-threshold-buy-aud">Threshold, Iran → Australia</label>
                 <div className={formStyles.relative}>
                   <span className={formStyles.currencyPrefix}>$</span>
-                  <input type="number" step="1" className={`${formStyles.input} ${formStyles.inputCurrency}`} value={appliedFee} onChange={(e) => setAppliedFee(e.target.value)} />
+                  <input id="fee-threshold-buy-aud" type="number" min="0" step="100" className={`${formStyles.input} ${formStyles.inputCurrency}`} value={feeThresholdBuyAud} onChange={(e) => setFeeThresholdBuyAud(e.target.value)} />
+                </div>
+              </div>
+              <div className={formStyles.fieldGroup}>
+                <label className={formStyles.label} htmlFor="applied-fee">Applied Fee (AUD)</label>
+                <div className={formStyles.relative}>
+                  <span className={formStyles.currencyPrefix}>$</span>
+                  <input id="applied-fee" type="number" min="0" step="1" className={`${formStyles.input} ${formStyles.inputCurrency}`} value={appliedFee} onChange={(e) => setAppliedFee(e.target.value)} />
                 </div>
               </div>
             </div>
+            <p className={formStyles.hintText} style={{ margin: "0.75rem 0 0" }}>Thresholds are in AUD. A transfer under its direction&apos;s threshold pays the applied fee; at or above it, no fee.</p>
 
             <div className={formStyles.divider} style={{ margin: "1.25rem 0" }}></div>
 

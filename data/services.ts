@@ -201,7 +201,7 @@ export const services: Service[] = [
 </ul>
 
 <h2>How Much Is the Booking Fee?</h2>
-<p>The booking fee is ${en(travelBooking.percent)}% of the amount and never more than AUD ${en(travelBooking.maxAud)}. It is added to the ordinary transfer fee: transfers under AUD {{feeThreshold}} have a flat AUD {{appliedFee}} fee, and larger transfers have none. The two fees together are never more than AUD ${en(travelBooking.maxTotalAud)}.</p>
+<p>The booking fee is ${en(travelBooking.percent)}% of the amount and never more than AUD ${en(travelBooking.maxAud)}. It is added to the ordinary transfer fee: transfers under AUD {{feeThresholdIranToAu}} have a flat AUD {{appliedFee}} fee, and larger transfers have none. The two fees together are never more than AUD ${en(travelBooking.maxTotalAud)}.</p>
 <table>
   <thead>
     <tr><th>Booking amount</th><th>Booking fee</th></tr>
@@ -468,7 +468,7 @@ ${feeRows(refund, [200, 1000, 2000, 10000], enRow)}
 </ul>
 
 <h2>کارمزد رزرو هتل و پرواز چقدر است؟</h2>
-<p>کارمزد رزرو ${fa(travelBooking.percent)} درصد مبلغ است و از ${fa(travelBooking.maxAud)} دلار بیشتر نمی‌شود. این کارمزد به کارمزد معمول انتقال اضافه می‌شود: اگر مبلغ کمتر از {{feeThreshold}} دلار باشد، کارمزد انتقال {{appliedFee}} دلار است و برای مبلغ‌های بالاتر کارمزد انتقال نمی‌پردازید. جمع این دو کارمزد از ${fa(travelBooking.maxTotalAud)} دلار بیشتر نمی‌شود.</p>
+<p>کارمزد رزرو ${fa(travelBooking.percent)} درصد مبلغ است و از ${fa(travelBooking.maxAud)} دلار بیشتر نمی‌شود. این کارمزد به کارمزد معمول انتقال اضافه می‌شود: اگر مبلغ کمتر از {{feeThresholdIranToAu}} دلار باشد، کارمزد انتقال {{appliedFee}} دلار است و برای مبلغ‌های بالاتر کارمزد انتقال نمی‌پردازید. جمع این دو کارمزد از ${fa(travelBooking.maxTotalAud)} دلار بیشتر نمی‌شود.</p>
 <table>
   <thead>
     <tr><th>مبلغ رزرو</th><th>کارمزد رزرو</th></tr>

@@ -199,9 +199,9 @@ test("hotel, flight and refund fees hold in both directions and never move the c
   const live = { ...config, fee_threshold: 1000, applied_fee: 10 };
   for (const [amount, kind, fee] of [[100, "travel", 12], [499.99, "travel", 20], [750, "travel", 20], [999.99, "travel", 20], [1000, "travel", 15], [20000, "travel", 15],
     [100, "refund", 3], [1000, "refund", 30], [1666.66, "refund", 50], [9000, "refund", 50], [0, "refund", 0], [100, null, 10], [1000, null, 0]]) {
-    assert.equal(requestFeeAud(amount, live, kind), fee, `${kind} ${amount}`);
+    assert.equal(requestFeeAud(amount, kind === "refund" ? "sell_aud" : "buy_aud", live, kind), fee, `${kind} ${amount}`);
   }
-  assert.equal(requestFeeAud(100, { ...live, applied_fee: 30 }, "travel"), 20);
+  assert.equal(requestFeeAud(100, "buy_aud", { ...live, applied_fee: 30 }, "travel"), 20);
   let checked = 0;
   for (const serviceKind of ["travel", "refund"]) for (const txType of ["buy_aud", "sell_aud"]) for (const rate of [104321, 182600.123456]) for (let amount = 9_000_000; amount < 400_000_000; amount += 7_654_321) {
     let q;
@@ -210,8 +210,42 @@ test("hotel, flight and refund fees hold in both directions and never move the c
     catch (error) { assert.match(error.message, /threshold/); assert.equal(serviceKind, "travel"); continue; }
     checked += 1;
     assert.equal(txType === "buy_aud" ? q.fundingTotal : q.recipientAmount, amount);
-    const rule = requestFeeAud(q.rawAmountAud, live, serviceKind);
+    const rule = requestFeeAud(q.rawAmountAud, txType, live, serviceKind);
     assert.ok(q.baseFeeAud <= rule && rule - q.baseFeeAud < 0.0101, `${amount} ${rule} ${q.baseFeeAud}`);
   }
   assert.ok(checked > 350);
+});
+
+test("each direction has its own fee threshold: Australia to Iran under 1,000, Iran to Australia under 500", () => {
+  const { requestFeeAud, serviceFeeNote } = h.load("lib/service-fees.ts");
+  const { calcAppliedFee, feeThresholdFor, feeThresholdsDiffer, calcQuotedRawAudFromEquivalent } = h.load("lib/pricing.ts");
+  const live = { ...config, fee_threshold: 1000, fee_threshold_buy_aud: 500, applied_fee: 10 };
+  assert.equal(feeThresholdFor(live, "sell_aud"), 1000);
+  assert.equal(feeThresholdFor(live, "buy_aud"), 500);
+  assert.equal(feeThresholdsDiffer(live), true);
+  for (const [amount, sell, buy] of [[100, 10, 10], [499.99, 10, 10], [500, 10, 0], [800, 10, 0], [999.99, 10, 0], [1000, 0, 0], [5000, 0, 0]]) {
+    assert.equal(calcAppliedFee(amount, live, "sell_aud"), sell, `Australia to Iran ${amount}`);
+    assert.equal(calcAppliedFee(amount, live, "buy_aud"), buy, `Iran to Australia ${amount}`);
+    assert.equal(requestFeeAud(amount, "sell_aud", live, null), sell);
+    assert.equal(requestFeeAud(amount, "buy_aud", live, null), buy);
+  }
+  // Empty (an old rate row) = the same threshold both ways; so is a row that saved the same number twice.
+  for (const fee_threshold_buy_aud of [null, undefined]) {
+    const old = { ...live, fee_threshold_buy_aud };
+    assert.equal(feeThresholdFor(old, "buy_aud"), 1000);
+    assert.equal(feeThresholdsDiffer(old), false);
+    assert.equal(calcAppliedFee(800, old, "buy_aud"), 10);
+  }
+  // A whole quote: 800 AUD Iran to Australia costs exactly 800 AUD in toman; Australia to Iran it loses the 10 AUD fee.
+  assert.equal(money({ currency: "AUD", amount: 800, rate: 100000, txType: "buy_aud", config: live }).fundingTotal, 80000000);
+  assert.equal(money({ currency: "AUD", amount: 800, rate: 100000, txType: "sell_aud", config: live }).recipientAmount, 79000000);
+  assert.equal(money({ currency: "AUD", amount: 400, rate: 100000, txType: "buy_aud", config: live }).fundingTotal, 41000000);
+  // A toman budget finds the same AUD amount on each side of its own threshold.
+  assert.equal(money({ amount: 80000000, rate: 100000, txType: "buy_aud", config: live }).rawAmountAud, 800);
+  assert.equal(money({ amount: 79000000, rate: 100000, txType: "sell_aud", config: live }).rawAmountAud, 800);
+  assert.equal(Math.round(calcQuotedRawAudFromEquivalent(80000000, 100000, live, "buy_aud") * 100) / 100, 800);
+  // Hotel and flight bookings are paid in AUD, so they follow the Iran to Australia threshold.
+  assert.equal(requestFeeAud(800, "buy_aud", live, "travel"), 15);
+  assert.match(serviceFeeNote("travel", "en", live), /under AUD 500/);
+  assert.throws(() => money({ currency: "AUD", amount: 100, txType: "buy_aud", config: { ...live, fee_threshold_buy_aud: -1 } }));
 });

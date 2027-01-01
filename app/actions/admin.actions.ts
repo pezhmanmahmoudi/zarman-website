@@ -6,7 +6,7 @@ import { revalidateTag } from "next/cache";
 import type { SecurityEvent } from "@/lib/admin-security/alerts";
 import { createSupabaseServerComponentClient } from "@/lib/supabase-server";
 import { getRatesSnapshot } from "@/lib/rates";
-import { calcExecutionRateFromSettlement, toCompanyTradeType } from "@/lib/pricing";
+import { calcAppliedFee, calcExecutionRateFromSettlement, toCompanyTradeType, type CompanyTradeType } from "@/lib/pricing";
 import { toJalaliStr } from "@/lib/jalali";
 import { REQUEST_RECEIPTS_BUCKET } from "@/lib/requests/receipt-upload";
 import {
@@ -14,6 +14,20 @@ import {
   getIranBankTransferFeeError,
   type IranBankTransferMethod,
 } from "@/lib/iran-bank-transfer-fees";
+
+/**
+ * The flat transfer fee on a ledger trade, from the latest rate row. `type` is the company's side
+ * (buy_aud = the customer sends AUD to Iran); each direction has its own threshold.
+ */
+function ledgerTransferFeeAud(row: Record<string, unknown> | null | undefined, type: CompanyTradeType, audAmt: number): number {
+  const feeThreshold = Number(row?.fee_threshold ?? 1000);
+  return calcAppliedFee(audAmt, {
+    discount_step_volume: 0, discount_percent_per_step: 0, max_discount_percent: 0,
+    fee_threshold: feeThreshold,
+    fee_threshold_buy_aud: Number(row?.fee_threshold_buy_aud ?? feeThreshold),
+    applied_fee: Number(row?.applied_fee ?? 30),
+  }, toCompanyTradeType(type));
+}
 
 const AUDIT_LOG_RETRY_COUNT = 2;
 const DEFAULT_HISTORY_LIMIT = 50;
@@ -969,16 +983,14 @@ export async function approveTransaction(
   try {
     const { data: rateRow } = await db
       .from("rates_history")
-      .select("buy_aud, applied_fee, fee_threshold")
+      .select("*")
       .order("date", { ascending: false })
       .limit(1)
       .maybeSingle();
 
     const audAmt   = Number(before.amount_aud ?? 0);
     const tomanAmt = settlementToman;
-    const feeThreshold = Number(rateRow?.fee_threshold ?? 1000);
-    const appliedFee   = Number(rateRow?.applied_fee   ?? 30);
-    const feeAud = audAmt > 0 && audAmt < feeThreshold ? appliedFee : 0;
+    const feeAud = ledgerTransferFeeAud(rateRow, before.type as CompanyTradeType, audAmt);
     const rate = resolveTradeExecutionRate(
       before.type as "buy_aud" | "sell_aud",
       audAmt,
@@ -1204,6 +1216,8 @@ export async function updateSystemSettings(payload: any) {
   // 2. تنظیمات کارمزدها
   if (payload.applied_fee !== undefined) patch.applied_fee = Number(payload.applied_fee);
   if (payload.fee_threshold !== undefined) patch.fee_threshold = Number(payload.fee_threshold);
+  // Iran to Australia's own threshold; null = the same as Australia to Iran.
+  if (payload.fee_threshold_buy_aud !== undefined) patch.fee_threshold_buy_aud = payload.fee_threshold_buy_aud === null ? null : Number(payload.fee_threshold_buy_aud);
   // فیلد base_fee_aud چون در دیتابیس نبود حذف شد
   
   // 3. وضعیت بازار و پیام‌ها
@@ -1222,6 +1236,9 @@ export async function updateSystemSettings(payload: any) {
 
   for (const rate of [patch.buy_aud, patch.sell_aud]) {
     if (rate !== undefined && (!Number.isFinite(rate as number) || (rate as number) <= 0)) return { error: "Rates must be positive numbers." };
+  }
+  for (const value of [patch.fee_threshold, patch.fee_threshold_buy_aud, patch.applied_fee]) {
+    if (value != null && (!Number.isFinite(value as number) || (value as number) < 0)) return { error: "Fee thresholds and the fee must be zero or more." };
   }
 
   // ثبت تاریخ امروز برای رکورد جدید، به وقت سیدنی: هر ردیف نرخ پایان همان روز کاری است
@@ -1519,16 +1536,14 @@ export async function createAssistedCustomerOnboarding(payload: any) {
       try {
         const rateRes = await db
           .from("rates_history")
-          .select("buy_aud, applied_fee, fee_threshold")
+          .select("*")
           .order("date", { ascending: false })
           .limit(1)
           .maybeSingle();
 
         const audAmt   = Number(tx.amount_aud ?? 0);
         const tomanAmt = Number(tx.equivalent_toman ?? 0);
-        const feeThreshold = Number(rateRes.data?.fee_threshold ?? 1000);
-        const appliedFee   = Number(rateRes.data?.applied_fee   ?? 30);
-        const feeAud = audAmt > 0 && audAmt < feeThreshold ? appliedFee : 0;
+        const feeAud = ledgerTransferFeeAud(rateRes.data, companyType, audAmt);
         const rate = resolveTradeExecutionRate(
           companyType,
           audAmt,
@@ -1620,16 +1635,14 @@ export async function createAssistedTransactionForUser(payload: any) {
     try {
       const rateRes = await db
         .from("rates_history")
-        .select("buy_aud, applied_fee, fee_threshold")
+        .select("*")
         .order("date", { ascending: false })
         .limit(1)
         .maybeSingle();
 
       const audAmt   = Number(payload.amount_aud ?? 0);
       const tomanAmt = Number(payload.equivalent_toman ?? 0);
-      const feeThreshold = Number(rateRes.data?.fee_threshold ?? 1000);
-      const appliedFee   = Number(rateRes.data?.applied_fee   ?? 30);
-      const feeAud = audAmt > 0 && audAmt < feeThreshold ? appliedFee : 0;
+      const feeAud = ledgerTransferFeeAud(rateRes.data, String(payload.type || "buy_aud") as CompanyTradeType, audAmt);
       const rate = resolveTradeExecutionRate(
         String(payload.type || "buy_aud") as "buy_aud" | "sell_aud",
         audAmt,
@@ -2000,7 +2013,7 @@ export async function updateAssistedTransactionForUser(payload: any) {
       if (!existingLedger) {
         const rateRes = await db
           .from("rates_history")
-          .select("buy_aud, applied_fee, fee_threshold")
+          .select("*")
           .order("date", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -2009,9 +2022,7 @@ export async function updateAssistedTransactionForUser(payload: any) {
         const tomanAmt = Number(patch.equivalent_toman ?? before?.equivalent_toman ?? 0);
         const txType   = String(patch.type   ?? before?.type   ?? "buy_aud");
         const userId   = String(before?.user_id ?? "");
-        const feeThreshold = Number(rateRes.data?.fee_threshold ?? 1000);
-        const appliedFee   = Number(rateRes.data?.applied_fee   ?? 30);
-        const feeAud = audAmt > 0 && audAmt < feeThreshold ? appliedFee : 0;
+        const feeAud = ledgerTransferFeeAud(rateRes.data, txType as CompanyTradeType, audAmt);
         const rate = resolveTradeExecutionRate(
           txType as "buy_aud" | "sell_aud",
           audAmt,
