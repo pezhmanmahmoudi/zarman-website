@@ -37,19 +37,25 @@ const expense = { id: "exp", currency: "IRT", amount: 3000, exchange_rate: null,
 const adjustment = { id: "adj", type: "buy_aud", entry_type: "adjustment", amount_aud: 10, amount_toman: 0, exchange_rate: 150, fee_aud: 0,
   date_gregorian: "2026-02-15", payer_account_id: null, receiver_account_id: "aud", date_jalali: "1404/11/26", notes: "تطبیق حساب" };
 const ledgerRows = [sell("jan", "2026-01-20", 100, 120), sell("feb", "2026-02-12", 200, 150), adjustment];
-const base = { firstDate: "2026-01-02", today: "2026-03-15", ledgerRows, expenses: [expense], ownerLoans: [capital, withdrawal], accounts, serviceFeeIncomeIRT: 0, pendingServiceFeeLiabilityIRT: 0 };
+// The rate each day is valued at: 120 in January, 150 from February.
+const dayRate = date => date < "2026-02-01" ? 120 : 150;
+const base = { firstDate: "2026-01-02", today: "2026-03-15", ledgerRows, expenses: [expense], ownerLoans: [capital, withdrawal], accounts, serviceFeeIncomeIRT: 0, pendingServiceFeeLiabilityIRT: 0, referenceRate: dayRate };
 const build = (period, closingRate, openingRate = 0) => buildProfitStatement({ ...base, range: profitPeriodRange(period, base.firstDate, base.today), closingRate, openingRate });
 const engine = (date, rate) => calcAccountingSnapshot(
   ledgerRows.filter(row => row.date_gregorian <= date), [expense].filter(row => row.date <= date),
   [capital, withdrawal].filter(row => row.date <= date), accounts, rate);
 
 function assertStatementAdds(st) {
-  const l = st.lines;
-  for (const unit of ["aud", "irt"]) {
-    near(l.trading[unit] + l.fees[unit] + l.expenses[unit], l.operating[unit]);
-    near(l.operating[unit] + l.ownerFx[unit] + l.unpaidExpenses[unit] + l.adjustments[unit], st.realized[unit]);
-    near(st.realized[unit] + st.paper[unit], st.net[unit]);
-  }
+  const i = st.income;
+  near(i.revenue.margin + i.revenue.fees + i.revenue.services, i.revenue.total);
+  near(i.revenue.total - i.directCosts, i.grossProfit);
+  near(i.grossProfit - i.expenses.total, i.operatingProfit);
+  near(i.operatingProfit + i.adjustments + i.revaluation.total, st.net.aud);
+  near(i.revaluation.opening + i.revaluation.movements + i.revaluation.other, i.revaluation.total);
+  near(i.expenses.categories.reduce((sum, line) => sum + line.aud, 0), i.expenses.total);
+  near(i.transactions.reduce((sum, row) => sum + row.revenueAUD, 0), i.revenue.margin + i.revenue.fees);
+  near(st.paper.aud, i.revaluation.total);
+  for (const unit of ["aud", "irt"]) near(st.realized[unit] + st.paper[unit], st.net[unit]);
   near(st.checks.splitDifferenceAUD, 0);
   near(st.net.aud - st.owner.withdrawn.aud + st.owner.contributed.aud + st.owner.openingNetAssets.aud, st.owner.closingNetAssets.aud);
 }
@@ -62,14 +68,17 @@ test("the whole-history statement matches the accounting snapshot and adds up in
   near(st.net.irt, snapshot.netProfitAUD * 160);
   near(st.owner.closingNetAssets.aud, snapshot.netAssetsAUD);
   near(st.owner.retained.aud, snapshot.retainedProfitAUD);
-  // The rent was paid from toman bought at 120 a dollar, so it cost 3,000 / 120 dollars.
-  near(st.lines.expenses.aud, -3000 / 120);
-  near(st.lines.adjustments.aud, 10);
-  near(st.lines.trading.aud, 0);
-  near(st.realized.aud, 10 - 3000 / 120);
-  // 39,000 toman is left: 9,000 bought at 120 and 30,000 at 150.
+  // Both sells were at the rate of their day, so they earned nothing; the rent is
+  // valued at the rate of the day it was paid.
+  near(st.income.revenue.total, 0);
+  near(st.income.expenses.total, 3000 / 150);
+  near(st.income.adjustments, 10);
+  near(st.income.operatingProfit, -3000 / 150);
+  near(st.realized.aud, 10 - 3000 / 150);
+  // 39,000 toman is left; each movement is revalued from its day's rate to 160.
   assert.deepEqual(st.heldToman, { irt: 39000, valueAUD: 39000 / 160, costAUD: 9000 / 120 + 200 });
-  near(st.paper.aud, 39000 / 160 - (9000 / 120 + 200));
+  near(st.paper.aud, 39000 / 160 - (12000 / 120 + 30000 / 150 - 3000 / 150));
+  near(st.income.revaluation.other, 0);
   near(st.checks.balancesDifferenceAUD, 0);
   near(st.checks.stockDifferenceAUD, 0);
 });
@@ -80,15 +89,19 @@ test("a month is the movement between two period-end snapshots at their own rate
   const closing = engine("2026-02-28", 160);
   assertStatementAdds(st);
   near(st.net.aud, closing.netProfitAUD - opening.netProfitAUD);
-  near(st.lines.trading.aud, closing.dollarRealized.trading - opening.dollarRealized.trading);
-  near(st.paper.aud, closing.tomanUnrealizedAUD - opening.tomanUnrealizedAUD);
+  // The 12,000 toman held at the start moves from 130 to 160; February's toman from 150 to 160.
+  near(st.income.revaluation.opening, 12000 / 160 - 12000 / 130);
+  near(st.income.revaluation.movements, 27000 / 160 - 27000 / 150);
+  near(st.income.revaluation.other, 0);
   near(st.owner.openingNetAssets.aud, opening.netAssetsAUD);
   near(st.owner.withdrawn.aud, 50);
   near(st.owner.contributed.aud, 0);
   assert.equal(st.expenses.categories.length, 1);
   near(st.expenses.categories[0].irt, 3000);
-  near(st.expenses.categories[0].aud, 3000 / 120);
-  assert.deepEqual(st.adjustmentRows, [{ id: "adj", date: "1404/11/26", account: "AUD cash", aud: 10, irt: 0, notes: "تطبیق حساب" }]);
+  near(st.expenses.categories[0].aud, 3000 / 150);
+  // The monthly cost table values each cost at the same rate as the statement.
+  near(st.expenses.months.find(row => row.month === "2026-02").aud, st.income.expenses.total + st.income.directCosts);
+  assert.deepEqual(st.adjustmentRows, [{ id: "adj", date: "2026-02-15", account: "AUD cash", aud: 10, irt: 0, notes: "تطبیق حساب" }]);
   near(build("2026-01", 130, 130).adjustmentRows.length, 0);
 });
 
@@ -146,10 +159,12 @@ test("a free date range is the movement between the day before it starts and its
   const month = build("2026-02", 160, 130);
   assertStatementAdds(st);
   near(st.net.aud, month.net.aud);
-  near(st.lines.expenses.irt, month.lines.expenses.irt);
-  assert.equal(st.periodLabel, "2026-02-01 تا 2026-02-28");
+  near(st.income.expenses.total, month.income.expenses.total);
+  near(st.income.revaluation.total, month.income.revaluation.total);
+  assert.equal(st.periodLabel, "February 2026", "a range that is exactly one month is named as that month");
+  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-05", "2026-02-20"), closingRate: 160, openingRate: 130 }).periodLabel, "2026-02-05 to 2026-02-20");
   assert.deepEqual(st.expenses.months.map(row => row.month), ["2026-02", "2026-01"]);
-  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-10"), closingRate: 160, openingRate: 130 }).periodLabel, "از 2026-02-10");
+  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-10"), closingRate: 160, openingRate: 130 }).periodLabel, "From 2026-02-10");
 });
 
 const buy = (id, date, aud, rate, extra = {}) => ({ id, type: "buy_aud", entry_type: "trade", amount_aud: aud, amount_toman: aud * rate, exchange_rate: rate,
@@ -244,18 +259,21 @@ test("months close oldest first and reopen newest first", () => {
   assert.deepEqual(blocked.monthClose.closeFirst, { month: "2026-01", label: blocked.months.find(m => m.value === "2026-01").label });
 });
 
-test("dollars held never show paper profit: once the toman is spent, realized is the whole profit at any rate", () => {
-  // Sell 100 dollars at 150 with a 5 dollar fee, then buy dollars back with all of that toman at 140.
+test("dollars held never revalue: once the toman is spent at the rate it was valued at, all profit is operating", () => {
+  // Sell 100 dollars at 150 with a 5 dollar fee, then buy dollars back with all of that toman at 140,
+  // which is also the rate both days are valued at.
   const out = { ...sell("out", "2026-01-10", 100, 150), fee_aud: 5, amount_toman: 100 * 150 + 5 * 150 };
   const back = buy("back", "2026-01-20", 15750 / 140, 140);
   for (const rate of [100, 160, 250]) {
-    const st = buildProfitStatement({ ...base, ledgerRows: [out, back], expenses: [], ownerLoans: [capital],
+    const st = buildProfitStatement({ ...base, referenceRate: () => 140, ledgerRows: [out, back], expenses: [], ownerLoans: [capital],
       range: profitPeriodRange("all", base.firstDate, base.today), closingRate: rate, openingRate: 0 });
     assertStatementAdds(st);
     near(st.paper.aud, 0);
     near(st.heldToman.irt, 0);
-    near(st.lines.fees.aud, 5);
-    near(st.lines.trading.aud, 15750 / 140 - 105);
+    // The fee was paid in toman at the customer's rate of 150.
+    near(st.income.revenue.fees, 5 * 150 / 140);
+    near(st.income.revenue.total, 15750 / 140 - 100);
+    near(st.income.transactions.find(row => row.id === "back").revenueAUD, 0);
     near(st.net.aud, st.realized.aud);
   }
 });
@@ -268,20 +286,20 @@ test("realized profit does not move with the rate; only the toman still held doe
   near(high.paper.aud - low.paper.aud, 39000 / 200 - 39000 / 120);
 });
 
-test("toman owed is a short position: covering it later realizes the difference", () => {
+test("toman owed is a short position: the rate move is revaluation, a later sell earns its own margin", () => {
   const short = buy("short", "2026-01-10", 100, 150);
   const cover = sell("cover", "2026-01-20", 100, 160);
-  const owed = buildProfitStatement({ ...base, ledgerRows: [short], expenses: [], ownerLoans: [capital],
-    range: profitPeriodRange("all", base.firstDate, base.today), closingRate: 160, openingRate: 0 });
+  const settings = { ...base, referenceRate: () => 150, expenses: [], ownerLoans: [capital], range: profitPeriodRange("all", base.firstDate, base.today), closingRate: 160, openingRate: 0 };
+  const owed = buildProfitStatement({ ...settings, ledgerRows: [short] });
   assertStatementAdds(owed);
   assert.deepEqual(owed.heldToman, { irt: -15000, valueAUD: -15000 / 160, costAUD: -100 });
+  near(owed.income.revenue.total, 0);
   near(owed.paper.aud, 100 - 15000 / 160);
-  const covered = buildProfitStatement({ ...base, ledgerRows: [short, cover], expenses: [], ownerLoans: [capital],
-    range: profitPeriodRange("all", base.firstDate, base.today), closingRate: 160, openingRate: 0 });
+  const covered = buildProfitStatement({ ...settings, ledgerRows: [short, cover] });
   assertStatementAdds(covered);
-  near(covered.lines.trading.aud, 100 - 15000 / 160);
+  near(covered.income.revenue.total, 16000 / 150 - 100);
   near(covered.heldToman.irt, 1000);
-  near(covered.paper.aud, 0);
+  near(covered.paper.aud, 1000 / 160 - 1000 / 150);
 });
 
 test("the dollar split adds up to net profit with toman funding, loans, unpaid costs and unearned fees", () => {
@@ -430,4 +448,38 @@ test("an unpaid direct-settlement payout is owed in its own currency from the da
   assertStatementAdds(month(pending, "2026-12", 192, 180));
   // Whole history is the same either way once the request is completed.
   near(month(completed, "all", 190).net.aud, month([...funded, ...completion], "all", 190).net.aud);
+});
+
+test("a transaction earns its fee plus the spread between the customer's rate and the rate of its day", () => {
+  const { transactionRevenue, buildIncomeBreakdown } = compile("lib/income-statement.ts");
+  const currencies = new Map(accounts.map(account => [account.id, account.currency]));
+  // Shaped on ZE43731 (Jan 2027): 366.50 AUD plus a 10 AUD fee, paid in Toman at 196,000; our rate that day 190,000.
+  const toman = { id: "s", type: "sell_aud", entry_type: "trade", amount_aud: 366.5, amount_toman: 376.5 * 196000, exchange_rate: 196000, fee_aud: 10,
+    date_gregorian: "2027-01-01", payer_account_id: "aud", receiver_account_id: "irt", sender: "Test Customer" };
+  const sold = transactionRevenue(toman, currencies, 190000);
+  near(sold.revenueAUD, 376.5 * 196000 / 190000 - 366.5);
+  near(sold.feeAUD, 10 * 196000 / 190000);
+  near(sold.marginAUD, sold.revenueAUD - sold.feeAUD);
+  assert.equal(Math.round(sold.revenueAUD * 100) / 100, 21.89);
+  // An AUD payer: 1,010 AUD in, the fee included, and 1,000 AUD worth of Toman out at their rate of 185,000.
+  const aud = { id: "b", type: "buy_aud", entry_type: "trade", amount_aud: 1010, amount_toman: 1000 * 185000, exchange_rate: 185000, fee_aud: 10,
+    date_gregorian: "2027-01-01", payer_account_id: "irt", receiver_account_id: "aud", sender: "test customer" };
+  const bought = transactionRevenue(aud, currencies, 186000);
+  near(bought.revenueAUD, 1010 - 185000000 / 186000);
+  near(bought.feeAUD, 10);
+  // Only completed exchanges earn revenue; adjustments and transfers do not.
+  assert.equal(transactionRevenue({ ...aud, entry_type: "adjustment" }, currencies, 186000), null);
+  assert.equal(transactionRevenue({ ...aud, type: "transfer" }, currencies, 186000), null);
+
+  const income = buildIncomeBreakdown({ rows: [toman, aud], expenses: [], ownerLoans: [], accounts, inPeriod: () => true,
+    referenceRate: date => date === "2027-01-01" ? 190000 : 0, closingRate: 190000, openingRate: null, openingTomanIRT: 0,
+    netAUD: 1010 - 366.5 + (376.5 * 196000 - 185000000) / 190000 });
+  near(income.revenue.total, income.net);
+  near(income.revaluation.total, 0);
+  assert.equal(income.kpis.transactions, 2);
+  assert.equal(income.kpis.customers, 1, "customers are counted once whatever the letter case");
+  near(income.kpis.volumeAUD, 1376.5);
+  near(income.kpis.takeRatePct, income.revenue.total / 1376.5 * 100);
+  assert.equal(income.byDirection.sell.count, 1);
+  assert.equal(income.byDirection.buy.count, 1);
 });

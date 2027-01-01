@@ -10,7 +10,7 @@ import s from "@/styles/admin/ProfitStatement.module.css";
 type Month = { value: string; label: string };
 
 /**
- * Whole-history / monthly switch with previous-next stepping and a month list.
+ * All-time / monthly switch with previous-next stepping and a month list.
  * `months` is newest first, as the statement provides it.
  */
 export default function ProfitPeriodPicker({ period, months, from, to }: {
@@ -28,33 +28,32 @@ export default function ProfitPeriodPicker({ period, months, from, to }: {
     : <span className={s.stepButton} aria-disabled="true" aria-label={label}>{icon}</span>;
 
   return (
-    <nav className={s.periodBar} aria-label="دوره صورت سود">
-      <div className={s.segmented} role="group" aria-label="نوع دوره">
+    <nav className={s.periodBar} aria-label="Profit period">
+      <div className={s.segmented} role="group" aria-label="Period type">
         <Link href={profitPeriodHref("all")} prefetch={false} aria-current={isAll ? "page" : undefined}
-          className={`${s.segment} ${isAll ? s.segmentActive : ""}`}>کل دوره</Link>
+          className={`${s.segment} ${isAll ? s.segmentActive : ""}`}>All time</Link>
         {latest && (
           <Link href={profitPeriodHref(isAll ? latest : period)} prefetch={false} aria-current={!isAll ? "page" : undefined}
-            className={`${s.segment} ${!isAll ? s.segmentActive : ""}`}>ماهانه</Link>
+            className={`${s.segment} ${!isAll ? s.segmentActive : ""}`}>Monthly</Link>
         )}
       </div>
 
       {!isAll && (
         <div className={s.monthStepper}>
-          {/* RTL: the older month sits on the right, the newer on the left. */}
-          {step(older, "ماه قبل", <ChevronRight size={16} aria-hidden="true" />)}
+          {step(older, "Previous month", <ChevronLeft size={16} aria-hidden="true" />)}
           <SelectBox
             className={s.monthSelect}
-            ariaLabel="انتخاب ماه"
+            ariaLabel="Choose a month"
             value={period}
             labeledOptions={months}
             onChange={value => router.push(profitPeriodHref(value))}
           />
-          {step(newer, "ماه بعد", <ChevronLeft size={16} aria-hidden="true" />)}
+          {step(newer, "Next month", <ChevronRight size={16} aria-hidden="true" />)}
         </div>
       )}
 
-      <span className={s.periodRange} dir="ltr">
-        {isAll ? (months.length ? `${months.at(-1)!.value} → ${months[0].value}` : "") : `${from} → ${to}`}
+      <span className={s.periodRange}>
+        {isAll ? (months.length ? `${months.at(-1)!.label} to ${months[0].label}` : "") : `${from} to ${to}`}
       </span>
     </nav>
   );
