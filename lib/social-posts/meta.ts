@@ -161,8 +161,13 @@ export const facebookPublisher: Publisher = {
 
 /** Looks a song up in the part of Instagram's library that may be used from outside the app. */
 export async function findSong(song: Song): Promise<Song> {
-  const { data } = await graph<{ data?: FoundSong[] }>("GET", "ig_audio", token(), {
-    audio_type: "music", user_id: (await instagramAccount()).id, search_query: [song.title, song.artist].filter(Boolean).join(" "),
-  });
-  return chooseSong(song, data ?? []);
+  const { id } = await instagramAccount();
+  const search = async (words: string) => {
+    const { audio } = await graph<{ audio?: FoundSong[] }>("GET", "ig_audio", token(), { audio_type: "music", user_id: id, search_query: words });
+    // An answer in another shape must not read as "this song is not there".
+    if (!audio) throw new Error("Instagram answered the song search in a way the site does not know.");
+    return audio;
+  };
+  const found = (await Promise.all([search(`${song.title} ${song.artist}`), search(song.title ?? "")])).flat();
+  return chooseSong(song, [...new Map(found.map((one) => [one.audio_id, one])).values()]);
 }
