@@ -3,8 +3,9 @@
  *
  * New Year falls in high summer in Australia, so for one week the hero's silk takes
  * the warm colours of a summer evening by the sea (turquoise shallows, cobalt
- * water, sunset pink and a mango sun), sun glitter twinkles on it, the Sydney and Tehran
- * clocks count down to midnight, and a few fireworks of light open over the silk.
+ * water, sunset pink and a mango sun), the logo on the rate board wears a Santa hat,
+ * the Sydney and Tehran clocks count down to midnight, and a few fireworks of light
+ * open over the silk.
  *
  * Everything switches on and off by itself from these dates; nothing needs a deploy.
  * Delete this file and its uses once the week is over.
