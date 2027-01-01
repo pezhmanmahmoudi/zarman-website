@@ -167,12 +167,6 @@ export const channelDeps = (place: Place): ChannelDeps => ({
       .eq("place", place).eq("post_date", date).eq("kind", kind).eq("status", "pending");
     if (error) throw error;
   },
-  async startEdit({ id, message_id }) {
-    const { data, error } = await channelDb().from("channel_posts").update({ status: "sending", updated_at: now() })
-      .eq("id", id).eq("status", "sent").eq("message_id", message_id!).select("id").maybeSingle();
-    if (error) throw error;
-    return data !== null;
-  },
   async update(id, patch) {
     const { error } = await channelDb().from("channel_posts").update({ ...patch, updated_at: now() }).eq("id", id);
     if (error) throw error;

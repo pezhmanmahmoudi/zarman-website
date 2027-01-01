@@ -1,5 +1,5 @@
 -- Automatic posts (Pezhman, 1 Jan 2027): the date sticker in the Telegram channel every morning,
--- the day's rates on Telegram and as Instagram and Facebook stories when he saves them, and
+-- the day's rates on Telegram and as Instagram and Facebook stories at his first save, and
 -- special rates on a button. Safe to run again.
 -- Install BEFORE turning anything on in admin Settings > Social posts.
 -- Installing posts nothing: every switch starts off.

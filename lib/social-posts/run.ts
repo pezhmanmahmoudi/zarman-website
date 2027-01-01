@@ -4,8 +4,8 @@ import type { ChannelDirection, ChannelRates, SpecialRate } from "./images";
 /**
  * What goes out and when. The same rules run once per place: the Telegram channel, and the
  * Instagram and Facebook stories. In each place a day gets at most one sticker and one rate
- * post: a post is claimed in the database before it is sent, and later rate changes replace
- * what it shows.
+ * post, claimed in the database before it is sent. Later rate changes are not announced, unless
+ * an admin asks for it; special rates are posts of their own.
  */
 export type Place = "telegram" | "instagram" | "facebook";
 export type PostKind = "sticker" | "rate" | "special";
@@ -19,7 +19,7 @@ export type ChannelSettings = { installed: boolean; sticker_enabled: boolean; ra
 
 export type Outcome =
   | "off" | "wrong_site" | "no_rate" | "closed" | "waiting" | "held" | "unconfirmed" | "removed"
-  | "unchanged" | "sent" | "updated" | "failed" | "too_early" | "too_late";
+  | "unchanged" | "posted" | "sent" | "updated" | "failed" | "too_early" | "too_late";
 export type Result = { outcome: Outcome; detail?: string; messageId?: string };
 
 export type PlaceResult = Result & { place: Place };
@@ -35,8 +35,6 @@ export type ChannelDeps = {
   claim(date: string, kind: PostKind, payload: PostPayload): Promise<ChannelPost | null>;
   /** Notes why the day's post is not out yet, without ever touching one that is out. */
   park(date: string, kind: "sticker" | "rate", payload: PostPayload): Promise<void>;
-  /** Marks the post that is out as being changed. False when another change is under way: that one picks up the latest rates. */
-  startEdit(post: ChannelPost): Promise<boolean>;
   update(id: string, patch: Partial<Pick<ChannelPost, "status" | "message_id" | "payload">>): Promise<void>;
   sticker(date: string): Promise<Buffer>;
   sendSticker(file: Buffer): Promise<string>;
@@ -88,12 +86,13 @@ export async function postSticker(deps: ChannelDeps, { force = false } = {}): Pr
 }
 
 /**
- * The day's rates: the first save posts them, later ones change the same post.
+ * The day's rates: the first save posts them, later ones leave that post as it is.
  * `approvedKey` is the numbers an admin looked at and approved in spite of a warning;
- * `force` posts them whatever the switch and the clock say. `onlyStarted` carries on with rates
- * that a save already put in line (or posted), and never starts a post by itself.
+ * `force` is an admin's own press of the button: it ignores the switch and the clock, and makes a
+ * post that is already out show the new numbers. `onlyStarted` carries on with rates that a save
+ * already put in line, and never starts a post by itself.
  */
-export async function syncRates(deps: ChannelDeps, { force = false, onlyStarted = false, approvedKey }: { force?: boolean; onlyStarted?: boolean; approvedKey?: string } = {}, round = 0): Promise<Result> {
+export async function syncRates(deps: ChannelDeps, { force = false, onlyStarted = false, approvedKey }: { force?: boolean; onlyStarted?: boolean; approvedKey?: string } = {}): Promise<Result> {
   if (!deps.canPost()) return { outcome: "wrong_site" };
   const settings = await deps.settings();
   if (!force && !settings.rates_enabled) return { outcome: "off" };
@@ -108,10 +107,10 @@ export async function syncRates(deps: ChannelDeps, { force = false, onlyStarted 
   if (post && !live && post.status !== "pending") return { outcome: "unconfirmed" };
 
   if (live && live.payload.key === key) {
-    if (live.payload.hold || live.payload.error) await deps.update(live.id, { payload: { key } });
+    if (live.payload.error) await deps.update(live.id, { payload: { key } });
     return { outcome: "unchanged", messageId: live.message_id! };
   }
-  // A post that is already out must still say that both directions have closed since.
+  if (live && !force) return { outcome: "posted", messageId: live.message_id! };
   if (!live && !rates.ir_au.open && !rates.au_ir.open) {
     await deps.park(date, "rate", {});
     return { outcome: "closed" };
@@ -119,8 +118,7 @@ export async function syncRates(deps: ChannelDeps, { force = false, onlyStarted 
 
   const warning = rateWarning(rates);
   if (warning && approvedKey !== key) {
-    if (live) await deps.update(live.id, { payload: { ...live.payload, hold: warning } });
-    else await deps.park(date, "rate", { hold: warning });
+    if (!live) await deps.park(date, "rate", { hold: warning });
     return { outcome: "held", detail: warning };
   }
   // The sticker opens the day, so an early save waits for it.
@@ -129,31 +127,18 @@ export async function syncRates(deps: ChannelDeps, { force = false, onlyStarted 
     return { outcome: "waiting" };
   }
 
-  let result: Result;
   if (live) {
-    // One change at a time: a story is replaced by a new one, and two at once would leave an extra one behind.
-    if (!await deps.startEdit(live)) return { outcome: "unconfirmed" };
     try {
       const messageId = await deps.editRates(live.message_id!, rates);
-      await deps.update(live.id, { status: "sent", message_id: messageId, payload: { key } });
-      result = { outcome: "updated", messageId };
+      await deps.update(live.id, { message_id: messageId, payload: { key } });
+      return { outcome: "updated", messageId };
     } catch (error) {
-      await deps.update(live.id, { status: "sent", payload: { ...live.payload, error: messageOf(error) } });
+      await deps.update(live.id, { payload: { ...live.payload, error: messageOf(error) } });
       return { outcome: "failed", detail: messageOf(error) };
     }
-  } else {
-    const claimed = await deps.claim(date, "rate", { key });
-    if (!claimed) return { outcome: "unconfirmed" };
-    result = await deliver(deps, claimed, { key }, () => deps.sendRates(rates));
-    if (result.outcome !== "sent") return result;
   }
-  // A save that landed while this one was being sent found the post busy; pick its numbers up here.
-  const latest = round < 2 ? await deps.rates(date) : null;
-  if (latest && ratesKey(latest) !== key) {
-    const again = await syncRates(deps, { force }, round + 1);
-    return again.outcome === "unchanged" ? result : again;
-  }
-  return result;
+  const claimed = await deps.claim(date, "rate", { key });
+  return claimed ? deliver(deps, claimed, { key }, () => deps.sendRates(rates)) : { outcome: "unconfirmed" };
 }
 
 /** The morning call: the sticker, then any rates saved before it. */

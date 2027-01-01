@@ -45,27 +45,24 @@ function world({ at = NOON, settings = {}, rates = day, canPost = true } = {}) {
       if (!row) w.rows.push({ id: `p${w.rows.length + 1}`, post_date: date, kind, status: "pending", message_id: null, payload });
       else if (row.status === "pending") row.payload = payload;
     },
-    startEdit: async ({ id, message_id }) => {
-      const row = w.rows.find(row => row.id === id && row.status === "sent" && row.message_id === message_id);
-      if (row) row.status = "sending";
-      return Boolean(row);
-    },
     update: async (id, patch) => { Object.assign(w.rows.find(row => row.id === id), structuredClone(patch)); },
     sticker: async date => { if (w.noSticker) throw new Error(`No sticker has been made for ${date}.`); return Buffer.from(date); },
     sendSticker: async file => send("sticker", String(file)),
     sendRates: async value => send("rate", rules.ratesKey(value)),
-    editRates: async (id, value) => { await w.beforeEdit?.(); const next = send("edit", `${id}:${rules.ratesKey(value)}`); return w.story ? next : id; },
+    editRates: async (id, value) => { const next = send("edit", `${id}:${rules.ratesKey(value)}`); return w.story ? next : id; },
     sendSpecial: async value => send("special", `${value.direction}:${value.rate}`),
   };
   return w;
 }
 
-test("the first save posts the rates, later saves edit the same post, the same rates do nothing", async () => {
+test("the first save of the day posts the rates; later ones change nothing until an admin asks", async () => {
   const w = world();
   assert.equal((await run.syncRates(w.deps)).outcome, "sent");
   assert.equal((await run.syncRates(w.deps)).outcome, "unchanged");
   w.rates = withRates(194500, 190000);
-  assert.equal((await run.syncRates(w.deps)).outcome, "updated");
+  assert.equal((await run.syncRates(w.deps)).outcome, "posted");
+  assert.equal(w.sent.length, 1);
+  assert.equal((await run.syncRates(w.deps, { force: true })).outcome, "updated");
   assert.deepEqual(w.sent, [["rate", "195000/on/190000/off"], ["edit", "101:194500/on/190000/off"]]);
   assert.equal(w.rows.length, 1);
 });
@@ -121,14 +118,11 @@ test("an unusual price waits, and an approval covers only the numbers that were 
   assert.equal((await run.syncRates(w.deps, { force: true, approvedKey: "19500/on/19000/off" })).outcome, "held");
   assert.deepEqual(w.sent, []);
   assert.equal((await run.syncRates(w.deps, { force: true, approvedKey: "208000/on/190000/off" })).outcome, "sent");
-  // The same guard on a post that is already out: the channel keeps the earlier numbers.
+  // A later slip of the finger never reaches a post that is out, not even through the button for other numbers.
   w.rates = withRates(228000, 190000);
-  assert.equal((await run.syncRates(w.deps)).outcome, "held");
-  assert.equal(w.rows[0].status, "sent");
-  w.rates = withRates(208000, 190000);
-  // Back to the approved numbers, which the channel still shows: nothing to do, and nothing left waiting.
-  assert.equal((await run.syncRates(w.deps)).outcome, "unchanged");
-  assert.equal(w.rows[0].payload.hold, undefined);
+  assert.equal((await run.syncRates(w.deps)).outcome, "posted");
+  assert.equal((await run.syncRates(w.deps, { force: true, approvedKey: "208000/on/190000/off" })).outcome, "held");
+  assert.deepEqual([w.sent.length, w.rows[0].status], [1, "sent"]);
 });
 
 test("the largest real move of late 2026 passes, swapped rates do not", () => {
@@ -136,14 +130,12 @@ test("the largest real move of late 2026 passes, swapped rates do not", () => {
   assert.match(rules.rateWarning({ ...withRates(190000, 195000), last: null }), /not higher than the buy rate/);
 });
 
-test("with both directions closed nothing goes out until one opens, and a live post says so", async () => {
+test("with both directions closed nothing goes out until one opens", async () => {
   const closed = withRates(195000, 190000, { ir_au: { open: false } });
   const w = world({ rates: closed });
   assert.equal((await run.syncRates(w.deps)).outcome, "closed");
   w.rates = day;
   assert.equal((await run.syncRates(w.deps, { onlyStarted: true })).outcome, "sent");
-  w.rates = closed;
-  assert.equal((await run.syncRates(w.deps, { onlyStarted: true })).outcome, "updated");
   // Switching a direction never starts a post on a day without a save.
   const idle = world();
   await run.syncRates(idle.deps, { onlyStarted: true });
@@ -163,35 +155,30 @@ test("a refusal can be tried again; an unclear answer is never sent twice by its
   assert.deepEqual(lost.sent, []);
 });
 
-test("a failed edit keeps the old numbers on record, so the next save tries again", async () => {
+test("a change that fails keeps the old numbers on record, so the button can try again", async () => {
   const w = world();
   await run.syncRates(w.deps);
   w.rates = withRates(194000, 190000);
   w.fail = new Error("timeout");
-  assert.equal((await run.syncRates(w.deps)).outcome, "failed");
-  assert.equal(w.rows[0].payload.key, "195000/on/190000/off");
-  assert.equal((await run.syncRates(w.deps)).outcome, "updated");
+  assert.equal((await run.syncRates(w.deps, { force: true })).outcome, "failed");
+  assert.deepEqual([w.rows[0].status, w.rows[0].payload.key], ["sent", "195000/on/190000/off"]);
+  assert.equal((await run.syncRates(w.deps, { force: true })).outcome, "updated");
   assert.equal(w.rows[0].payload.error, undefined);
 });
 
 test("a story that replaces another is the one the next change takes down", async () => {
   const w = Object.assign(world(), { story: true });
-  for (const sell of [195000, 194500, 194000]) { w.rates = withRates(sell, 190000); await run.syncRates(w.deps); }
+  for (const sell of [195000, 194500, 194000]) { w.rates = withRates(sell, 190000); await run.syncRates(w.deps, { force: true }); }
   assert.deepEqual(w.sent.map(([, what]) => what), ["195000/on/190000/off", "101:194500/on/190000/off", "102:194000/on/190000/off"]);
-  assert.deepEqual([w.rows[0].message_id, w.rows[0].status], ["103", "sent"]);
+  assert.equal(w.rows[0].message_id, "103");
 });
 
-test("two saves at once put up one new story, with the later numbers in the end", async () => {
-  const w = Object.assign(world(), { story: true });
-  await run.syncRates(w.deps);
-  w.rates = withRates(194500, 190000);
-  w.beforeEdit = async () => {
-    w.beforeEdit = null;
-    w.rates = withRates(194000, 190000);
-    assert.equal((await run.syncRates(w.deps)).outcome, "unconfirmed"); // leaves it to the one under way
-  };
-  assert.equal((await run.syncRates(w.deps)).outcome, "updated");
-  assert.deepEqual(w.sent.slice(1).map(([, what]) => what), ["101:194500/on/190000/off", "102:194000/on/190000/off"]);
+test("two saves at once post once", async () => {
+  const w = world();
+  w.onSend = () => { w.onSend = null; w.second = run.syncRates(w.deps); };
+  assert.equal((await run.syncRates(w.deps)).outcome, "sent");
+  await w.second;
+  assert.equal(w.sent.length, 1);
 });
 
 test("a story picture is only drawn for an address the site signed itself", () => {
@@ -202,13 +189,6 @@ test("a story picture is only drawn for an address the site signed itself", () =
   for (const [data, signature, secret] of [[forged, query.get("s"), "secret"], [query.get("d"), "x", "secret"], [query.get("d"), query.get("s"), "other"], [null, null, "secret"], [query.get("d"), query.get("s"), ""]]) {
     assert.equal(link.readStory(data, signature, secret), null);
   }
-});
-
-test("a save that lands while the first post is being sent still reaches the channel", async () => {
-  const w = world();
-  w.onSend = () => { w.rates = withRates(194000, 190000); w.onSend = null; };
-  assert.equal((await run.syncRates(w.deps)).outcome, "updated");
-  assert.deepEqual(w.sent.map(([kind]) => kind), ["rate", "edit"]);
 });
 
 test("a missing sticker file does not hold up the rates, and is tried again", async () => {
@@ -281,7 +261,8 @@ test("the person who saves is told what happened, and only when there is somethi
   assert.equal(ratesNotice(all("off")), null);
   assert.equal(ratesNotice(all("unchanged")), null);
   assert.deepEqual(ratesNotice(all("sent")), { tone: "success", text: "Today's rates are posted on Telegram, Instagram and Facebook." });
-  assert.match(ratesNotice([{ place: "telegram", outcome: "updated" }], true).text, /on Telegram\. The Instagram and Facebook stories follow/);
+  assert.match(ratesNotice([{ place: "telegram", outcome: "sent" }], true).text, /on Telegram\. The Instagram and Facebook stories follow/);
+  assert.match(ratesNotice([{ place: "telegram", outcome: "posted" }]).text, /already posted, so this change was not announced/);
   const held = ratesNotice([{ place: "telegram", outcome: "held", detail: "The sell rate moved 90%." }], true);
   assert.equal(held.tone, "warning");
   assert.match(held.text, /^Not posted yet\. The sell rate moved 90%\. If it is right, post it/);

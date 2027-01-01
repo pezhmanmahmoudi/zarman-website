@@ -18,8 +18,9 @@ export function ratesNotice(results: PlaceResult[], storiesFollow = false): Noti
   const sent = having("sent"), updated = having("updated");
   if (sent.length) good.push(`Today's rates are posted on ${names(sent)}.`);
   if (updated.length) good.push(`The new rates are on ${names(updated)}.`);
+  if (having("posted").length) good.push("Today's rates were already posted, so this change was not announced.");
   if (having("waiting").length) good.push("Telegram gets these rates at 9:00 am, right after the date sticker.");
-  if (storiesFollow && !held.length && !closed.length && !having("unchanged").length) good.push("The Instagram and Facebook stories follow in a minute.");
+  if (storiesFollow && !held.length && !closed.length) good.push("The Instagram and Facebook stories follow in a minute.");
   const text = [...good, ...bad].join(" ");
   return text ? { tone: bad.length ? "warning" : "success", text } : null;
 }

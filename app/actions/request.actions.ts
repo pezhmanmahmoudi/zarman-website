@@ -936,7 +936,7 @@ export async function saveRequestSettings(input: { expectedVersion: number; sett
     if (error) throw error;
     // Route switches and limits show on public pages: drop their cached copy now.
     try { revalidateTag("request-settings", { expire: 0 }); } catch (cacheError) { console.error("[request settings cache invalidation]", cacheError); }
-    // Opening or closing a direction also changes what today's rate posts say.
+    // Rates saved while both directions were closed are still waiting to be posted: opening one lets them go.
     after(async () => { await (await import("@/lib/social-posts/store")).syncRatesSafely(["telegram", "instagram", "facebook"], { onlyStarted: true }); });
     if (changedKeys.length) {
       const { headers } = await import("next/headers");

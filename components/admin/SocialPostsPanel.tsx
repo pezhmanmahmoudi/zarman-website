@@ -36,7 +36,7 @@ function State({ tone, children }: { tone: Tone; children: React.ReactNode }) {
 
 const link = (place: Place, messageId: string | null, text = "See it") => messageId && <a href={placeUrl(place, messageId)} target="_blank" rel="noreferrer">{text}</a>;
 /** Whether the day's rates still have to go to a place, or its post shows other numbers. */
-const unfinished = (post: PostState | null) => post?.status !== "sent" || Boolean(post.hold || post.error);
+const unfinished = (post: PostState | null) => post?.status !== "sent" || !post.current || Boolean(post.error);
 
 function RateState({ place, post }: { place: Place; post: PostState | null }) {
   if (!post) return null;
@@ -44,9 +44,9 @@ function RateState({ place, post }: { place: Place; post: PostState | null }) {
   if (post.status === "sending") return <State tone="warning">{name} did not confirm today&apos;s rates. Look there; if they are not there, send them again.</State>;
   if (post.error) return <State tone="danger">{post.status === "sent" ? `${name} still shows the earlier rates` : `Today's rates did not go out on ${name}`}: {post.error}</State>;
   if (post.status !== "sent") return null;
-  return post.hold
-    ? <State tone="neutral">{name} still shows the earlier rates. {link(place, post.message_id)}</State>
-    : <State tone="success">Today&apos;s rates are on {name}. {link(place, post.message_id)}</State>;
+  return post.current
+    ? <State tone="success">Today&apos;s rates are on {name}. {link(place, post.message_id)}</State>
+    : <State tone="neutral">{name} keeps the first rates of today. {link(place, post.message_id)}</State>;
 }
 
 function PreviewCard({ preview, alt }: { preview: Preview; alt: string }) {
@@ -91,7 +91,7 @@ export function SocialPostsPanel() {
   /** An unusual price needs one yes, which then counts for every place that is switched on. */
   const waiting: Place[] = warning ? [
     ...(switches.rates && canPost.telegram ? ["telegram" as const] : []), ...(switches.stories && canPost.stories ? STORIES : []),
-  ].filter((place) => unfinished(state.rate[place])) : [];
+  ].filter((place) => state.rate[place]?.status !== "sent") : [];
 
   const toggle = (name: Switch, on: boolean) => start(async () => {
     const result = await setSocialPostSwitch(name, on);
@@ -143,7 +143,7 @@ export function SocialPostsPanel() {
     const open = places.filter((place) => unfinished(state.rate[place]));
     if (!allowed || !rates || !open.length || open.every((place) => waiting.includes(place))) return null;
     return <div><button type="button" className={formStyles.btnSecondary} onClick={() => postRates(open)} disabled={pending}>
-      <Send size={16} aria-hidden="true" />{open.every((place) => state.rate[place]?.status === "sent") ? "Show these rates now" : "Post today's rates now"}
+      <Send size={16} aria-hidden="true" />{open.every((place) => state.rate[place]?.status === "sent") ? "Show the new rates instead" : "Post today's rates now"}
     </button></div>;
   };
 
@@ -180,7 +180,7 @@ export function SocialPostsPanel() {
           <label className={formStyles.toggleRow}>
             <span className={formStyles.toggleInfo}>
               <span className={formStyles.toggleLabel}>Rates in Telegram when you save them</span>
-              <span className={formStyles.toggleDesc}>The first save of the day posts them; later ones change the same post.</span>
+              <span className={formStyles.toggleDesc}>Once a day, at the first save. Later changes are not announced.</span>
             </span>
             <span className={formStyles.switch}>
               <input type="checkbox" className={formStyles.switchInput} checked={switches.rates} disabled={pending || !state.installed} onChange={(event) => toggle("rates", event.target.checked)} />
@@ -193,7 +193,7 @@ export function SocialPostsPanel() {
           <label className={formStyles.toggleRow}>
             <span className={formStyles.toggleInfo}>
               <span className={formStyles.toggleLabel}>Rates as Instagram and Facebook stories</span>
-              <span className={formStyles.toggleDesc}>Same moment; a later save puts up a new story and takes the old one down. Special rates go there too.</span>
+              <span className={formStyles.toggleDesc}>Also once a day, at the first save. Special rates go there too.</span>
             </span>
             <span className={formStyles.switch}>
               <input type="checkbox" className={formStyles.switchInput} checked={switches.stories} disabled={pending || !state.installed || (!state.meta.ok && !switches.stories)} onChange={(event) => toggle("stories", event.target.checked)} />
@@ -203,10 +203,8 @@ export function SocialPostsPanel() {
           {STORIES.map((place) => <RateState key={place} place={place} post={state.rate[place]} />)}
           {ratesButton(STORIES, canPost.stories)}
 
-          {waiting.length > 0 && <>
-            <State tone="warning">{warning} These rates only go out if you say so.</State>
-            <div><button type="button" className={formStyles.btnPrimary} onClick={() => postRates(waiting)} disabled={pending}><Send size={16} aria-hidden="true" />The rates are right, post them</button></div>
-          </>}
+          {warning && <State tone="warning">{warning}{waiting.length > 0 && " These rates only go out if you say so."}</State>}
+          {waiting.length > 0 && <div><button type="button" className={formStyles.btnPrimary} onClick={() => postRates(waiting)} disabled={pending}><Send size={16} aria-hidden="true" />The rates are right, post them</button></div>}
           {!rates && <State tone="neutral">No rates have been saved today yet.</State>}
           {state.preview && <PreviewCard preview={state.preview} alt="Today's rates" />}
         </div>

@@ -13,7 +13,7 @@ import { channelConnection } from "@/lib/social-posts/telegram";
 const PLACES: Place[] = ["telegram", "instagram", "facebook"];
 
 export type Preview = { image: string; caption: string; story: string };
-export type PostState = Pick<ChannelPost, "status" | "message_id" | "updated_at"> & { hold: string | null; error: string | null };
+export type PostState = Pick<ChannelPost, "status" | "message_id" | "updated_at"> & { /** What the post shows is what is saved now. */ current: boolean; error: string | null };
 export type SpecialPost = { special: SpecialRate; at: string; places: { id: string; place: Place; messageId: string | null; status: ChannelPost["status"]; visible: boolean }[] };
 export type SocialPostsState = {
   installed: boolean;
@@ -52,8 +52,8 @@ async function preview(image: Promise<Buffer>, story: Promise<Buffer>, caption: 
   const [square, tall] = await Promise.all([image, story]);
   return { image: await small(square, 800), story: await small(tall, 540), caption: plain(caption) };
 }
-const postState = (post: ChannelPost | null): PostState | null => post && {
-  status: post.status, message_id: post.message_id, updated_at: post.updated_at, hold: post.payload.hold ?? null, error: post.payload.error ?? null,
+const postState = (post: ChannelPost | null, key?: string | null): PostState | null => post && {
+  status: post.status, message_id: post.message_id, updated_at: post.updated_at, current: post.payload.key === (key ?? undefined), error: post.payload.error ?? null,
 };
 /** A story leaves by itself after a day; a Telegram post stays. */
 const visible = (place: Place, at: string) => place === "telegram" || Date.now() - new Date(at).getTime() < STORY_LIFE_MS;
@@ -89,15 +89,16 @@ export async function getSocialPosts(): Promise<SocialPostsState | { error: stri
     const [rates, telegram, meta, until, sticker, rate, specials] = await Promise.all([
       dayRates(date), channelConnection(), metaConnection(), stickersUntil(),
       settings.installed ? findPost("telegram", date, "sticker") : null,
-      Promise.all(PLACES.map(async (place) => settings.installed ? postState(await findPost(place, date, "rate")) : null)),
+      Promise.all(PLACES.map(async (place) => settings.installed ? findPost(place, date, "rate") : null)),
       settings.installed ? recentSpecials() : [],
     ]);
+    const key = rates && ratesKey(rates);
     return {
       installed: settings.installed, live: canPostFromHere(), telegram, meta,
       switches: { sticker: settings.sticker_enabled, rates: settings.rates_enabled, stories: settings.stories_enabled },
       stickersUntil: until, today: date, sticker: postState(sticker),
-      rate: { telegram: rate[0], instagram: rate[1], facebook: rate[2] }, rates,
-      ratesKey: rates && ratesKey(rates), warning: rates && rateWarning(rates),
+      rate: { telegram: postState(rate[0], key), instagram: postState(rate[1], key), facebook: postState(rate[2], key) }, rates,
+      ratesKey: key, warning: rates && rateWarning(rates),
       preview: rates && await preview(renderRateImage(rates), renderRateStory(rates, date), rateCaption(rates)),
       specials,
     };
@@ -116,12 +117,12 @@ export async function setSocialPostSwitch(name: Switch, on: boolean): Promise<{ 
   } catch (error) { return failure(error); }
 }
 
-/** An admin has looked and says the unconfirmed post (or the change to it) is not there. */
+/** An admin has looked and says the unconfirmed post is not there. */
 async function releaseStuck(place: Place, kind: "sticker" | "rate") {
   const post = await findPost(place, sydneyClock(new Date()).date, kind);
   if (post?.status !== "sending") return;
   if (Date.now() - new Date(post.updated_at).getTime() < STUCK_AFTER_MS) throw new Error("Still waiting for an answer. Try again in two minutes.");
-  await channelDeps(place).update(post.id, { status: post.message_id ? "sent" : "pending", payload: {} });
+  await channelDeps(place).update(post.id, { status: "pending", payload: {} });
 }
 
 /** One place failing must not hide what happened in the others. */
