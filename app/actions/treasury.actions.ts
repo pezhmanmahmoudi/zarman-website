@@ -28,6 +28,7 @@ import {
   profitPeriodRange, profitTrendRateDates, valuationRate,
   type MonthClose, type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint, type RateSource,
 } from "@/lib/profit-statement";
+import { bookSettlementTradesWhenFunded, type FundedSettlementTrade } from "@/lib/direct-settlement-trades";
 
 // ── Private helpers ────────────────────────────────────────────────────────
 
@@ -81,6 +82,79 @@ async function readMonthCloses(db: ReturnType<typeof makeServiceRoleClient>): Pr
     throw new Error("بستن‌های ماهانه دریافت نشد؛ صورت سود با نرخ ناقص محاسبه نشد.");
   }
   return { closes: (data ?? []).map(row => toMonthClose(row as MonthCloseRow)), available: true };
+}
+
+/**
+ * Matched customers whose payment went into a direct-settlement account and was
+ * confirmed, with the amounts agreed on their transaction. The profit page books
+ * their trade on that day (see bookSettlementTradesWhenFunded).
+ */
+type SettlementMemberRow = { match_id: string; request_id: string; funded_at: string; released?: boolean | null };
+type SettlementRequestRow = {
+  id: string; reference_code: string | null; status: string; transaction_id: string | null;
+  quote: { funding_currency?: string; recipient_currency?: string; company_trade_type?: string; sender_snapshot?: { name?: string | null } | null } | null;
+};
+
+async function readFundedSettlementTrades(
+  db: ReturnType<typeof makeServiceRoleClient>,
+  accounts: { id: unknown; currency: unknown; direct_settlement?: unknown }[],
+): Promise<FundedSettlementTrade[]> {
+  const settlementAccounts = new Map<string, string>();
+  for (const account of accounts) if (account.direct_settlement === true) settlementAccounts.set(String(account.currency), String(account.id));
+  if (!settlementAccounts.has("AUD") || !settlementAccounts.has("IRT")) return [];
+  const failed = "پرداخت‌های تسویهٔ مستقیم دریافت نشد؛ صورت سود با داده ناقص محاسبه نشد.";
+  const members = await db.from("exchange_request_match_members").select("*").not("funded_at", "is", null);
+  if (members.error) {
+    if (MISSING_TABLE_CODES.includes(members.error.code ?? "")) return [];
+    throw new Error(failed);
+  }
+  const funded = ((members.data ?? []) as SettlementMemberRow[]).filter(member => member.released !== true);
+  if (!funded.length) return [];
+  const requestIds = [...new Set(funded.map(member => String(member.request_id)))];
+  const matchIds = [...new Set(funded.map(member => String(member.match_id)))];
+  const [matches, requests, payments] = await Promise.all([
+    db.from("exchange_request_matches").select("id, status").in("id", matchIds),
+    db.from("exchange_requests").select("id, reference_code, status, transaction_id, quote").in("id", requestIds),
+    db.from("exchange_request_current_payments").select("request_id, account_id, excluded").in("request_id", requestIds),
+  ]);
+  if (matches.error || requests.error || payments.error) throw new Error(failed);
+  const liveMatches = new Set((matches.data ?? []).filter(match => match.status === "active" || match.status === "settled").map(match => String(match.id)));
+  const paidIntoSettlement = new Set((payments.data ?? [])
+    .filter(payment => !payment.excluded && [...settlementAccounts.values()].includes(String(payment.account_id)))
+    .map(payment => String(payment.request_id)));
+  const requestById = new Map(((requests.data ?? []) as SettlementRequestRow[]).map(request => [String(request.id), request]));
+  const candidates = funded.flatMap(member => {
+    const request = requestById.get(String(member.request_id));
+    if (!request?.transaction_id || !liveMatches.has(String(member.match_id)) || !paidIntoSettlement.has(String(request.id))) return [];
+    if (["cancelled", "expired", "rejected", "refunded"].includes(String(request.status))) return [];
+    const collection = settlementAccounts.get(String(request.quote?.funding_currency));
+    const payout = settlementAccounts.get(String(request.quote?.recipient_currency));
+    return collection && payout && collection !== payout ? [{ member, request, collection, payout }] : [];
+  });
+  if (!candidates.length) return [];
+  const transactions = await db.from("transactions")
+    .select("id, type, amount_aud, equivalent_toman, applied_rate, ledger_fee_aud")
+    .in("id", candidates.map(item => String(item.request.transaction_id)));
+  if (transactions.error) throw new Error(failed);
+  const transactionById = new Map((transactions.data ?? []).map(row => [String(row.id), row]));
+  return candidates.flatMap(({ member, request, collection, payout }) => {
+    const transaction = transactionById.get(String(request.transaction_id));
+    const type = transaction?.type ?? request.quote?.company_trade_type;
+    if (!transaction || (type !== "buy_aud" && type !== "sell_aud")) return [];
+    return [{
+      transactionId: String(request.transaction_id),
+      reference: String(request.reference_code ?? ""),
+      fundedAt: String(member.funded_at),
+      type,
+      amountAUD: Number(transaction.amount_aud),
+      amountToman: Number(transaction.equivalent_toman),
+      rate: Number(transaction.applied_rate),
+      feeAUD: Number(transaction.ledger_fee_aud ?? 0),
+      collectionAccountId: collection,
+      payoutAccountId: payout,
+      sender: request.quote?.sender_snapshot?.name ?? null,
+    }];
+  });
 }
 
 async function writeAuditLog(args: {
@@ -253,6 +327,7 @@ async function loadTreasuryData(
     date_jalali: r.date_jalali as string | null,
     notes: r.notes as string | null,
     sender: r.sender as string | null,
+    transaction_id: r.transaction_id as string | null,
     type: r.type as string,
     entry_type: r.entry_type as string | null,
     amount_aud: Number(r.amount_aud ?? 0),
@@ -367,8 +442,11 @@ async function loadTreasuryData(
       // What a close of this month would start from, ignoring any close already saved.
       canCloseMonth(range.period, today) && !close ? rateOn(range.to, new Map()) : null,
     ]);
+    // An unpaid direct-settlement payout is owed in its own currency at the agreed
+    // amount from the day the customer's payment was confirmed.
+    const statementRows = bookSettlementTradesWhenFunded(ledgerRows, await readFundedSettlementTrades(db, allAccounts));
     const statementInput = {
-      firstDate, today, ledgerRows, expenses: expenseInputs, ownerLoans: loanInputs, accounts: accountsMeta,
+      firstDate, today, ledgerRows: statementRows, expenses: expenseInputs, ownerLoans: loanInputs, accounts: accountsMeta,
       serviceFeeIncomeIRT: Number(serviceFeeRes.data ?? 0),
       pendingServiceFeeLiabilityIRT,
     };

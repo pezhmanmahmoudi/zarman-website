@@ -21,7 +21,7 @@ import {
 import { tradeAmountMismatch } from "@/lib/trade-amount-check";
 
 export type MoneyLine = { aud: number; irt: number };
-export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null; sender?: string | null };
+export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null; sender?: string | null; transaction_id?: string | null };
 /** A trade whose Toman amount does not fit its AUD amount and rate: almost always a typo. */
 export type SuspectTrade = {
   id: string; date: string; dateGregorian: string; sender: string | null;

@@ -376,3 +376,58 @@ test("a trade whose Toman amount has a digit too many is flagged, real trades ar
   assert.equal(build("2026-02", 160, 130).suspectTrades.length, 0);
   assert.equal(buildProfitStatement({ ...base, ledgerRows: [...ledgerRows, bad], range: profitPeriodRange("2026-01", base.firstDate, base.today), closingRate: 130, openingRate: 100 }).suspectTrades.length, 0);
 });
+
+test("an unpaid direct-settlement payout is owed in its own currency from the day the payment was confirmed", () => {
+  // Shaped on ZE40702 (Dec 2026): a Toman payer owed 1,500 AUD at 187.91. Their
+  // Toman went straight to an AUD payer's recipient and the rest to our account on
+  // 26 Dec, but their own trade is only booked when we pay their recipient.
+  const { bookSettlementTradesWhenFunded, sydneyDay } = compile("lib/direct-settlement-trades.ts");
+  const accts = [...accounts, { id: "dsA", name: "Direct settlement (AUD)", currency: "AUD", type: "transit" },
+    { id: "dsI", name: "Direct settlement (IRT)", currency: "IRT", type: "transit" }];
+  const row = (id, type, entry, aud, toman, rate, payer, receiver, date, extra = {}) => ({ id, type, entry_type: entry, amount_aud: aud, amount_toman: toman,
+    exchange_rate: rate, fee_aud: 0, date_gregorian: date, created_at: `${date}T10:18:30Z`, payer_account_id: payer, receiver_account_id: receiver, ...extra });
+  const opening = { ...capital, amount: 10000, exchange_rate: 180, date: "2026-12-01" };
+  const funded = [
+    row("matched", "buy_aud", "trade", 1000, 183500, 183.5, "dsI", "aud", "2026-12-26"),
+    row("toOurs", "buy_aud", "transfer", 0, 98365, 187.91, "dsI", "irt", "2026-12-26"),
+  ];
+  const completion = [
+    row("sellRow", "sell_aud", "trade", 1500, 281865, 187.91, "dsA", "dsI", "2027-01-05", { transaction_id: "tx40702" }),
+    row("payout", "buy_aud", "transfer", 1500, 0, 187.91, "aud", "dsA", "2027-01-05"),
+  ];
+  const owed = [{ transactionId: "tx40702", reference: "ZE40702", fundedAt: "2026-12-26T10:18:20Z", type: "sell_aud", amountAUD: 1500,
+    amountToman: 281865, rate: 187.91, feeAUD: 0, collectionAccountId: "dsI", payoutAccountId: "dsA", sender: "Test Customer" }];
+  const settings = { firstDate: "2026-12-01", today: "2027-01-10", expenses: [], ownerLoans: [opening], accounts: accts, serviceFeeIncomeIRT: 0, pendingServiceFeeLiabilityIRT: 0 };
+  const month = (rows, period, closingRate, openingRate) => buildProfitStatement({ ...settings, ledgerRows: rows,
+    range: profitPeriodRange(period, settings.firstDate, settings.today), closingRate, openingRate });
+
+  assert.equal(sydneyDay("2026-12-25T13:30:00Z"), "2026-12-26");
+  assert.equal(bookSettlementTradesWhenFunded(funded, []), funded);
+  const pending = bookSettlementTradesWhenFunded(funded, owed);
+  assert.equal(pending.length, 3);
+  const booked = pending.find(r => r.transaction_id === "tx40702");
+  assert.equal(booked.date_gregorian, "2026-12-26");
+  assert.equal(booked.payer_account_id, "dsA");
+  assert.equal(booked.receiver_account_id, "dsI");
+  assert.equal(funded.length, 2, "the ledger rows themselves are not changed");
+  const dec31 = calcAccountingSnapshot(pending, [], [opening], accts, 192);
+  near(dec31.drawerBalances.dsI.balance, 0);
+  near(dec31.drawerBalances.dsA.balance, -1500);
+
+  // Before: the 281,865 Toman owed is revalued each day, so December is too high and January takes it back.
+  near(month(pending, "2026-12", 192, 180).net.aud - month(funded, "2026-12", 192, 180).net.aud, -(1500 - 281865 / 192));
+  near(month(pending, "2027-01", 190, 192).net.aud - month(funded, "2027-01", 190, 192).net.aud, 281865 / 190 - 281865 / 192);
+
+  // Completing the request in January changes nothing: the trade stays on the day
+  // the Toman was confirmed and our payout only settles what was owed.
+  const completed = bookSettlementTradesWhenFunded([...funded, ...completion], owed);
+  assert.equal(completed.length, 4);
+  assert.equal(completed.find(r => r.id === "sellRow").date_gregorian, "2026-12-26");
+  near(month(completed, "2027-01", 190, 192).net.aud, month(pending, "2027-01", 190, 192).net.aud);
+  near(month(completed, "2026-12", 192, 180).net.aud, month(pending, "2026-12", 192, 180).net.aud);
+  for (const rate of [185, 195]) near(month(completed, "2027-01", rate, 192).net.aud - month(pending, "2027-01", rate, 192).net.aud, 0);
+  assertStatementAdds(month(completed, "2027-01", 190, 192));
+  assertStatementAdds(month(pending, "2026-12", 192, 180));
+  // Whole history is the same either way once the request is completed.
+  near(month(completed, "all", 190).net.aud, month([...funded, ...completion], "all", 190).net.aud);
+});
