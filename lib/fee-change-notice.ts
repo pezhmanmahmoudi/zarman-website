@@ -1,12 +1,13 @@
 /**
- * Announcement of the 2027 transfer-fee change (decided December 2026).
+ * Announcement of the 2027 transfer-fee change (decided December 2026,
+ * corrected 1 January 2027).
  *
- * From 1 January 2027 (Sydney time) transfers under AUD 1,000 pay a flat
- * AUD 10; AUD 1,000 and more stay fee-free. Until then the live rule (admin
- * panel: Settings > Rates, fees & rewards) is AUD 10 under AUD 500.
+ * From 1 January 2027 (Sydney time):
+ *  - Australia to Iran: under AUD 1,000 pays a flat AUD 10; AUD 1,000 or more is free.
+ *  - Iran to Australia: unchanged, under AUD 500 pays AUD 10; AUD 500 or more is free.
  *
- * The live numbers on the site always come from the admin panel. This notice
- * only announces the change, and disappears by itself after SHOW_UNTIL.
+ * The live numbers on the site come from the admin panel and the pricing code.
+ * This notice only announces the change, and disappears by itself after SHOW_UNTIL.
  * Delete this file and its uses once the notice has expired.
  */
 
@@ -22,24 +23,24 @@ export function getFeeChangeNotice(locale: string, now: number = Date.now()): Fe
     return en
       ? {
           title: "New fee rule from 1 January 2027",
-          body: "The flat AUD 10 fee will apply to transfers under AUD 1,000 (today it applies only under AUD 500). Transfers of AUD 1,000 or more stay fee-free. Requests submitted before 1 January keep the current rule.",
-          short: "From 1 January 2027: AUD 10 fee under AUD 1,000; AUD 1,000 or more stays free.",
+          body: "From 1 January, transfers from Australia to Iran under AUD 1,000 will have a flat AUD 10 fee (today only under AUD 500); AUD 1,000 or more stays free. Payments from Iran to Australia are unchanged: AUD 10 only under AUD 500. Requests submitted before 1 January keep the current rule.",
+          short: "From 1 January 2027: AUD 10 fee for Australia to Iran under AUD 1,000, and Iran to Australia under AUD 500.",
         }
       : {
           title: "تعرفهٔ تازه از ۱۱ دی ۱۴۰۵ (۱ ژانویهٔ ۲۰۲۷)",
-          body: "از این تاریخ، کارمزد ثابت ۱۰ دلار برای تراکنش‌های کمتر از ۱٬۰۰۰ دلار استرالیا گرفته می‌شود؛ تا امروز این کارمزد فقط برای مبلغ‌های کمتر از ۵۰۰ دلار بود. تراکنش‌های ۱٬۰۰۰ دلار و بیشتر همچنان بدون کارمزد انجام می‌شوند. درخواست‌هایی که پیش از این تاریخ ثبت شوند، با تعرفهٔ فعلی انجام می‌شوند.",
-          short: "از ۱۱ دی، کارمزد ۱۰ دلار برای تراکنش‌های کمتر از ۱٬۰۰۰ دلار؛ ۱٬۰۰۰ دلار و بیشتر بدون کارمزد.",
+          body: "از این تاریخ، اگر از استرالیا به ایران حواله می‌فرستید، برای مبلغ‌های کمتر از ۱٬۰۰۰ دلار استرالیا کارمزد ثابت ۱۰ دلار پرداخت می‌کنید؛ تا امروز این کارمزد فقط برای مبلغ‌های کمتر از ۵۰۰ دلار بود. برای پرداخت از ایران به استرالیا تعرفه تغییری نمی‌کند و فقط مبلغ‌های کمتر از ۵۰۰ دلار ۱۰ دلار کارمزد دارند. درخواست‌هایی که پیش از این تاریخ ثبت شوند، با تعرفهٔ فعلی انجام می‌شوند.",
+          short: "از ۱۱ دی، کارمزد ۱۰ دلار برای حواله‌های کمتر از ۱٬۰۰۰ دلار به ایران و کمتر از ۵۰۰ دلار به استرالیا.",
         };
   }
   return en
     ? {
         title: "New fee rule since 1 January 2027",
-        body: "Transfers under AUD 1,000 have a flat AUD 10 fee. Transfers of AUD 1,000 or more have no fee.",
-        short: "Transfers under AUD 1,000: AUD 10 fee. AUD 1,000 or more: no fee.",
+        body: "Australia to Iran: transfers under AUD 1,000 have a flat AUD 10 fee, and AUD 1,000 or more is free. Iran to Australia is unchanged: AUD 10 only under AUD 500, and AUD 500 or more is free.",
+        short: "AUD 10 fee: Australia to Iran under AUD 1,000, Iran to Australia under AUD 500.",
       }
     : {
         title: "تعرفهٔ تازه از ۱۱ دی ۱۴۰۵ (۱ ژانویهٔ ۲۰۲۷)",
-        body: "کارمزد ثابت ۱۰ دلار برای تراکنش‌های کمتر از ۱٬۰۰۰ دلار استرالیا گرفته می‌شود و تراکنش‌های ۱٬۰۰۰ دلار و بیشتر بدون کارمزد انجام می‌شوند.",
-        short: "تراکنش‌های کمتر از ۱٬۰۰۰ دلار: کارمزد ۱۰ دلار؛ ۱٬۰۰۰ دلار و بیشتر بدون کارمزد.",
+        body: "اگر از استرالیا به ایران حواله می‌فرستید، برای مبلغ‌های کمتر از ۱٬۰۰۰ دلار استرالیا کارمزد ثابت ۱۰ دلار پرداخت می‌کنید و مبلغ‌های ۱٬۰۰۰ دلار و بیشتر بدون کارمزد است. برای پرداخت از ایران به استرالیا تعرفه تغییری نکرده است و فقط مبلغ‌های کمتر از ۵۰۰ دلار ۱۰ دلار کارمزد دارند.",
+        short: "کارمزد ۱۰ دلار برای حواله‌های کمتر از ۱٬۰۰۰ دلار به ایران و کمتر از ۵۰۰ دلار به استرالیا.",
       };
 }
