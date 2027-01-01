@@ -9,7 +9,7 @@ import type { PlannedPost } from "@/lib/social-posts/planned";
 import { cancelPlannedPost, listPlannedPosts } from "@/lib/social-posts/planned-store";
 import { ratesKey, rateWarning, specialError, sydneyClock, type DayRates } from "@/lib/social-posts/rules";
 import { postSpecial, postSticker, syncRates, type ChannelPost, type Place, type PlaceResult, type Result } from "@/lib/social-posts/run";
-import { canPostFromHere, channelDb, channelDeps, dayRates, findPost, postSettings, removePost, stickersUntil } from "@/lib/social-posts/store";
+import { canPostFromHere, channelDb, channelDeps, dayRates, findPost, postSettings, removePost, setSiteSpecial, siteSpecials, stickersUntil, type SiteSpecials } from "@/lib/social-posts/store";
 import { channelConnection } from "@/lib/social-posts/telegram";
 
 const PLACES: Place[] = ["telegram", "instagram", "facebook"];
@@ -33,6 +33,8 @@ export type SocialPostsState = {
   warning: string | null;
   preview: Preview | null;
   specials: SpecialPost[];
+  /** What customers get on the website now. */
+  site: SiteSpecials;
   planned: PlannedPost[];
 };
 export type Switch = "sticker" | "rates" | "stories";
@@ -89,11 +91,11 @@ export async function getSocialPosts(): Promise<SocialPostsState | { error: stri
   try {
     const { date } = sydneyClock(new Date());
     const settings = await postSettings();
-    const [rates, telegram, meta, until, sticker, rate, specials, planned] = await Promise.all([
+    const [rates, telegram, meta, until, sticker, rate, specials, planned, site] = await Promise.all([
       dayRates(date), channelConnection(), metaConnection(), stickersUntil(),
       settings.installed ? findPost("telegram", date, "sticker") : null,
       Promise.all(PLACES.map(async (place) => settings.installed ? findPost(place, date, "rate") : null)),
-      settings.installed ? recentSpecials() : [], listPlannedPosts(),
+      settings.installed ? recentSpecials() : [], listPlannedPosts(), siteSpecials(),
     ]);
     const key = rates && ratesKey(rates);
     return {
@@ -103,7 +105,7 @@ export async function getSocialPosts(): Promise<SocialPostsState | { error: stri
       rate: { telegram: postState(rate[0], key), instagram: postState(rate[1], key), facebook: postState(rate[2], key) }, rates,
       ratesKey: key, warning: rates && rateWarning(rates),
       preview: rates && await preview(renderRateImage(rates), renderRateStory(rates, date), rateCaption(rates)),
-      specials, planned,
+      specials, planned, site,
     };
   } catch (error) { return failure(error); }
 }
@@ -168,25 +170,42 @@ export async function previewSpecial(direction: ChannelDirection, rate: number):
   } catch (error) { return failure(error); }
 }
 
-/** On Telegram, and as stories too while their switch is on. */
+/** On the website first, so that it holds when the posts bring people there; then on Telegram, and as stories while their switch is on. */
 export async function announceSpecial(direction: ChannelDirection, rate: number): Promise<PlaceResult[] | { error: string }> {
   const admin = await requireAdmin();
   try {
     const way = asDirection(direction), { stories_enabled: stories } = await postSettings();
+    const rates = await dayRates(sydneyClock(new Date()).date);
+    const problem = rates ? specialError(way, rate, rates) : "Save today's rates first: the special rate is shown against them.";
+    if (problem) return { error: problem };
+    await setSiteSpecial(way, rate);
     const results = await inEach(stories ? PLACES : ["telegram"], (place) => postSpecial(channelDeps(place), way, rate));
     await audit(admin, "SOCIAL_SPECIAL_POSTED", { results, direction, rate });
     return results;
   } catch (error) { return failure(error); }
 }
 
-/** Takes a special rate that has ended down everywhere it still shows. */
+/** Ends a special rate on the website only; the posts about it stay. */
+export async function endSiteSpecial(direction: ChannelDirection): Promise<{ error?: string }> {
+  const admin = await requireAdmin();
+  try {
+    const way = asDirection(direction);
+    await setSiteSpecial(way, null);
+    await audit(admin, "SITE_SPECIAL_ENDED", { direction: way });
+    return {};
+  } catch (error) { return failure(error); }
+}
+
+/** Takes a special rate that has ended down everywhere it still shows, the website first. */
 export async function removeSpecial(ids: string[]): Promise<{ error?: string }> {
   const admin = await requireAdmin();
   try {
     if (!canPostFromHere()) throw new Error("Only the live site can delete posts.");
-    const { data, error } = await channelDb().from("channel_posts").select("id,place,message_id,created_at").in("id", ids.slice(0, 15)).eq("kind", "special").eq("status", "sent");
+    const { data, error } = await channelDb().from("channel_posts").select("id,place,message_id,created_at,payload").in("id", ids.slice(0, 15)).eq("kind", "special").eq("status", "sent");
     if (error) throw error;
     const problems: string[] = [];
+    const special = data[0]?.payload?.special as SpecialRate | undefined;
+    if (special && (await siteSpecials())[special.direction] === special.rate) await setSiteSpecial(special.direction, null);
     for (const { id, place, message_id, created_at } of data as { id: string; place: Place; message_id: string; created_at: string }[]) {
       try {
         if (visible(place, created_at)) await removePost(place, message_id);

@@ -172,7 +172,7 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-top: 2px;
+  margin-top: 6px;
   color: #0a1a45;
   font-family: "IRANSansX", var(--font-primary);
   font-size: clamp(2.1rem, 4vw, 2.7rem);
@@ -188,6 +188,10 @@
   font-weight: 500;
   letter-spacing: 0;
 }
+
+.value[data-special] > span:first-child { background: var(--special-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.currency s { font-size: 0.95rem; text-decoration: line-through 1px #94a3b8; }
+.saving { color: #047857; font-size: 0.85rem; font-weight: 700; letter-spacing: 0; }
 
 .sparkWrap {
   display: flex;

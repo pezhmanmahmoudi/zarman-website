@@ -10,6 +10,7 @@ import { customerTelegramConfig, dispatchCustomerTelegramSafely } from "@/lib/no
 import { dispatchCustomerPushSafely } from "@/lib/notifications/customer-push";
 import { createSupabaseServerActionClient } from "@/lib/supabase-server";
 import { requireAdmin } from "@/app/actions/admin.actions";
+import { activeSpecial, beatsOwnRate } from "@/lib/special-rate";
 import { applyPromoCode, checkPromoEligibility, toPromoCodeData, calcLoyaltyDiscount, FINANCE_CONFIG_DEFAULTS, toCompanyTradeType, type PromoCodeData } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { TRAVEL_INSTITUTION_ID } from "@/lib/service-fees";
@@ -131,11 +132,11 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
     if (Object.values(config).some(value => !Number.isFinite(value) || value < 0) || config.discount_step_volume <= 0 || config.max_discount_percent > 1) throw new Error("Exchange fee configuration needs administrator review.");
     const volume = (volumeResult.data || []).reduce((total, row) => total + Number(row.amount_aud || 0), 0);
     // A refund is converted at the plain buy rate.
-    const loyalty = input.serviceKind === "refund" ? 0 : calcLoyaltyDiscount(volume, Math.abs(sell - buy), config);
-    const baseRate = input.txType === "buy_aud" ? sell - loyalty : buy + loyalty;
+    let loyalty = input.serviceKind === "refund" ? 0 : calcLoyaltyDiscount(volume, Math.abs(sell - buy), config);
+    let baseRate = input.txType === "buy_aud" ? sell - loyalty : buy + loyalty;
     let appliedRate = baseRate, discount = 0;
     let promo: PromoCodeData | null = null;
-    const promoCode = input.promoCode?.trim().toUpperCase() || null;
+    let promoCode = input.promoCode?.trim().toUpperCase() || null;
     if (promoCode) {
       const lookup = await db.from("promo_codes").select("*").eq("code", promoCode).single();
       if (lookup.error || !lookup.data) throw new Error("This promotion code is not available.");
@@ -145,6 +146,11 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
       appliedRate = benefit.effectiveRate;
       discount = benefit.discount_amount;
     }
+    // A better special rate replaces the customer's own rate, and a code it beats is kept for another day.
+    const special = input.serviceKind === "refund" ? null
+      : input.txType === "buy_aud" ? activeSpecial("buy_aud", rate.special_sell_aud, sell) : activeSpecial("sell_aud", rate.special_buy_aud, buy);
+    const usesSpecial = beatsOwnRate(input.txType, special, appliedRate);
+    if (usesSpecial) { appliedRate = baseRate = special; loyalty = discount = 0; promo = promoCode = null; }
     let recipient: Record<string, unknown>;
     const education = input.recipientId === "__edu_exam__";
     if (education) {
@@ -200,6 +206,7 @@ export async function createRequestQuote(input: QuoteInput): Promise<ActionResul
       rounding_adjustment_toman: money.roundingAdjustmentToman,
       base_rate: input.txType === "buy_aud" ? sell : buy, loyalty_rate_discount: loyalty,
       promo_rate_discount: Math.abs(baseRate - appliedRate),
+      ...(usesSpecial ? { special_rate: special } : {}),
       ...(serviceKind ? { service_kind: serviceKind } : {}),
     };
     const inserted = await db.from("exchange_request_quotes").insert({ user_id: user.id, snapshot, expires_at: new Date(Date.now() + policy.settings.quote_minutes * 60_000).toISOString() }).select("id,user_id,snapshot,expires_at,created_at").single();

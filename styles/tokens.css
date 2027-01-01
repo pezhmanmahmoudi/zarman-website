@@ -57,6 +57,9 @@
      turquoise, cobalt, sunset pink, mango, at the usual ink's contrast. */
   --silk-ink-summer: linear-gradient(92deg, #0fb5a0 0%, #1e49e2 38%, #e43f80 72%, #f2902f 100%);
 
+  /* A special rate: the number in the green of a gain. */
+  --special-ink: linear-gradient(92deg, #059669 0%, #0d8a94 100%);
+
   /* =========================================
      2. TYPOGRAPHY SYSTEM (Persian-First + English Inter)
      Base shifted to 18px equivalent for Persian
@@ -178,6 +181,7 @@
 [dir="rtl"] {
   --silk-ink: linear-gradient(268deg, #06b6d4 0%, #4f46e5 38%, #c026d3 72%, #fb7185 100%);
   --silk-ink-summer: linear-gradient(268deg, #0fb5a0 0%, #1e49e2 38%, #e43f80 72%, #f2902f 100%);
+  --special-ink: linear-gradient(268deg, #059669 0%, #0d8a94 100%);
 }
 
 /* =========================================

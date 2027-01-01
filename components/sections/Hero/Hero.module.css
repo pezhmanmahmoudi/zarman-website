@@ -640,3 +640,8 @@
 /* Every rate says whether its route is taking transfers; a paused rate also steps back. */
 .rateCol[data-route-closed] .value { color: #8a93ab; }
 .routePill { margin-top: 4px; font-size: 12px; }
+
+/* A special rate takes the place of the day's rate, which stays struck through under it. */
+.rateCol[data-special] .number { background: var(--special-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.daily { margin-inline-end: 5px; font-size: 14px; line-height: 0; text-decoration: line-through 1px #94a3b8; color: #757e95; }
+.saving { color: #047857; font-size: 12.5px; font-weight: 700; line-height: 1.3; }

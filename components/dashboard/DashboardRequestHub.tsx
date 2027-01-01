@@ -27,7 +27,8 @@ import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { otherRoute, type RoutePolicy } from "@/lib/requests/route-policy";
 import { routeLimitText, routeNotice } from "@/lib/requests/route-copy";
 import { routeAmountIssue, routeIssueMessage, transferRouteName } from "@/lib/requests/validation";
-import { RouteNoticeBanner, RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
+import { RouteNoticeBanner, RoutePill, SpecialPill } from "@/components/ui/RouteStatus/RouteStatus";
+import { beatsOwnRate, type SpecialRates } from "@/lib/special-rate";
 import { supabase } from "@/lib/supabase";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { RecipientModal } from "@/components/dashboard/RecipientModal";
@@ -101,6 +102,7 @@ type RequestHubProps = {
   loyaltyBonus: number;
   tailoredRate: number | null; 
   baseRate: number | null;     
+  specials?: SpecialRates;
   profile: Profile | null;
   initialRecipientId?: string | null;
   motionEnabled?: boolean;
@@ -109,7 +111,7 @@ type RequestHubProps = {
 
 export function DashboardRequestHub({ 
   isApproved, txType, setTxType, amountStr, setAmountStr, 
-  loyaltyBonus, tailoredRate, baseRate, profile, initialRecipientId, motionEnabled = true
+  loyaltyBonus, tailoredRate, baseRate, specials, profile, initialRecipientId, motionEnabled = true
 }: RequestHubProps) { 
   const [step, setStep] = useState(0);
   const [stepError, setStepError] = useState("");
@@ -194,12 +196,14 @@ export function DashboardRequestHub({
   }, [serviceKind]);
 
   const refund = serviceKind === "refund";
+  // A refund is converted at the day's plain rate.
+  const specialRate = refund ? null : specials?.[txType] ?? null;
 
   useEffect(() => {
     // A promotion must be rechecked if the underlying live rate changes.
     promoGeneration.current += 1;
     setPromoDiscount(null); setAppliedPromoCode(null); setPromoEffectiveRate(null); setPromoMsg(null); setPromoValidating(false);
-  }, [tailoredRate, baseRate]);
+  }, [tailoredRate, baseRate, specialRate]);
 
   useEffect(() => {
     supabase
@@ -359,6 +363,10 @@ export function DashboardRequestHub({
         setPromoMsg({ type: "error", text: requestError(res.error, locale) });
         setPromoDiscount(null);
         setAppliedPromoCode(null);
+      } else if (res.effective_rate && beatsOwnRate(txType, specialRate, res.effective_rate)) {
+        setPromoDiscount(null);
+        setAppliedPromoCode(null);
+        setPromoMsg({ type: "error", text: text("Today's special rate is already better than your rate with this code. Keep the code for another transfer.", "نرخ ویژهٔ امروز از نرخ شما با این کد بهتر است. کد را برای انتقال دیگری نگه دارید.") });
       } else if ("discount_amount" in res) {
         setPromoDiscount(res.discount_amount ?? null);
         setPromoEffectiveRate(res.effective_rate ?? null);
@@ -381,17 +389,19 @@ export function DashboardRequestHub({
   const routeLimits = routePolicy ? { sell_aud: { enabled: routePolicy.sell_aud.active, min_aud: routePolicy.sell_aud.min_aud, max_aud: routePolicy.sell_aud.max_aud }, buy_aud: { enabled: routePolicy.buy_aud.active, min_aud: routePolicy.buy_aud.min_aud, max_aud: routePolicy.buy_aud.max_aud } } : null;
   const amountIssue = routeLimits ? routeAmountIssue(routeLimits, txType, rawAmount > 0 ? rawAmount : undefined) : null;
   const amountIssueText = amountIssue && amountIssue.kind !== "inactive" ? routeIssueMessage(amountIssue, locale) : "";
-  const summaryFee = authoritativeQuote?.base_fee_aud ?? appliedFee;
-  const summaryRawAud = authoritativeQuote?.raw_amount_aud ?? rawAmount;
-  const summaryLoyalty = authoritativeQuote?.loyalty_discount ?? (refund ? 0 : loyaltyBonus * rawAmount);
-  const summaryPromo = authoritativeQuote?.discount_amount ?? promoDiscount;
-  const isRateOffline = baseRate === null || tailoredRate === null;
   // A refund is converted at the plain buy rate, without the loyalty benefit.
   const customerRate = refund ? baseRate : tailoredRate;
-  const activeRate = promoEffectiveRate ?? customerRate;
+  // The special rate is used when it is better than the customer's own rate; they never add up.
+  const usesSpecial = customerRate !== null && beatsOwnRate(txType, specialRate, promoEffectiveRate ?? customerRate);
+  const summaryFee = authoritativeQuote?.base_fee_aud ?? appliedFee;
+  const summaryRawAud = authoritativeQuote?.raw_amount_aud ?? rawAmount;
+  const summaryLoyalty = authoritativeQuote?.loyalty_discount ?? (refund || usesSpecial ? 0 : loyaltyBonus * rawAmount);
+  const summaryPromo = authoritativeQuote?.discount_amount ?? promoDiscount;
+  const isRateOffline = baseRate === null || tailoredRate === null;
+  const activeRate = usesSpecial ? specialRate : promoEffectiveRate ?? customerRate;
   const summaryRates = authoritativeQuote
     ? quoteExchangeRates(authoritativeQuote)
-    : { base: baseRate, loyalty: customerRate, applied: activeRate };
+    : { base: baseRate, loyalty: customerRate, applied: activeRate, special: usesSpecial ? specialRate : null };
   const settlementAud = useMemo(
     () => calcSettlementAudForRequestType(rawAmount, appliedFee, txType),
     [rawAmount, appliedFee, txType],
@@ -563,7 +573,7 @@ export function DashboardRequestHub({
                   const closed = state ? !state.active : false;
                   return <button key={direction} type="button" disabled={isSubmitting} aria-disabled={closed || undefined} aria-pressed={txType === direction} data-route-closed={closed || undefined} onClick={() => { if (!closed) setTxType(direction); }} className={transfer.routeButton}>
                     <span className={transfer.routeName}>{transferRouteName(direction, locale)}</span>
-                    {state && <span className={transfer.routeMeta}><RoutePill active={state.active} locale={locale} />{state.active && <span className={transfer.routeLimit}>{routeLimitText(state, locale)}</span>}</span>}
+                    {state && <span className={transfer.routeMeta}>{specials?.[direction] ? <SpecialPill locale={locale} /> : <RoutePill active={state.active} locale={locale} />}{state.active && <span className={transfer.routeLimit}>{routeLimitText(state, locale)}</span>}</span>}
                   </button>;
                 })}</div>
                 {routePolicy && !routesClosed && <RouteNoticeBanner locale={locale} policy={routePolicy} />}
@@ -593,7 +603,7 @@ export function DashboardRequestHub({
           </div>
           {!submitted && <div className="wizardFooter flex flex-col items-stretch justify-between gap-3 border-t border-[#e4ddef] bg-white/40 px-5 py-5 sm:flex-row sm:items-center sm:px-7">{step > 0 ? <DashboardButton tone="secondary" asChild><button type="button" className="wizardBack order-last sm:order-none" disabled={isSubmitting} onClick={() => goToStep(step - 1)}>{text("Back", "بازگشت")}</button></DashboardButton> : <span className="text-xs text-[#626a76]">{text("Step 1 of 3", "مرحله ۱ از ۳")}</span>}{step < 2 && <DashboardButton asChild><button type="button" className="wizardNext" disabled={isSubmitting || (step === 1 && !hasValidRecipient)} onClick={nextStep}>{step === 0 ? text("Next: Recipient Details", "مرحله بعد: اطلاعات گیرنده") : text("Review transfer", "بررسی انتقال")}</button></DashboardButton>}</div>}
         </DashboardMagicCard>
-        {!submitted && <DashboardMagicCard tone="sky" motionEnabled={motionEnabled} data-transfer-summary className="h-fit lg:sticky lg:top-28" contentClassName="p-5 sm:p-6"><header className={transfer.summaryHeading}><h2 className="m-0! text-lg! font-semibold leading-7! text-[#302346]!">{text("Transfer Summary", "خلاصه تراکنش")}</h2><DashboardLottieScene name="transfer-setup" size={96} className={transfer.summaryScene} motionEnabled={motionEnabled}/></header><p className="mb-0 mt-3 text-xs leading-6 text-[#626a76]" role="status">{authoritativeQuote ? text("Final quote — these amounts are held until the quote expires.", "پیش‌فاکتور نهایی — مبالغ تا پایان اعتبار این پیش‌فاکتور ثابت هستند.") : text("Estimate. Review the final quote before submitting. Your selected currency amount stays fixed.", "برآورد اولیه؛ پیش‌فاکتور نهایی را پیش از ثبت بررسی کنید. مبلغ واردشده در ارز انتخابی شما ثابت می‌ماند.")}</p><div className="my-6 space-y-5"><div><span className="text-xs text-[#626a76]">{fundingLabel(serviceKind, locale === "fa" ? "fa" : "en", text("You send", "شما ارسال می‌کنید"))}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.funding_total ?? (txType === "buy_aud" ? (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber) : rawAmount), locale, txType === "buy_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? locale : "en"} dir={txType === "buy_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? text("Toman", "تومان") : "AUD"}</bdi></p></div><div><span className="text-xs text-[#626a76]">{text("Recipient gets", "گیرنده دریافت می‌کند")}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.recipient_amount ?? (txType === "buy_aud" ? rawAmount : (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber)), locale, txType === "sell_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? "en" : locale} dir={txType === "sell_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? "AUD" : text("Toman", "تومان")}</bdi></p></div></div><dl className="m-0 space-y-4 border-t border-[#e9ecf0] pt-5 text-xs"><RequestExchangeRates rates={summaryRates} locale={locale} rowClassName={transfer.rateRow} labelClassName="text-[#626a76]" valueClassName={transfer.rateValue}/><div className="flex justify-between gap-3"><dt className="text-[#626a76]">{feeLabel(serviceKind, locale === "fa" ? "fa" : "en", t.hub.fixedFee)}</dt><dd className="m-0 font-medium"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(summaryFee,locale) || dashboardNumber(0,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>{summaryFee > 0 && txType === "sell_aud" && <div className="flex justify-between gap-3"><dt className="text-[#626a76]">{text("Net Transfer Amount", "مبلغ قابل تبدیل")}</dt><dd className="m-0"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote ? summaryRawAud - summaryFee : settlementAud,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>}</dl>{(authoritativeQuote ? summaryLoyalty > 0 : !refund && loyaltyBonus > 0) && <p className="mb-0 mt-5 rounded-xl bg-[#f1efff] p-3 text-xs leading-relaxed text-[#5147cc]">{rawAmount > 0 ? t.hub.loyaltyThisTx.replace("{{amount}}",formatNumberUI(summaryLoyalty,locale,true)) : t.hub.loyaltyPerDollar.replace("{{amount}}",formatNumberUI(loyaltyBonus,locale,true))}</p>}{summaryPromo !== null && summaryPromo > 0 && <p className="mt-4 text-xs text-emerald-700">{t.hub.promoSavings} {formatNumberUI(summaryPromo,locale,true)} {text("Toman", "تومان")}</p>}{!refund && <p className="mb-0 mt-5 text-[11px] leading-relaxed text-[#626a76]">{authoritativeQuote?.priority_fee_aud ? text("Express processing fee is included in these final amounts.", "هزینه پردازش اکسپرس در این مبالغ نهایی لحاظ شده است.") : text("Service fees are included in the final quote. A Toman budget includes any express processing fee.", "کارمزدها در پیش‌فاکتور نهایی لحاظ می‌شوند؛ بودجهٔ تومانی شامل هزینه پردازش اکسپرس هم هست.")}</p>}</DashboardMagicCard>}
+        {!submitted && <DashboardMagicCard tone="sky" motionEnabled={motionEnabled} data-transfer-summary className="h-fit lg:sticky lg:top-28" contentClassName="p-5 sm:p-6"><header className={transfer.summaryHeading}><h2 className="m-0! text-lg! font-semibold leading-7! text-[#302346]!">{text("Transfer Summary", "خلاصه تراکنش")}</h2><DashboardLottieScene name="transfer-setup" size={96} className={transfer.summaryScene} motionEnabled={motionEnabled}/></header><p className="mb-0 mt-3 text-xs leading-6 text-[#626a76]" role="status">{authoritativeQuote ? text("Final quote — these amounts are held until the quote expires.", "پیش‌فاکتور نهایی — مبالغ تا پایان اعتبار این پیش‌فاکتور ثابت هستند.") : text("Estimate. Review the final quote before submitting. Your selected currency amount stays fixed.", "برآورد اولیه؛ پیش‌فاکتور نهایی را پیش از ثبت بررسی کنید. مبلغ واردشده در ارز انتخابی شما ثابت می‌ماند.")}</p><div className="my-6 space-y-5"><div><span className="text-xs text-[#626a76]">{fundingLabel(serviceKind, locale === "fa" ? "fa" : "en", text("You send", "شما ارسال می‌کنید"))}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.funding_total ?? (txType === "buy_aud" ? (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber) : rawAmount), locale, txType === "buy_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? locale : "en"} dir={txType === "buy_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? text("Toman", "تومان") : "AUD"}</bdi></p></div><div><span className="text-xs text-[#626a76]">{text("Recipient gets", "گیرنده دریافت می‌کند")}</span><p className="mb-0 mt-2 break-words text-[clamp(1.3rem,2.2vw,1.65rem)] font-medium tracking-normal text-[#182027]" data-private-value><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote?.recipient_amount ?? (txType === "buy_aud" ? rawAmount : (quoteSource === "irt" ? getRawNumber(equivalentStr) : resultNumber)), locale, txType === "sell_aud") || "—"}</bdi> <bdi className={transfer.currency} lang={txType === "buy_aud" ? "en" : locale} dir={txType === "sell_aud" && fa ? "rtl" : "ltr"}>{txType === "buy_aud" ? "AUD" : text("Toman", "تومان")}</bdi></p></div></div><dl className="m-0 space-y-4 border-t border-[#e9ecf0] pt-5 text-xs"><RequestExchangeRates rates={summaryRates} locale={locale} rowClassName={transfer.rateRow} labelClassName="text-[#626a76]" valueClassName={transfer.rateValue}/><div className="flex justify-between gap-3"><dt className="text-[#626a76]">{feeLabel(serviceKind, locale === "fa" ? "fa" : "en", t.hub.fixedFee)}</dt><dd className="m-0 font-medium"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(summaryFee,locale) || dashboardNumber(0,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>{summaryFee > 0 && txType === "sell_aud" && <div className="flex justify-between gap-3"><dt className="text-[#626a76]">{text("Net Transfer Amount", "مبلغ قابل تبدیل")}</dt><dd className="m-0"><bdi dir="ltr" data-number-locale={locale}>{formatNumberUI(authoritativeQuote ? summaryRawAud - summaryFee : settlementAud,locale)} <span lang="en" className={transfer.currency}>AUD</span></bdi></dd></div>}</dl>{(authoritativeQuote ? summaryLoyalty > 0 : !refund && !usesSpecial && loyaltyBonus > 0) && <p className="mb-0 mt-5 rounded-xl bg-[#f1efff] p-3 text-xs leading-relaxed text-[#5147cc]">{rawAmount > 0 ? t.hub.loyaltyThisTx.replace("{{amount}}",formatNumberUI(summaryLoyalty,locale,true)) : t.hub.loyaltyPerDollar.replace("{{amount}}",formatNumberUI(loyaltyBonus,locale,true))}</p>}{summaryPromo !== null && summaryPromo > 0 && <p className="mt-4 text-xs text-emerald-700">{t.hub.promoSavings} {formatNumberUI(summaryPromo,locale,true)} {text("Toman", "تومان")}</p>}{!refund && <p className="mb-0 mt-5 text-[11px] leading-relaxed text-[#626a76]">{authoritativeQuote?.priority_fee_aud ? text("Express processing fee is included in these final amounts.", "هزینه پردازش اکسپرس در این مبالغ نهایی لحاظ شده است.") : text("Service fees are included in the final quote. A Toman budget includes any express processing fee.", "کارمزدها در پیش‌فاکتور نهایی لحاظ می‌شوند؛ بودجهٔ تومانی شامل هزینه پردازش اکسپرس هم هست.")}</p>}</DashboardMagicCard>}
       </div>
       {showRecipientModal && <RecipientModal direction={recipientDirection} lockDirection motionEnabled={motionEnabled} mode={recipientModalMode} profile={profile} locale={locale} onClose={() => setShowRecipientModal(false)} onCreated={handleRecipientCreated}/>}
     </div>

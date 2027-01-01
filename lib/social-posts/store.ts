@@ -1,9 +1,11 @@
 import "server-only";
+import { revalidateTag } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { toRoutePolicy } from "@/lib/requests/route-policy";
+import { activeSpecial } from "@/lib/special-rate";
 import { SITE_URL } from "@/lib/seo";
 import { rateCaption, specialCaption } from "./captions";
-import { renderRateImage, renderRateStory, renderSpecialImage, renderSpecialStory } from "./images";
+import { renderRateImage, renderRateStory, renderSpecialImage, renderSpecialStory, type ChannelDirection } from "./images";
 import { deleteFacebookStory, deleteInstagramStory, postFacebookStory, postInstagramStory } from "./meta";
 import { previousDay, sydneyClock, type DayRates } from "./rules";
 import { NotSent, syncRates, type ChannelDeps, type ChannelPost, type Place, type PlaceResult } from "./run";
@@ -66,6 +68,35 @@ export async function dayRates(date: string): Promise<DayRates | null> {
     au_ir: { rate: buy, previous: yesterday?.au_ir ?? null, open: Boolean(open?.sell_aud.active) },
     last,
   };
+}
+
+/** Special rates on the website (rate board, calculator, transfer form) live in the day's rate row, in these columns. */
+const SITE_COLUMN = { ir_au: "special_sell_aud", au_ir: "special_buy_aud" } as const;
+export type SiteSpecials = { /** False until migration 87 is installed. */ installed: boolean } & Record<ChannelDirection, number | null>;
+
+const latestRates = () => channelDb().from("rates_history").select("*").order("date", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle();
+
+/** The special rates customers get on the website now: those of the last saved rates. */
+export async function siteSpecials(): Promise<SiteSpecials> {
+  const { data, error } = await latestRates();
+  if (error) throw error;
+  return {
+    installed: Boolean(data && SITE_COLUMN.ir_au in data),
+    ir_au: activeSpecial("buy_aud", data?.special_sell_aud, Number(data?.sell_aud)),
+    au_ir: activeSpecial("sell_aud", data?.special_buy_aud, Number(data?.buy_aud)),
+  };
+}
+
+/** Puts a special rate on the website, or takes it off (null). */
+export async function setSiteSpecial(direction: ChannelDirection, rate: number | null): Promise<void> {
+  if (!canPostFromHere()) throw new Error("Only the live site can change the special rate.");
+  const { data, error } = await latestRates();
+  if (error) throw error;
+  if (!data) throw new Error("Save today's rates first.");
+  if (!(SITE_COLUMN[direction] in data)) throw new Error("The database update for special rates on the website (migration 87) is not installed yet.");
+  const saved = await channelDb().from("rates_history").update({ [SITE_COLUMN[direction]]: rate }).eq("id", data.id);
+  if (saved.error) throw saved.error;
+  revalidateTag("rates-snapshot-v1", { expire: 0 });
 }
 
 const asPost = (row: unknown) => row as ChannelPost;

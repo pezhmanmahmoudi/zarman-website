@@ -15,6 +15,13 @@ export function RoutePill({ active, locale, tone = "light", variant = "soft", cl
   </span>;
 }
 
+/** In place of "Open" on a rate that is better than the day's rate for now. */
+export function SpecialPill({ locale, className }: { locale: string; className?: string }) {
+  return <span className={className ? `${styles.pill} ${className}` : styles.pill} data-variant="solid" data-active="special">
+    {locale === "en" ? "Special rate" : "نرخ ویژه"}
+  </span>;
+}
+
 /** Shown only while a route is closed: says which one, and what still works. */
 export function RouteNoticeBanner({ locale, tone = "light", className, policy }: { locale: string; tone?: Tone; className?: string; policy?: RoutePolicy | null }) {
   const contextPolicy = useRoutePolicy();

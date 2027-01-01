@@ -10,6 +10,7 @@ import { useGlide, useLive } from "@/components/ui/Live/useLive";
 import { useNearView } from "@/components/ui/Reveal/Reveal";
 import shared from "@/components/ui/Section/Section.module.css";
 import { useRates } from "@/context/RateContext";
+import { useSpecialRates } from "@/hooks/useSpecialRates";
 import { buildWhatsAppUrl, WHATSAPP_MESSAGE_TRANSFER_HELP } from "@/lib/constants/contact";
 import { formatLocalizedNumber } from "@/lib/numbers";
 import styles from "./TrustStrip.module.css";
@@ -27,7 +28,7 @@ type PictureProps = { isEn: boolean; live: boolean };
 function QuotePicture({ isEn, live }: PictureProps) {
   const { currentRates } = useRates();
   const locale = isEn ? "en" : "fa";
-  const rate = currentRates.buyAUD ?? 0;
+  const rate = useSpecialRates().sell_aud ?? currentRates.buyAUD ?? 0;
   const amount = useGlide(live ? 8000 : 3000);
   const n = (v: number) => (v > 0 ? formatLocalizedNumber(v, locale, { maximumFractionDigits: 0 }) : "—");
   const toman = isEn ? "Toman" : "تومان";
