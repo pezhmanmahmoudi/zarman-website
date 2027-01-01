@@ -11,7 +11,7 @@ import { MONTH_CLOSE_DRIFT_AUD, type MonthCloseState } from "@/lib/profit-statem
 import { profitPeriodHref } from "@/lib/treasury-navigation";
 import s from "@/styles/admin/ProfitStatement.module.css";
 
-const SUGGESTION_SOURCE = { trades: "the average of that day's AUD purchases", settings: "the Settings rate of that day" } as const;
+const SUGGESTION_SOURCE_FA = { trades: "میانگین خریدهای دلار در همان روز", settings: "نرخ تنظیمات در همان روز" } as const;
 
 const closedAtLabel = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", dateStyle: "short" }).format(new Date(iso));
@@ -33,9 +33,9 @@ export default function MonthCloseCard({ state, netAUD }: { state: MonthCloseSta
   if (state.status === "unavailable") {
     return (
       <section className={s.card} aria-labelledby={`${id}-title`}>
-        <h3 id={`${id}-title`}>Close the month</h3>
-        <p className={s.note}>To close months, first run this file in the Supabase SQL editor:</p>
-        <code className={s.closeCode}>supabase/migrations/20261204_74_profit_month_closes.APPLY_MANUALLY.sql</code>
+        <h3 id={`${id}-title`}>بستن ماه</h3>
+        <p className={s.note}>برای بستن ماه، اول این فایل را در بخش اس‌کیو‌ال سوپابیس اجرا کنید:</p>
+        <code className={s.closeCode} dir="ltr">supabase/migrations/20261204_74_profit_month_closes.APPLY_MANUALLY.sql</code>
       </section>
     );
   }
@@ -55,40 +55,40 @@ export default function MonthCloseCard({ state, netAUD }: { state: MonthCloseSta
     const drifted = Math.abs(driftAUD) >= MONTH_CLOSE_DRIFT_AUD;
     return (
       <section className={s.card} aria-labelledby={`${id}-title`}>
-        <h3 id={`${id}-title`} className={s.closeTitle}><Lock size={15} aria-hidden="true" /> This month is closed</h3>
+        <h3 id={`${id}-title`} className={s.closeTitle}><Lock size={15} aria-hidden="true" /> این ماه بسته شده است</h3>
         <p className={s.note}>
-          Closed on {closedAtLabel(close.closedAt)}{close.closedByEmail && <> by <bdi>{close.closedByEmail}</bdi></>} at a month-end rate of {fmtRate(close.rate)}.
-          {" "}Net profit at the close was {fmtAUD(close.netAUD)} AUD. The next month starts from the same rate.
+          در <bdi dir="ltr">{closedAtLabel(close.closedAt)}</bdi>{close.closedByEmail && <> توسط <bdi dir="ltr">{close.closedByEmail}</bdi></>} با نرخ پایان ماه {fmtRate(close.rate)} بسته شد.
+          {" "}سود ثبت‌شده در لحظه‌ی بستن {fmtAUD(close.netAUD)} دلار بود. این نرخ برای شروع ماه بعد هم به کار می‌رود.
         </p>
-        {close.note && <p className={s.note}>Note: <bdi>{close.note}</bdi></p>}
+        {close.note && <p className={s.note}>یادداشت: {close.note}</p>}
         {drifted && (
           <div className={s.alert} role="alert">
             <CircleAlert size={18} aria-hidden="true" />
             <p>
-              Net profit for this month has moved from {fmtAUD(close.netAUD)} to {fmtAUD(netAUD)} AUD since it was closed.
-              {" "}Usually a row dated in this month or earlier was edited, added or deleted after the close, or the way profit is calculated changed.
-              {" "}If that is right, reopen the month and close it again to keep the new figure.
+              سود این ماه بعد از بستن از {fmtAUD(close.netAUD)} به {fmtAUD(netAUD)} دلار رسیده است.
+              {" "}معمولاً یعنی سطری با تاریخ این ماه یا قبل از آن بعد از بستن ویرایش، اضافه یا حذف شده، یا روش محاسبهٔ سود عوض شده است.
+              {" "}اگر آن تغییر درست است، ماه را باز کنید و دوباره ببندید تا عدد جدید ثبت شود.
             </p>
           </div>
         )}
         {error && <p className={s.closeError} role="alert">{error}</p>}
         {state.reopenFirst ? (
           <p className={s.note}>
-            Months reopen from the latest back. To reopen this month, first reopen{" "}
-            <Link href={profitPeriodHref(state.reopenFirst.month)} prefetch={false} className={s.link}>{state.reopenFirst.label}</Link>.
+            ماه‌ها از آخر به اول باز می‌شوند. برای باز کردن این ماه، اول{" "}
+            <Link href={profitPeriodHref(state.reopenFirst.month)} prefetch={false} className={s.link}>{state.reopenFirst.label}</Link> را باز کنید.
           </p>
         ) : confirmReopen ? (
           <div className={s.closeActions}>
-            <span className={s.note}>Once reopened, the month end is valued again at that day&apos;s AUD purchases.</span>
+            <span className={s.note}>با باز کردن، پایان این ماه دوباره با خریدهای همان روز سنجیده می‌شود.</span>
             <button type="button" className={s.closeButton} disabled={pending}
               onClick={() => run(() => reopenProfitMonth(close.month), () => setConfirmReopen(false))}>
-              {pending ? "Reopening…" : "Yes, reopen"}
+              {pending ? "در حال باز کردن…" : "بله، باز شود"}
             </button>
-            <button type="button" className={s.closeGhostButton} disabled={pending} onClick={() => setConfirmReopen(false)}>Cancel</button>
+            <button type="button" className={s.closeGhostButton} disabled={pending} onClick={() => setConfirmReopen(false)}>انصراف</button>
           </div>
         ) : (
           <div className={s.closeActions}>
-            <button type="button" className={s.closeGhostButton} onClick={() => setConfirmReopen(true)}>Reopen month</button>
+            <button type="button" className={s.closeGhostButton} onClick={() => setConfirmReopen(true)}>باز کردن ماه</button>
           </div>
         )}
       </section>
@@ -98,10 +98,10 @@ export default function MonthCloseCard({ state, netAUD }: { state: MonthCloseSta
   if (state.closeFirst) {
     return (
       <section className={s.card} aria-labelledby={`${id}-title`}>
-        <h3 id={`${id}-title`}>Close the month</h3>
+        <h3 id={`${id}-title`}>بستن ماه</h3>
         <p className={s.note}>
-          This month has ended but is not closed yet. Months close in order, because each month starts from the closing rate of the one before.
-          {" "}Close <Link href={profitPeriodHref(state.closeFirst.month)} prefetch={false} className={s.link}>{state.closeFirst.label}</Link> first.
+          این ماه تمام شده ولی هنوز بسته نشده است. ماه‌ها به ترتیب بسته می‌شوند، چون هر ماه با نرخ پایان ماه قبلش شروع می‌شود.
+          {" "}اول <Link href={profitPeriodHref(state.closeFirst.month)} prefetch={false} className={s.link}>{state.closeFirst.label}</Link> را ببندید.
         </p>
       </section>
     );
@@ -111,28 +111,28 @@ export default function MonthCloseCard({ state, netAUD }: { state: MonthCloseSta
   const valid = Number.isFinite(parsed) && parsed > 0;
   return (
     <section className={s.card} aria-labelledby={`${id}-title`}>
-      <h3 id={`${id}-title`}>Close the month</h3>
+      <h3 id={`${id}-title`}>بستن ماه</h3>
       <p className={s.note}>
-        This month has ended but is not closed yet. Confirm the AUD buy rate at the end of {state.closingDate}.
-        {" "}The Toman held at month end is valued at this rate, and the next month starts from it.
-        {state.suggestedRate > 0 && <> Suggested: {fmtRate(state.suggestedRate)}, from {SUGGESTION_SOURCE[state.suggestedSource]}. If you know the rate at the end of the day, enter that instead.</>}
+        این ماه تمام شده ولی هنوز بسته نشده است. نرخ خرید دلار در پایان <bdi dir="ltr">{state.closingDate}</bdi> را تأیید کنید.
+        {" "}تومان‌های پایان ماه با این نرخ سنجیده می‌شوند و شروع ماه بعد هم با همین نرخ حساب می‌شود.
+        {state.suggestedRate > 0 && <> پیشنهاد: {fmtRate(state.suggestedRate)}، از {SUGGESTION_SOURCE_FA[state.suggestedSource]}. اگر نرخ آخر روز را می‌دانید، همان را بنویسید.</>}
       </p>
       <form className={s.closeForm} onSubmit={event => {
         event.preventDefault();
-        if (!valid) { setError("The month-end rate must be a positive number."); return; }
+        if (!valid) { setError("نرخ پایان ماه باید عددی مثبت باشد."); return; }
         run(() => closeProfitMonth({ month: state.month, rate: parsed, note }), () => setNote(""));
       }}>
         <label className={s.closeField}>
-          <span>Month-end rate (Toman per AUD)</span>
-          <input className={s.closeInput} inputMode="numeric" value={rate} disabled={pending}
+          <span>نرخ پایان ماه (تومان برای هر دلار)</span>
+          <input className={s.closeInput} dir="ltr" inputMode="numeric" value={rate} disabled={pending}
             aria-invalid={rate !== "" && !valid} onChange={event => { setRate(event.target.value); setError(null); }} />
         </label>
         <label className={s.closeField}>
-          <span>Note (optional)</span>
+          <span>یادداشت (اختیاری)</span>
           <input className={s.closeInput} value={note} maxLength={500} disabled={pending} onChange={event => setNote(event.target.value)} />
         </label>
         <button type="submit" className={s.closeButton} disabled={pending || !valid}>
-          {pending ? "Closing…" : "Close month"}
+          {pending ? "در حال بستن…" : "بستن ماه"}
         </button>
       </form>
       {error && <p className={s.closeError} role="alert">{error}</p>}

@@ -113,7 +113,7 @@ export function ReportsDashboard({ data: initialData }: { data: EnterpriseReport
       {(data.refresh.isStale || message) && <div role="status" aria-live="polite" className={data.refresh.lastError || message?.startsWith("Error") ? styles.errorBanner : styles.staleBanner}><span>{message ?? "New ledger activity is waiting for a reporting refresh."}</span>{data.refresh.staleSince && <small>Stale since {new Date(data.refresh.staleSince).toLocaleString("en-AU")}</small>}</div>}
       {!dashboard.freshness && <div className={styles.emptyState}><h2>Your reports are ready to set up</h2><p>Build your first report to see your financial and operating activity.</p><button type="button" onClick={refresh} disabled={isPending}><RefreshCw size={16}/> Build reports</button></div>}
 
-      {data.profit && <ProfitSummaryCards summary={data.profit} />}
+      {data.profit && <ProfitSummaryCards summary={data.profit} lang="en" title={`Profit, ${dashboard.period.label}`} />}
       <section><div className={styles.sectionTitle}><div><h2>Financial pulse</h2></div><p>{dashboard.period.label}</p></div><div className={styles.kpiGrid}>{dashboard.kpis.map((metric) => <KpiCard key={metric.key} metric={metric}/>)}</div></section>
       <ReportsCharts dashboard={dashboard} profit={data.profit}/>
 

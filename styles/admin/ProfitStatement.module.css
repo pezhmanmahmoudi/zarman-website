@@ -170,7 +170,7 @@ a.stepButton:hover { border-color: #a5b4fc; color: var(--accent-hover); }
 .chartLoading { display: flex; align-items: center; justify-content: center; height: 280px; border-radius: .625rem; background: var(--bg-soft); color: var(--text-dim); font-size: .75rem; }
 .chartTooltip { display: flex; flex-direction: column; gap: .2rem; min-width: 12rem; padding: .625rem .75rem; border: 1px solid var(--border-soft); border-radius: .5rem; background: var(--bg-card); box-shadow: 0 6px 18px rgb(15 23 42 / 10%); color: var(--text-main); font-size: .75rem; }
 .chartTooltip strong { margin-bottom: .125rem; font-size: .8125rem; }
-.chartTooltip span { display: flex; justify-content: space-between; gap: 1rem; }
+.chartTooltip > span { display: flex; justify-content: space-between; gap: 1rem; }
 .chartTooltip b { font-weight: 650; }
 .trendTable summary { color: var(--text-soft); font-size: .75rem; font-weight: 600; cursor: pointer; }
 .trendTable .tableWrap { margin-top: .5rem; }

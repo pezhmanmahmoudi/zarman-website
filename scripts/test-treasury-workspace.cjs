@@ -198,34 +198,34 @@ test("profitability leads with AUD profit and lists every period", () => {
     point("2026-11", "November 2026", true, -20, 5, 1314.5),
   ];
   const html = renderToStaticMarkup(React.createElement(Section, { statement, trend }));
-  assert.match(html, /Net profit, October 2026/);
-  assert.ok(html.indexOf("1,234.50") < html.indexOf("Income statement"), "AUD profit must lead the page");
-  assert.match(html, /2 transactions brought in 1,750.00 AUD of revenue/);
+  assert.match(html, /سود خالص · October 2026/);
+  assert.ok(html.indexOf("1,234.50") < html.indexOf("صورت سود و زیان"), "AUD profit must lead the page");
+  assert.match(html, /2 معامله \u20661,750.00\u2069 دلار درآمد داشت/);
   // Revenue, costs and the rate move are separate lines that add up to net profit.
-  for (const label of ["Exchange margin", "Transfer fees", "Total revenue", "Rent", "Operating profit", "Currency revaluation", "Balance corrections"]) assert.match(html, new RegExp(label));
-  assert.match(html, /From revenue to net profit/);
-  assert.match(html, /Customers paying Toman/);
+  for (const label of ["سود اختلاف نرخ", "کارمزد انتقال", "جمع درآمد", "اجاره", "سود عملیاتی", "اثر تغییر نرخ ارز", "اصلاحات تطبیق حساب"]) assert.match(html, new RegExp(label));
+  assert.match(html, /از درآمد تا سود خالص/);
+  assert.match(html, /مشتری‌هایی که تومان می‌دهند/);
   assert.match(html, /Sara Example/);
-  assert.match(html, /1 below our cost/);
+  assert.match(html, /1 معامله زیر بهای ما/);
   assert.ok(html.includes('href="/admin/treasury?view=profitability"'));
   // Monthly mode: step to the neighbouring months, newest-first list.
   assert.ok(html.includes('href="/admin/treasury?view=profitability&amp;period=2026-09"'), "previous month link");
   assert.ok(html.includes('href="/admin/treasury?view=profitability&amp;period=2026-11"'), "next month link");
-  assert.match(html, /aria-current="page"[^>]*>Monthly</);
+  assert.match(html, /aria-current="page"[^>]*>ماهانه</);
   // Growth trend: pace tiles, lazy chart and an accessible table view.
-  assert.match(html, /Profit by month/);
-  assert.match(html, /Best month for operating profit/);
+  assert.match(html, /سود ماه به ماه/);
+  assert.match(html, /بهترین ماه از نظر سود عملیاتی/);
   assert.match(html, /data-chart="lazy"/);
-  assert.match(html, /Month to date, at today/);
-  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Section, { statement })), /Profit by month/);
+  assert.match(html, /تا امروز؛ با نرخ امروز/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Section, { statement })), /سود ماه به ماه/);
 
-  const all = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, period: "all", periodLabel: "All time", from: null, to: "9999-12-31" } }));
-  assert.match(all, /aria-current="page"[^>]*>All time</);
+  const all = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, period: "all", periodLabel: "کل دوره", from: null, to: "9999-12-31" } }));
+  assert.match(all, /aria-current="page"[^>]*>کل دوره</);
   assert.ok(all.includes('href="/admin/treasury?view=profitability&amp;period=2026-11"'), "monthly switch opens the latest month");
-  assert.doesNotMatch(all, /Choose a month/);
+  assert.doesNotMatch(all, /انتخاب ماه/);
   assert.ok(html.includes("href=\"/admin/ledger?type=adjustment&amp;start=2026-10-01&amp;end=2026-10-31\""));
   assert.match(html, /NAB_PM/);
-  assert.match(html, /The accounts add up to net assets/);
+  assert.match(html, /جمع حساب‌ها با خالص دارایی/);
   assert.doesNotMatch(html, /role="alert"/);
 
   const mismatch = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, checks: { balancesDifferenceAUD: 0, stockDifferenceAUD: 25, splitDifferenceAUD: 0 } } }));
@@ -234,15 +234,15 @@ test("profitability leads with AUD profit and lists every period", () => {
   const suspect = renderToStaticMarkup(React.createElement(Section, { statement: { ...statement, suspectTrades: [{ id: "typo", date: "1405/10/11", dateGregorian: "2027-01-01",
     sender: "Test Customer", aud: 366.5, toman: 733794000, expectedToman: 73794000, effectAUD: 3473.68 }] } }));
   assert.match(suspect, /role="alert"/);
-  assert.match(suspect, /most likely a typo/);
+  assert.match(suspect, /احتمالاً اشتباه تایپی است/);
   assert.match(suspect, /73,794,000/);
-  assert.match(suspect, /3,473.68 AUD too much/);
+  assert.match(suspect, /3,473.68\u2069 دلار بیشتر/);
   assert.ok(suspect.includes('href="/admin/ledger?start=2027-01-01&amp;end=2027-01-01"'));
   // Only Toman revalues: the position names the Toman still held.
   assert.match(html, /150,000,000/);
-  assert.match(html, /AUD balances never revalue/);
+  assert.match(html, /مانده‌های دلاری با تغییر نرخ عوض نمی‌شوند/);
   // The Settings rate is kept current, so the page never warns about it.
   const settingsRated = { ...statement, rateSources: { ...statement.rateSources, closing: "settings" } };
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(Section, { statement: settingsRated })), /role="alert"/);
-  assert.match(renderToStaticMarkup(React.createElement(Section, { statement: null })), /needs a valid buy rate/);
+  assert.match(renderToStaticMarkup(React.createElement(Section, { statement: null })), /نرخ خرید معتبر/);
 });

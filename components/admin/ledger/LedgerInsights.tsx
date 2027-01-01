@@ -150,8 +150,8 @@ export default async function LedgerInsights({ filters }: { filters: AdminLedger
   return <div className={styles.insights}>
     {summary ? (
       <ProfitSummaryCards summary={summary} note={hasRecordFilter
-        ? `Type, account and search filters do not change profit, which is for the whole date range. The ${matching.length.toLocaleString("en-AU")} matching transactions earned ${fmtMoney(periodMargin + periodFees)} AUD of revenue.`
-        : "Balances and stock below are as of today for the whole business."} />
+        ? `فیلتر نوع، حساب و جست‌وجو سود را تغییر نمی‌دهد؛ سود برای کل بازهٔ تاریخ است. ${matching.length.toLocaleString("en-AU")} معاملهٔ پیداشده \u2066${fmtMoney(periodMargin + periodFees)}\u2069 دلار درآمد داشتند.`
+        : "مانده‌ها و موجودی پایین صفحه مربوط به امروز و کل کسب‌وکار است."} />
     ) : <BusinessValueCards accounting={accounting} />}
         <LedgerBusinessSnapshot
           operatingProfit={periodOperatingProfit}

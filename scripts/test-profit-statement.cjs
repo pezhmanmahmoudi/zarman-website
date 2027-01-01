@@ -101,7 +101,7 @@ test("a month is the movement between two period-end snapshots at their own rate
   near(st.expenses.categories[0].aud, 3000 / 150);
   // The monthly cost table values each cost at the same rate as the statement.
   near(st.expenses.months.find(row => row.month === "2026-02").aud, st.income.expenses.total + st.income.directCosts);
-  assert.deepEqual(st.adjustmentRows, [{ id: "adj", date: "2026-02-15", account: "AUD cash", aud: 10, irt: 0, notes: "تطبیق حساب" }]);
+  assert.deepEqual(st.adjustmentRows, [{ id: "adj", date: "1404/11/26", account: "AUD cash", aud: 10, irt: 0, notes: "تطبیق حساب" }]);
   near(build("2026-01", 130, 130).adjustmentRows.length, 0);
 });
 
@@ -161,10 +161,10 @@ test("a free date range is the movement between the day before it starts and its
   near(st.net.aud, month.net.aud);
   near(st.income.expenses.total, month.income.expenses.total);
   near(st.income.revaluation.total, month.income.revaluation.total);
-  assert.equal(st.periodLabel, "February 2026", "a range that is exactly one month is named as that month");
-  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-05", "2026-02-20"), closingRate: 160, openingRate: 130 }).periodLabel, "2026-02-05 to 2026-02-20");
+  assert.equal(st.periodLabel, "فوریه 2026", "a range that is exactly one month is named as that month");
+  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-05", "2026-02-20"), closingRate: 160, openingRate: 130 }).periodLabel, "2026-02-05 تا 2026-02-20");
   assert.deepEqual(st.expenses.months.map(row => row.month), ["2026-02", "2026-01"]);
-  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-10"), closingRate: 160, openingRate: 130 }).periodLabel, "From 2026-02-10");
+  assert.equal(buildProfitStatement({ ...base, range: dateRangePeriod("2026-02-10"), closingRate: 160, openingRate: 130 }).periodLabel, "از 2026-02-10");
 });
 
 const buy = (id, date, aud, rate, extra = {}) => ({ id, type: "buy_aud", entry_type: "trade", amount_aud: aud, amount_toman: aud * rate, exchange_rate: rate,

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, CheckCircle2, CircleAlert } from "lucide-react";
 import type { ProfitStatement, ProfitTrendPoint, RateSource, SuspectTrade } from "@/lib/profit-statement";
 import type { TransactionRevenue } from "@/lib/income-statement";
-import { EXPENSE_CATEGORY_LABELS } from "@/lib/profit-summary";
+import { EXPENSE_CATEGORY_FA } from "@/lib/treasury-utils";
 import ProfitPeriodPicker from "@/components/admin/treasury/ProfitPeriodPicker";
 import ProfitTrendSection from "@/components/admin/treasury/ProfitTrendSection";
 import MonthCloseCard from "@/components/admin/treasury/MonthCloseCard";
@@ -12,21 +12,26 @@ import s from "@/styles/admin/ProfitStatement.module.css";
 const AGREEMENT_TOLERANCE_AUD = 0.01;
 const TOP_TRANSACTIONS = 8;
 
-const RATE_SOURCE: Record<RateSource, string> = { closed: "month close", trades: "that day's purchases", settings: "Settings rate" };
+const RATE_SOURCE: Record<RateSource, string> = {
+  closed: "نرخ تأییدشده در بستن ماه", trades: "میانگین خریدهای همان روز", settings: "نرخ تنظیمات",
+};
 
+// Each number is isolated left to right, so its minus sign or percent stays in place inside Persian text.
 const minus = "\u2212";
-const money = (value: number, digits = 2) => {
+const iso = (text: string) => `\u2066${text}\u2069`;
+const plain = (value: number, digits = 2) => {
   const shown = Math.abs(value) < 0.5 * 10 ** -digits ? 0 : value;
   return `${shown < 0 ? minus : ""}${Math.abs(shown).toLocaleString("en-AU", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
 };
-const whole = (value: number) => `${value < 0 ? minus : ""}${Math.round(Math.abs(value)).toLocaleString("en-AU")}`;
-const pct = (value: number | null, digits = 2) => value === null ? "—" : `${money(value, digits)}%`;
+const money = (value: number, digits = 2) => iso(plain(value, digits));
+const whole = (value: number) => iso(`${value < 0 ? minus : ""}${Math.round(Math.abs(value)).toLocaleString("en-AU")}`);
+const pct = (value: number | null, digits = 2) => value === null ? "—" : iso(`${plain(value, digits)}%`);
+const count = (value: number) => value.toLocaleString("en-AU");
 
 /** A money figure; negative results are red, but a cost (`neutral`) keeps the normal ink. */
 function Aud({ value, signed, digits = 2, neutral }: { value: number; signed?: boolean; digits?: number; neutral?: boolean }) {
-  const text = money(value, digits);
   const positive = signed && value >= 0.5 * 10 ** -digits;
-  return <span className={!neutral && value <= -0.5 * 10 ** -digits ? s.negative : undefined}>{positive ? "+" : ""}{text}</span>;
+  return <span className={!neutral && value <= -0.5 * 10 ** -digits ? s.negative : undefined}>{iso(`${positive ? "+" : ""}${plain(value, digits)}`)}</span>;
 }
 
 function Line({ label, hint, value, revenue, kind, indent, cost }: {
@@ -56,15 +61,15 @@ function SuspectTrades({ trades }: { trades: SuspectTrade[] }) {
       <CircleAlert size={18} aria-hidden="true" />
       <div>
         <p>
-          The Toman amount of {trades.length === 1 ? "this trade does" : `${trades.length} trades do`} not fit the AUD amount and rate, most likely a typo.
-          {" "}Because of it, this period&apos;s profit shows about <strong>{money(Math.abs(totalAUD))} AUD {totalAUD > 0 ? "too much" : "too little"}</strong>.
+          مبلغ تومانِ {trades.length === 1 ? "این معامله" : `${count(trades.length)} معامله`} با مبلغ دلار و نرخ آن جور نیست و احتمالاً اشتباه تایپی است.
+          {" "}به همین خاطر سود این دوره حدود <strong>{money(Math.abs(totalAUD))} دلار {totalAUD > 0 ? "بیشتر" : "کمتر"}</strong> از مقدار واقعی نشان داده می‌شود.
         </p>
         <ul className={s.suspectList}>
           {trades.map(trade => (
             <li key={trade.id}>
-              <span>{trade.dateGregorian}{trade.sender && <> · <bdi>{trade.sender}</bdi></>}</span>
-              <span>Recorded {money(trade.aud)} AUD and {whole(trade.toman)} Toman. At its rate it should be about {whole(trade.expectedToman)} Toman.</span>
-              <Link href={`/admin/ledger?start=${trade.dateGregorian}&end=${trade.dateGregorian}`} prefetch={false} className={s.link}>Fix in the ledger</Link>
+              <span>{trade.date}{trade.sender && <> · <bdi>{trade.sender}</bdi></>}</span>
+              <span>ثبت‌شده: {money(trade.aud)} دلار و {whole(trade.toman)} تومان. با نرخ خودش باید حدود {whole(trade.expectedToman)} تومان باشد.</span>
+              <Link href={`/admin/ledger?start=${trade.dateGregorian}&end=${trade.dateGregorian}`} prefetch={false} className={s.link}>اصلاح در لجر</Link>
             </li>
           ))}
         </ul>
@@ -81,7 +86,7 @@ function previousMonth(trend: ProfitTrendPoint[] | undefined, period: string) {
 function Delta({ st, trend }: { st: ProfitStatement; trend?: ProfitTrendPoint[] }) {
   const current = trend?.find(point => point.month === st.period);
   if (!current) return null;
-  if (current.partial) return <span className={`${s.delta} ${s.deltaFlat}`}>Month to date</span>;
+  if (current.partial) return <span className={`${s.delta} ${s.deltaFlat}`}>تا امروز</span>;
   const before = previousMonth(trend, st.period);
   if (!before || Math.abs(before.netAUD) < 1) return null;
   const change = (st.net.aud - before.netAUD) / Math.abs(before.netAUD) * 100;
@@ -89,7 +94,7 @@ function Delta({ st, trend }: { st: ProfitStatement; trend?: ProfitTrendPoint[] 
   return (
     <span className={`${s.delta} ${up ? s.deltaUp : s.deltaDown}`}>
       {up ? <ArrowUpRight size={13} aria-hidden="true" /> : <ArrowDownRight size={13} aria-hidden="true" />}
-      {money(Math.abs(change), 0)}% vs {before.label.split(" ")[0]}
+      {pct(Math.abs(change), 0)} {up ? "بیشتر" : "کمتر"} از {before.label.split(" ")[0]}
     </span>
   );
 }
@@ -97,17 +102,17 @@ function Delta({ st, trend }: { st: ProfitStatement; trend?: ProfitTrendPoint[] 
 function summary(st: ProfitStatement): string {
   const i = st.income;
   const n = i.kpis.transactions;
-  if (!n && Math.abs(i.expenses.total) < 0.005 && Math.abs(i.revaluation.total) < 0.005) return "No transactions, costs or rate moves in this period.";
+  if (!n && Math.abs(i.expenses.total) < 0.005 && Math.abs(i.revaluation.total) < 0.005) return "در این دوره معامله، هزینه یا تغییر نرخی ثبت نشده است.";
   const parts: string[] = [];
   parts.push(n
-    ? `${n.toLocaleString("en-AU")} ${n === 1 ? "transaction" : "transactions"} brought in ${money(i.revenue.total)} AUD of revenue, ${pct(i.kpis.takeRatePct)} of ${whole(i.kpis.volumeAUD)} AUD exchanged.`
-    : "No transactions in this period.");
+    ? `${count(n)} معامله ${money(i.revenue.total)} دلار درآمد داشت؛ یعنی ${pct(i.kpis.takeRatePct)} از ${whole(i.kpis.volumeAUD)} دلاری که مبادله شد.`
+    : "در این دوره معامله‌ای ثبت نشده است.");
   const costs = i.directCosts + i.expenses.total;
   parts.push(costs >= 0.005
-    ? `After ${money(costs)} AUD of costs the business made ${money(i.operatingProfit)} AUD.`
-    : `There were no costs, so all of it is operating profit.`);
+    ? `پس از کسر ${money(costs)} دلار هزینه، سود عملیاتی ${money(i.operatingProfit)} دلار شد.`
+    : "هزینه‌ای ثبت نشده است، پس همهٔ درآمد سود عملیاتی است.");
   if (Math.abs(i.revaluation.total) >= 0.005) {
-    parts.push(`Rate moves ${i.revaluation.total >= 0 ? "added" : "took away"} ${money(Math.abs(i.revaluation.total))} AUD on the Toman we held.`);
+    parts.push(`تغییر نرخ، ارزش دلاری تومان‌های در دست را ${money(Math.abs(i.revaluation.total))} دلار ${i.revaluation.total >= 0 ? "افزایش" : "کاهش"} داد.`);
   }
   return parts.join(" ");
 }
@@ -117,7 +122,7 @@ function SplitRow({ label, hint, value, max, tone }: { label: string; hint: stri
   return (
     <dl className={s.split}>
       <dt>{label}</dt>
-      <dd><Aud value={value} signed /> <span className={s.unit}>AUD</span></dd>
+      <dd><Aud value={value} signed /> <span className={s.unit}>دلار</span></dd>
       <div className={s.splitBar} aria-hidden="true"><span className={tone} style={{ width: `${width}%`, insetInlineStart: 0 }} /></div>
       <small>{hint}</small>
     </dl>
@@ -126,27 +131,27 @@ function SplitRow({ label, hint, value, max, tone }: { label: string; hint: stri
 
 function Hero({ st, trend }: { st: ProfitStatement; trend?: ProfitTrendPoint[] }) {
   const i = st.income;
-  const rateMove = st.openingRate ? `from ${whole(st.openingRate)} to ${whole(st.closingRate)}` : `to ${whole(st.closingRate)}`;
+  const rateMove = st.openingRate ? `از ${whole(st.openingRate)} به ${whole(st.closingRate)}` : `به ${whole(st.closingRate)}`;
   const max = Math.max(Math.abs(i.operatingProfit), Math.abs(i.revaluation.total), Math.abs(i.adjustments));
   return (
     <section className={s.hero} aria-labelledby="profit-net">
       <div className={s.heroMain}>
-        <h2 id="profit-net">Net profit, {st.periodLabel}</h2>
+        <h2 id="profit-net">سود خالص · {st.periodLabel}</h2>
         <div className={s.heroFigure}>
-          <strong className={st.net.aud < 0 ? s.negative : undefined}>{money(st.net.aud)}<span className={s.unit}>AUD</span></strong>
+          <strong className={st.net.aud < 0 ? s.negative : undefined}>{money(st.net.aud)}<span className={s.unit}>دلار</span></strong>
           <Delta st={st} trend={trend} />
         </div>
-        <span className={s.heroToman}>{whole(st.net.irt)} Toman at the buy rate of {whole(st.closingRate)}</span>
+        <span className={s.heroToman}>معادل {whole(st.net.irt)} تومان با نرخ خرید {whole(st.closingRate)}</span>
         <p className={s.heroSummary}>{summary(st)}</p>
       </div>
       <div className={s.heroSplit}>
-        <SplitRow label="Operating profit" value={i.operatingProfit} max={max} tone={s.splitOperating}
-          hint="Revenue from customers less costs. Earned: it does not change with the rate." />
-        <SplitRow label="Currency revaluation" value={i.revaluation.total} max={max} tone={s.splitRevaluation}
-          hint={`What the Toman we hold gained or lost as the buy rate moved ${rateMove}. It keeps changing until the Toman is used.`} />
+        <SplitRow label="سود عملیاتی" value={i.operatingProfit} max={max} tone={s.splitOperating}
+          hint="درآمد از مشتری‌ها منهای هزینه‌ها. قطعی است و با تغییر نرخ عوض نمی‌شود." />
+        <SplitRow label="اثر تغییر نرخ ارز" value={i.revaluation.total} max={max} tone={s.splitRevaluation}
+          hint={`سود یا زیان تومان‌های در دست، وقتی نرخ خرید ${rateMove} رسید. تا وقتی این تومان خرج نشود، باز هم تغییر می‌کند.`} />
         {Math.abs(i.adjustments) >= 0.005 && (
-          <SplitRow label="Balance corrections" value={i.adjustments} max={max} tone={s.splitOperating}
-            hint="Reconciliation rows that match our balances to the bank." />
+          <SplitRow label="اصلاحات تطبیق حساب" value={i.adjustments} max={max} tone={s.splitOperating}
+            hint="سطرهای تطبیق که مانده‌های ما را با بانک یکی می‌کنند." />
         )}
       </div>
     </section>
@@ -157,12 +162,12 @@ function Kpis({ st }: { st: ProfitStatement }) {
   const { kpis, revenue, byDirection } = st.income;
   return (
     <dl className={s.kpis}>
-      <div className={s.kpi}><dt>Revenue</dt><dd>{money(revenue.total)}<span className={s.unit}>AUD</span></dd><small>{money(revenue.margin)} margin · {money(revenue.fees + revenue.services)} fees</small></div>
-      <div className={s.kpi}><dt>AUD exchanged</dt><dd>{whole(kpis.volumeAUD)}<span className={s.unit}>AUD</span></dd><small>{whole(byDirection.sell.volumeAUD)} sold · {whole(byDirection.buy.volumeAUD)} bought</small></div>
-      <div className={s.kpi}><dt>Transactions</dt><dd>{kpis.transactions.toLocaleString("en-AU")}</dd><small>{kpis.customers.toLocaleString("en-AU")} {kpis.customers === 1 ? "customer" : "customers"}</small></div>
-      <div className={s.kpi}><dt>Take rate</dt><dd>{pct(kpis.takeRatePct)}</dd><small>Revenue as a share of AUD exchanged</small></div>
-      <div className={s.kpi}><dt>Revenue per transaction</dt><dd>{kpis.revenuePerTransaction === null ? "—" : <>{money(kpis.revenuePerTransaction)}<span className={s.unit}>AUD</span></>}</dd><small>Margin and fees together</small></div>
-      <div className={s.kpi}><dt>Operating margin</dt><dd>{pct(kpis.operatingMarginPct, 1)}</dd><small>Operating profit ÷ revenue</small></div>
+      <div className={s.kpi}><dt>درآمد</dt><dd>{money(revenue.total)}<span className={s.unit}>دلار</span></dd><small>{money(revenue.margin)} اختلاف نرخ · {money(revenue.fees + revenue.services)} کارمزد</small></div>
+      <div className={s.kpi}><dt>حجم مبادله</dt><dd>{whole(kpis.volumeAUD)}<span className={s.unit}>دلار</span></dd><small>{whole(byDirection.sell.volumeAUD)} فروش · {whole(byDirection.buy.volumeAUD)} خرید</small></div>
+      <div className={s.kpi}><dt>معامله</dt><dd>{count(kpis.transactions)}</dd><small>{count(kpis.customers)} مشتری</small></div>
+      <div className={s.kpi}><dt>نرخ درآمد</dt><dd>{pct(kpis.takeRatePct)}</dd><small>درآمد نسبت به حجم مبادله</small></div>
+      <div className={s.kpi}><dt>درآمد هر معامله</dt><dd>{kpis.revenuePerTransaction === null ? "—" : <>{money(kpis.revenuePerTransaction)}<span className={s.unit}>دلار</span></>}</dd><small>اختلاف نرخ و کارمزد با هم</small></div>
+      <div className={s.kpi}><dt>حاشیهٔ سود عملیاتی</dt><dd>{pct(kpis.operatingMarginPct, 1)}</dd><small>سود عملیاتی تقسیم بر درآمد</small></div>
     </dl>
   );
 }
@@ -173,32 +178,32 @@ function IncomeStatement({ st }: { st: ProfitStatement }) {
   return (
     <section className={s.card} aria-labelledby="pl-title">
       <div className={s.cardHead}>
-        <h3 id="pl-title">Income statement</h3>
-        <p>AUD · share of revenue</p>
+        <h3 id="pl-title">صورت سود و زیان</h3>
+        <p>دلار · سهم هر سطر از درآمد</p>
       </div>
       <div className={s.tableWrap}>
         <table className={s.table}>
-          <thead><tr><th scope="col">Line</th><th scope="col">AUD</th><th scope="col">% of revenue</th></tr></thead>
+          <thead><tr><th scope="col">شرح</th><th scope="col">دلار</th><th scope="col">سهم از درآمد</th></tr></thead>
           <tbody>
-            <Section label="Revenue" />
-            <Line label="Exchange margin" hint="Customer rate against our buy rate that day" value={i.revenue.margin} revenue={r} indent />
-            <Line label="Transfer fees" value={i.revenue.fees} revenue={r} indent />
-            {Math.abs(i.revenue.services) >= 0.005 && <Line label="Service fees" hint="Priority, hotel and refund services" value={i.revenue.services} revenue={r} indent />}
-            <Line label="Total revenue" value={r} revenue={r} kind="subtotal" />
+            <Section label="درآمد" />
+            <Line label="سود اختلاف نرخ" hint="نرخ مشتری در برابر نرخ خرید ما در همان روز" value={i.revenue.margin} revenue={r} indent />
+            <Line label="کارمزد انتقال" value={i.revenue.fees} revenue={r} indent />
+            {Math.abs(i.revenue.services) >= 0.005 && <Line label="کارمزد خدمات" hint="انتقال فوری، هتل و بازپرداخت" value={i.revenue.services} revenue={r} indent />}
+            <Line label="جمع درآمد" value={r} revenue={r} kind="subtotal" />
             {Math.abs(i.directCosts) >= 0.005 && <>
-              <Line label="Bank transfer fees" hint="Paid by us on outgoing transfers" value={-i.directCosts} revenue={r} indent cost />
-              <Line label="Gross profit" value={i.grossProfit} revenue={r} kind="subtotal" />
+              <Line label="کارمزد بانکی انتقال" hint="کارمزدی که خودمان برای انتقال‌ها پرداختیم" value={-i.directCosts} revenue={r} indent cost />
+              <Line label="سود ناخالص" value={i.grossProfit} revenue={r} kind="subtotal" />
             </>}
-            <Section label="Operating expenses" />
-            {i.expenses.categories.length === 0 && <Line label="No expenses recorded" value={0} revenue={r} indent />}
+            <Section label="هزینه‌های عملیاتی" />
+            {i.expenses.categories.length === 0 && <Line label="هزینه‌ای ثبت نشده است" value={0} revenue={r} indent />}
             {i.expenses.categories.map(item => (
-              <Line key={item.category} label={EXPENSE_CATEGORY_LABELS[item.category] ?? item.category} value={-item.aud} revenue={r} indent cost />
+              <Line key={item.category} label={EXPENSE_CATEGORY_FA[item.category] ?? item.category} value={-item.aud} revenue={r} indent cost />
             ))}
-            <Line label="Operating profit" value={i.operatingProfit} revenue={r} kind="subtotal" />
-            <Section label="Not from customers" />
-            <Line label="Currency revaluation" hint="Toman held, revalued as the buy rate moved" value={i.revaluation.total} revenue={r} indent />
-            {Math.abs(i.adjustments) >= 0.005 && <Line label="Balance corrections" hint="Reconciliation rows" value={i.adjustments} revenue={r} indent />}
-            <Line label="Net profit" value={st.net.aud} revenue={r} kind="total" />
+            <Line label="سود عملیاتی" value={i.operatingProfit} revenue={r} kind="subtotal" />
+            <Section label="خارج از معاملات" />
+            <Line label="اثر تغییر نرخ ارز" hint="تسعیر تومان‌های در دست با تغییر نرخ خرید" value={i.revaluation.total} revenue={r} indent />
+            {Math.abs(i.adjustments) >= 0.005 && <Line label="اصلاحات تطبیق حساب" hint="سطرهای تطبیق با بانک" value={i.adjustments} revenue={r} indent />}
+            <Line label="سود خالص" value={st.net.aud} revenue={r} kind="total" />
           </tbody>
         </table>
       </div>
@@ -212,13 +217,13 @@ type Step = { label: string; value: number; kind: "up" | "down" | "total" };
 
 function ProfitBridge({ st }: { st: ProfitStatement }) {
   const i = st.income;
-  const steps: Step[] = [{ label: "Revenue", value: i.revenue.total, kind: "total" }];
-  if (Math.abs(i.directCosts) >= 0.005) steps.push({ label: "Bank fees", value: -i.directCosts, kind: "down" });
-  if (Math.abs(i.expenses.total) >= 0.005) steps.push({ label: "Expenses", value: -i.expenses.total, kind: "down" });
-  steps.push({ label: "Operating", value: i.operatingProfit, kind: "total" });
-  if (Math.abs(i.revaluation.total) >= 0.005) steps.push({ label: "Revaluation", value: i.revaluation.total, kind: i.revaluation.total >= 0 ? "up" : "down" });
-  if (Math.abs(i.adjustments) >= 0.005) steps.push({ label: "Corrections", value: i.adjustments, kind: i.adjustments >= 0 ? "up" : "down" });
-  steps.push({ label: "Net profit", value: st.net.aud, kind: "total" });
+  const steps: Step[] = [{ label: "درآمد", value: i.revenue.total, kind: "total" }];
+  if (Math.abs(i.directCosts) >= 0.005) steps.push({ label: "کارمزد بانکی", value: -i.directCosts, kind: "down" });
+  if (Math.abs(i.expenses.total) >= 0.005) steps.push({ label: "هزینه‌ها", value: -i.expenses.total, kind: "down" });
+  steps.push({ label: "سود عملیاتی", value: i.operatingProfit, kind: "total" });
+  if (Math.abs(i.revaluation.total) >= 0.005) steps.push({ label: "تغییر نرخ", value: i.revaluation.total, kind: i.revaluation.total >= 0 ? "up" : "down" });
+  if (Math.abs(i.adjustments) >= 0.005) steps.push({ label: "اصلاحات", value: i.adjustments, kind: i.adjustments >= 0 ? "up" : "down" });
+  steps.push({ label: "سود خالص", value: st.net.aud, kind: "total" });
 
   let running = 0;
   const bars = steps.map(step => {
@@ -235,18 +240,20 @@ function ProfitBridge({ st }: { st: ProfitStatement }) {
   const slot = (W - padX * 2) / bars.length;
   const barW = Math.min(56, slot * 0.58);
   const colour = { up: "var(--pl-up)", down: "var(--pl-down)", total: "var(--pl-total)" } as const;
+  // The page reads right to left, so the first step sits at the right.
+  const xOf = (index: number) => W - padX - slot * (index + 1) + (slot - barW) / 2;
 
   return (
     <section className={s.card} aria-labelledby="bridge-title">
       <div className={s.cardHead}>
-        <h3 id="bridge-title">From revenue to net profit</h3>
-        <p>AUD</p>
+        <h3 id="bridge-title">از درآمد تا سود خالص</h3>
+        <p>دلار</p>
       </div>
       <figure className={s.bridge}>
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={steps.map(step => `${step.label} ${money(step.value)} AUD`).join(", ")}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={steps.map(step => `${step.label} ${money(step.value)} دلار`).join("، ")}>
           <line className={s.bridgeAxis} x1={padX} x2={W - padX} y1={y(0)} y2={y(0)} />
           {bars.map((bar, index) => {
-            const x = padX + slot * index + (slot - barW) / 2;
+            const x = xOf(index);
             const yTop = y(Math.max(bar.from, bar.to));
             const height = Math.max(1.5, Math.abs(y(bar.from) - y(bar.to)));
             const next = bars[index + 1];
@@ -254,19 +261,19 @@ function ProfitBridge({ st }: { st: ProfitStatement }) {
             return (
               <g key={bar.label}>
                 <rect className={s.bridgeBar} x={x} y={yTop} width={barW} height={height} rx={4} fill={colour[bar.kind]}>
-                  <title>{`${bar.label}: ${money(bar.value)} AUD`}</title>
+                  <title>{`${bar.label}: ${money(bar.value)} دلار`}</title>
                 </rect>
-                {next && <line className={s.bridgeConnector} x1={x + barW} x2={x + slot} y1={y(bar.to)} y2={y(bar.to)} />}
-                <text className={s.bridgeValue} x={x + barW / 2} y={labelY} textAnchor="middle">{money(bar.value, Math.abs(bar.value) >= 1000 ? 0 : 2)}</text>
+                {next && <line className={s.bridgeConnector} x1={x} x2={xOf(index + 1) + barW} y1={y(bar.to)} y2={y(bar.to)} />}
+                <text className={s.bridgeValue} x={x + barW / 2} y={labelY} textAnchor="middle" direction="ltr">{plain(bar.value, Math.abs(bar.value) >= 1000 ? 0 : 2)}</text>
                 <text className={s.bridgeLabel} x={x + barW / 2} y={H - 14} textAnchor="middle">{bar.label}</text>
               </g>
             );
           })}
         </svg>
         <ul className={s.legend}>
-          <li><span className={s.swatch} style={{ background: "var(--pl-total)" }} />Total</li>
-          <li><span className={s.swatch} style={{ background: "var(--pl-up)" }} />Adds to profit</li>
-          <li><span className={s.swatch} style={{ background: "var(--pl-down)" }} />Takes away</li>
+          <li><span className={s.swatch} style={{ background: "var(--pl-total)" }} />جمع</li>
+          <li><span className={s.swatch} style={{ background: "var(--pl-up)" }} />سود را بیشتر می‌کند</li>
+          <li><span className={s.swatch} style={{ background: "var(--pl-down)" }} />سود را کمتر می‌کند</li>
         </ul>
       </figure>
     </section>
@@ -278,32 +285,32 @@ function ProfitBridge({ st }: { st: ProfitStatement }) {
 function Directions({ st }: { st: ProfitStatement }) {
   const { sell, buy } = st.income.byDirection;
   const rows = [
-    { key: "sell", title: "Customers paying Toman", sub: "We pay out AUD", side: sell },
-    { key: "buy", title: "Customers paying AUD", sub: "We pay out Toman", side: buy },
+    { key: "sell", title: "مشتری‌هایی که تومان می‌دهند", sub: "ما دلار پرداخت می‌کنیم", side: sell },
+    { key: "buy", title: "مشتری‌هایی که دلار می‌دهند", sub: "ما تومان پرداخت می‌کنیم", side: buy },
   ];
   return (
     <section className={s.card} aria-labelledby="direction-title">
       <div className={s.cardHead}>
-        <h3 id="direction-title">Revenue by direction</h3>
-        <p>AUD</p>
+        <h3 id="direction-title">درآمد به تفکیک جهت معامله</h3>
+        <p>دلار</p>
       </div>
       <div className={s.directions}>
         {rows.map(({ key, title, sub, side }) => (
           <div key={key} className={s.direction}>
             <h4>{title}<small>{sub}</small></h4>
-            <strong><Aud value={side.revenueAUD} /><span className={s.unit}>AUD</span></strong>
+            <strong><Aud value={side.revenueAUD} /><span className={s.unit}>دلار</span></strong>
             <dl>
-              <div><dt>Transactions</dt><dd>{side.count.toLocaleString("en-AU")}</dd></div>
-              <div><dt>AUD exchanged</dt><dd>{whole(side.volumeAUD)}</dd></div>
-              <div><dt>Margin</dt><dd><Aud value={side.marginAUD} /></dd></div>
-              <div><dt>Average spread</dt><dd>{side.volumeAUD > 0 ? pct(side.marginAUD / side.volumeAUD * 100) : "—"}</dd></div>
+              <div><dt>معامله</dt><dd>{count(side.count)}</dd></div>
+              <div><dt>حجم مبادله (دلار)</dt><dd>{whole(side.volumeAUD)}</dd></div>
+              <div><dt>سود اختلاف نرخ</dt><dd><Aud value={side.marginAUD} /></dd></div>
+              <div><dt>میانگین اختلاف نرخ</dt><dd>{side.volumeAUD > 0 ? pct(side.marginAUD / side.volumeAUD * 100) : "—"}</dd></div>
             </dl>
           </div>
         ))}
       </div>
       <p className={s.note}>
-        Each transaction is measured against the buy rate of its day, the same rate our Toman is valued at. So AUD we buy earns
-        mainly the fee, and the spread is earned when we sell AUD. A negative margin means the customer got a better rate than the AUD cost us.
+        هر معامله با نرخ خرید همان روز سنجیده می‌شود؛ همان نرخی که تومان‌های ما با آن ارزش‌گذاری می‌شوند. برای همین درآمد خرید دلار بیشتر
+        همان کارمزد است و اختلاف نرخ در فروش دلار به دست می‌آید. اختلاف نرخ منفی یعنی مشتری نرخی بهتر از بهای تمام‌شدهٔ دلار برای ما گرفته است.
       </p>
     </section>
   );
@@ -318,18 +325,18 @@ function Position({ st }: { st: ProfitStatement }) {
   return (
     <section className={s.card} aria-labelledby="position-title">
       <div className={s.cardHead}>
-        <h3 id="position-title">Currency position</h3>
-        <p>End of period</p>
+        <h3 id="position-title">وضعیت ارزی</h3>
+        <p>پایان دوره</p>
       </div>
       <dl className={s.position}>
-        <div><dt>Toman held</dt><dd>{whole(held)}</dd><small>Worth {money(held / st.closingRate)} AUD at {whole(st.closingRate)}</small></div>
-        <div><dt>If the buy rate rises by 1,000</dt><dd><Aud value={sensitivity} signed /><span className={s.unit}>AUD</span></dd><small>Change in profit from the Toman side</small></div>
-        <div><dt>Revaluation on Toman held at the start</dt><dd><Aud value={revaluation.opening} signed /></dd><small>{whole(revaluation.openingToman)} Toman{opening ? `, rate ${opening} to ${whole(st.closingRate)}` : ""}</small></div>
-        <div><dt>Revaluation on Toman moved in the period</dt><dd><Aud value={revaluation.movements + revaluation.other} signed /></dd><small>From each day&apos;s rate to the closing rate{Math.abs(revaluation.other) >= 0.5 ? `, incl. ${money(revaluation.other)} on bills and loans` : ""}</small></div>
+        <div><dt>تومان در دست</dt><dd>{whole(held)}</dd><small>معادل {money(held / st.closingRate)} دلار با نرخ {whole(st.closingRate)}</small></div>
+        <div><dt>اگر نرخ خرید ۱٬۰۰۰ تومان افزایش یابد</dt><dd><Aud value={sensitivity} signed /><span className={s.unit}>دلار</span></dd><small>تغییر سود از سمت تومان‌ها</small></div>
+        <div><dt>اثر نرخ روی تومانِ ابتدای دوره</dt><dd><Aud value={revaluation.opening} signed /></dd><small>{whole(revaluation.openingToman)} تومان{opening ? `؛ نرخ از ${opening} به ${whole(st.closingRate)}` : ""}</small></div>
+        <div><dt>اثر نرخ روی تومان‌های جابه‌جاشده در دوره</dt><dd><Aud value={revaluation.movements + revaluation.other} signed /></dd><small>از نرخ روز هر دریافت و پرداخت تا نرخ پایان دوره{Math.abs(revaluation.other) >= 0.5 ? `؛ شامل ${money(revaluation.other)} برای هزینه‌ها و وام‌ها` : ""}</small></div>
       </dl>
       <p className={s.note}>
-        Closing rate {whole(st.closingRate)} ({RATE_SOURCE[st.rateSources.closing]}){opening ? `, opening rate ${opening}` : ""}.
-        {" "}AUD balances never revalue, because profit is measured in AUD.
+        نرخ پایان دوره {whole(st.closingRate)} ({RATE_SOURCE[st.rateSources.closing]}){opening ? `، نرخ ابتدای دوره ${opening}` : ""}.
+        {" "}مانده‌های دلاری با تغییر نرخ عوض نمی‌شوند، چون سود به دلار سنجیده می‌شود.
       </p>
     </section>
   );
@@ -343,23 +350,23 @@ function TransactionRows({ rows, ledger }: { rows: TransactionRevenue[]; ledger?
       <table className={s.table}>
         <thead>
           <tr>
-            <th scope="col">Customer</th><th scope="col">Direction</th><th scope="col">AUD</th><th scope="col">Customer rate</th>
-            <th scope="col">Our rate</th><th scope="col">Margin</th><th scope="col">Fee</th><th scope="col">Revenue</th>
-            {ledger && <th scope="col"><span className={s.srOnly}>Ledger</span></th>}
+            <th scope="col">مشتری</th><th scope="col">جهت</th><th scope="col">دلار</th><th scope="col">نرخ مشتری</th>
+            <th scope="col">نرخ ما</th><th scope="col">اختلاف نرخ</th><th scope="col">کارمزد</th><th scope="col">درآمد</th>
+            {ledger && <th scope="col"><span className={s.srOnly}>لجر</span></th>}
           </tr>
         </thead>
         <tbody>
           {rows.map(row => (
             <tr key={row.id}>
-              <th scope="row"><span className={s.who}><bdi>{row.sender ?? "—"}</bdi><span>{row.date}</span></span></th>
-              <td><span className={s.badge}>{row.direction === "sell_aud" ? "Toman → AUD" : "AUD → Toman"}</span></td>
+              <th scope="row"><span className={s.who}><bdi>{row.sender ?? "—"}</bdi><span>{row.dateJalali || row.date}</span></span></th>
+              <td><span className={s.badge}>{row.direction === "sell_aud" ? "تومان به دلار" : "دلار به تومان"}</span></td>
               <td>{money(row.aud)}</td>
               <td>{whole(row.customerRate)}</td>
               <td className={s.dim}>{whole(row.referenceRate)}</td>
               <td><Aud value={row.marginAUD} /></td>
               <td><Aud value={row.feeAUD} /></td>
               <td><strong><Aud value={row.revenueAUD} /></strong></td>
-              {ledger && <td><Link href={`/admin/ledger?start=${row.date}&end=${row.date}`} prefetch={false} className={s.link}>Ledger</Link></td>}
+              {ledger && <td><Link href={`/admin/ledger?start=${row.date}&end=${row.date}`} prefetch={false} className={s.link}>لجر</Link></td>}
             </tr>
           ))}
         </tbody>
@@ -377,22 +384,22 @@ function Transactions({ st }: { st: ProfitStatement }) {
   return (
     <section className={s.card} aria-labelledby="tx-title">
       <div className={s.cardHead}>
-        <h3 id="tx-title">{all.length > TOP_TRANSACTIONS ? "Top transactions by revenue" : "Transactions"}</h3>
-        <p>{all.length.toLocaleString("en-AU")} in this period</p>
+        <h3 id="tx-title">{all.length > TOP_TRANSACTIONS ? "پردرآمدترین معامله‌ها" : "معامله‌ها"}</h3>
+        <p>{count(all.length)} معامله در این دوره</p>
       </div>
       <TransactionRows rows={top} ledger />
       {below.length > 0 && (
         <details>
           <summary>
-            <span className={`${s.badge} ${s.badgeLoss}`}>{below.length} below our cost</span>{" "}
-            Transactions where the customer got a better rate than the AUD cost us: {money(belowTotal)} AUD
+            <span className={`${s.badge} ${s.badgeLoss}`}>{count(below.length)} معامله زیر بهای ما</span>{" "}
+            معامله‌هایی که مشتری نرخی بهتر از بهای دلار برای ما گرفت: {money(belowTotal)} دلار
           </summary>
           <TransactionRows rows={below} ledger />
         </details>
       )}
       {all.length > TOP_TRANSACTIONS && (
         <details>
-          <summary>All {all.length.toLocaleString("en-AU")} transactions</summary>
+          <summary>همهٔ {count(all.length)} معامله</summary>
           <TransactionRows rows={all} ledger />
         </details>
       )}
@@ -418,34 +425,34 @@ function NetAssets({ st }: { st: ProfitStatement }) {
   return (
     <section className={s.card} aria-labelledby="assets-title">
       <div className={s.cardHead}>
-        <h3 id="assets-title">{isAll ? "Net assets now" : "Net assets at the end of the period"}</h3>
-        <p>AUD at {whole(st.closingRate)}</p>
+        <h3 id="assets-title">{isAll ? "خالص دارایی الان" : "خالص دارایی پایان دوره"}</h3>
+        <p>دلار، با نرخ {whole(st.closingRate)}</p>
       </div>
       <div className={s.tableWrap}>
         <table className={s.table}>
           <tbody>
-            <Money label="AUD bank accounts" value={balances.audBanks.aud} />
-            <Money label="Toman bank accounts" hint={`${whole(balances.irtBanks.irt)} Toman`} value={balances.irtBanks.aud} />
-            {show(balances.transit.aud) && <Money label="Money in transit" hint="Direct settlements not finished yet" value={balances.transit.aud} />}
-            {show(balances.customers.aud) && <Money label="Customer balances" value={balances.customers.aud} />}
-            {show(balances.ownerLoan.aud) && <Money label="Owner loans" value={balances.ownerLoan.aud} />}
-            {show(balances.unpaid.aud) && <Money label="Unpaid bills and fees" value={balances.unpaid.aud} />}
-            <Money label="Net assets" value={owner.closingNetAssets.aud} kind="total" />
+            <Money label="حساب‌های دلاری" value={balances.audBanks.aud} />
+            <Money label="حساب‌های تومانی" hint={`${whole(balances.irtBanks.irt)} تومان`} value={balances.irtBanks.aud} />
+            {show(balances.transit.aud) && <Money label="پول در راه" hint="تسویه‌های مستقیمی که هنوز تمام نشده‌اند" value={balances.transit.aud} />}
+            {show(balances.customers.aud) && <Money label="مانده حساب مشتری‌ها" value={balances.customers.aud} />}
+            {show(balances.ownerLoan.aud) && <Money label="وام مالک" value={balances.ownerLoan.aud} />}
+            {show(balances.unpaid.aud) && <Money label="هزینه و کارمزد پرداخت‌نشده" value={balances.unpaid.aud} />}
+            <Money label="خالص دارایی" value={owner.closingNetAssets.aud} kind="total" />
           </tbody>
         </table>
       </div>
       <div className={s.tableWrap}>
         <table className={s.table}>
           <tbody>
-            {!isAll && <Money label="Net assets at the start" value={owner.openingNetAssets.aud} />}
-            <Money label="Net profit" value={st.net.aud} />
-            {show(owner.contributed.aud) && <Money label="Owner capital added" value={owner.contributed.aud} />}
-            {show(owner.withdrawn.aud) && <Money label="Owner withdrawals" hint="Not an expense; they reduce what is kept" value={-owner.withdrawn.aud} />}
-            <Money label={isAll ? "Net assets now" : "Net assets at the end"} value={owner.closingNetAssets.aud} kind="subtotal" />
+            {!isAll && <Money label="خالص دارایی ابتدای دوره" value={owner.openingNetAssets.aud} />}
+            <Money label="سود خالص" value={st.net.aud} />
+            {show(owner.contributed.aud) && <Money label="آورده مالک" value={owner.contributed.aud} />}
+            {show(owner.withdrawn.aud) && <Money label="برداشت مالک" hint="هزینه نیست؛ فقط مانده را کم می‌کند" value={-owner.withdrawn.aud} />}
+            <Money label={isAll ? "خالص دارایی الان" : "خالص دارایی پایان دوره"} value={owner.closingNetAssets.aud} kind="subtotal" />
           </tbody>
         </table>
       </div>
-      <p className={s.note}>AUD free to sell: {money(balances.freeAUD)} AUD.</p>
+      <p className={s.note}>دلار آزاد برای فروش: {money(balances.freeAUD)} دلار.</p>
     </section>
   );
 }
@@ -456,12 +463,12 @@ function Expenses({ st }: { st: ProfitStatement }) {
   return (
     <section className={s.card} aria-labelledby="expense-trend-title">
       <div className={s.cardHead}>
-        <h3 id="expense-trend-title">Costs by month</h3>
-        <p>Expenses and bank transfer fees, AUD</p>
+        <h3 id="expense-trend-title">هزینه‌ها به تفکیک ماه</h3>
+        <p>هزینه‌ها و کارمزد بانکی انتقال، به دلار</p>
       </div>
       <div className={s.tableWrap}>
         <table className={s.table}>
-          <thead><tr><th scope="col">Month</th><th scope="col">AUD</th><th scope="col">Toman paid</th></tr></thead>
+          <thead><tr><th scope="col">ماه</th><th scope="col">دلار</th><th scope="col">تومان پرداخت‌شده</th></tr></thead>
           <tbody>
             {months.map(item => (
               <tr key={item.month}>
@@ -481,7 +488,7 @@ function Expenses({ st }: { st: ProfitStatement }) {
 
 export default function ProfitabilitySection({ statement: st, trend }: { statement?: ProfitStatement | null; trend?: ProfitTrendPoint[] }) {
   if (!st) {
-    return <p className={s.empty}>The profit statement needs a valid buy rate and the owner capital rate. Check Treasury › Alerts.</p>;
+    return <p className={s.empty}>برای ساختن صورت سود، نرخ خرید معتبر و نرخ ثبت آورده مالک لازم است. بخش هشدارهای خزانه را بررسی کنید.</p>;
   }
   const { checks } = st;
   const agrees = Math.abs(checks.balancesDifferenceAUD) < AGREEMENT_TOLERANCE_AUD && Math.abs(checks.stockDifferenceAUD) < AGREEMENT_TOLERANCE_AUD
@@ -492,7 +499,7 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
     <div className={s.page}>
       <div className={s.periodBar}>
         <ProfitPeriodPicker period={st.period} months={st.months} from={st.from} to={st.to} />
-        <span className={s.ratesNote}>Valued at <strong>{whole(st.closingRate)}</strong> Toman per AUD</span>
+        <span className={s.ratesNote}>ارزش‌گذاری با نرخ <strong>{whole(st.closingRate)}</strong> تومان برای هر دلار</span>
       </div>
 
       <SuspectTrades trades={st.suspectTrades ?? []} />
@@ -513,11 +520,11 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
         <div className={s.alert} role="alert">
           <CircleAlert size={18} aria-hidden="true" />
           <p>
-            The numbers on this page do not agree:
-            {Math.abs(checks.balancesDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> the accounts differ from net assets by {money(checks.balancesDifferenceAUD)} AUD.</>}
-            {Math.abs(checks.stockDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> AUD stock differs from the AUD accounts by {money(checks.stockDifferenceAUD)} AUD.</>}
-            {Math.abs(checks.splitDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> the statement lines differ from net profit by {money(checks.splitDifferenceAUD)} AUD.</>}
-            {" "}Check the ledger rows before relying on them.
+            عددهای این صفحه با هم نمی‌خوانند:
+            {Math.abs(checks.balancesDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> جمع حساب‌ها با خالص دارایی {money(checks.balancesDifferenceAUD)} دلار اختلاف دارد.</>}
+            {Math.abs(checks.stockDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> موجودی دلار با حساب‌های دلاری {money(checks.stockDifferenceAUD)} دلار اختلاف دارد.</>}
+            {Math.abs(checks.splitDifferenceAUD) >= AGREEMENT_TOLERANCE_AUD && <> جمع سطرهای صورت سود با سود خالص {money(checks.splitDifferenceAUD)} دلار اختلاف دارد.</>}
+            {" "}پیش از تکیه بر این عددها، سطرهای لجر را بررسی کنید.
           </p>
         </div>
       )}
@@ -535,10 +542,10 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
 
       {st.adjustmentRows.length > 0 && (
         <details className={s.card}>
-          <summary>Balance corrections in this period ({st.adjustmentRows.length})</summary>
+          <summary>سطرهای اصلاحی این دوره ({count(st.adjustmentRows.length)})</summary>
           <div className={s.tableWrap}>
             <table className={s.table}>
-              <thead><tr><th scope="col">Date and note</th><th scope="col">AUD</th><th scope="col">Toman</th></tr></thead>
+              <thead><tr><th scope="col">تاریخ و توضیح</th><th scope="col">دلار</th><th scope="col">تومان</th></tr></thead>
               <tbody>
                 {st.adjustmentRows.map(row => (
                   <tr key={row.id}>
@@ -550,11 +557,11 @@ export default function ProfitabilitySection({ statement: st, trend }: { stateme
               </tbody>
             </table>
           </div>
-          <Link href={ledgerHref} prefetch={false} className={s.link}>Open in the ledger</Link>
+          <Link href={ledgerHref} prefetch={false} className={s.link}>مشاهده در لجر</Link>
         </details>
       )}
 
-      {agrees && <p className={s.agreement}><CheckCircle2 size={15} aria-hidden="true" />The accounts add up to net assets, and AUD stock matches the AUD accounts.</p>}
+      {agrees && <p className={s.agreement}><CheckCircle2 size={15} aria-hidden="true" />جمع حساب‌ها با خالص دارایی و موجودی دلار با حساب‌های دلاری می‌خواند.</p>}
     </div>
   );
 }

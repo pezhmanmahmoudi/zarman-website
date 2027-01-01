@@ -121,7 +121,7 @@ type ProfitStatementInput = {
   referenceRate?: (date: string) => number;
 };
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTHS_FA = ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"];
 const EXPENSE_TREND_MONTHS = 6;
 
 function shiftMonth(month: string, by: number): string {
@@ -131,7 +131,7 @@ function shiftMonth(month: string, by: number): string {
 
 function monthLabel(month: string): string {
   const [year, index] = month.split("-").map(Number);
-  return `${MONTHS[index - 1]} ${year}`;
+  return `${MONTHS_FA[index - 1]} ${year}`;
 }
 
 export function firstActivityDate(ledgerRows: LedgerRowInput[], expenses: ExpenseRowInput[], ownerLoans: OwnerLoanRowInput[]): string | null {
@@ -251,12 +251,12 @@ export function dateRangePeriod(start?: string | null, end?: string | null): Pro
 }
 
 function rangeLabel(range: ProfitPeriodRange): string {
-  if (range.period === "all") return "All time";
+  if (range.period === "all") return "کل دوره";
   if (/^\d{4}-\d{2}$/.test(range.period)) return monthLabel(range.period);
   const month = range.from?.slice(0, 7);
   if (month && range.from === `${month}-01` && range.to === monthEnd(month)) return monthLabel(month);
-  if (range.from && range.to !== "9999-12-31") return `${range.from} to ${range.to}`;
-  return range.from ? `From ${range.from}` : `Until ${range.to}`;
+  if (range.from && range.to !== "9999-12-31") return `${range.from} تا ${range.to}`;
+  return range.from ? `از ${range.from}` : `تا ${range.to}`;
 }
 
 /** A month outside the recorded history falls back to the whole history. */
@@ -399,7 +399,7 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
       .sort((a, b) => b.date_gregorian.localeCompare(a.date_gregorian))
       .map(r => ({
         id: r.id,
-        date: r.date_gregorian,
+        date: r.date_jalali || r.date_gregorian,
         account: (accountById.get(r.receiver_account_id ?? "") ?? accountById.get(r.payer_account_id ?? ""))?.name ?? "—",
         aud: signedLeg(r, "AUD", Number(r.amount_aud)),
         irt: signedLeg(r, "IRT", Number(r.amount_toman)),

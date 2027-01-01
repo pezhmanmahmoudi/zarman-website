@@ -61,7 +61,7 @@ async function readPostedBuyRates(db: ReturnType<typeof makeServiceRoleClient>, 
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await db.from("rates_history").select("date, buy_aud").lte("date", today)
       .order("date", { ascending: true }).range(from, from + PAGE - 1);
-    if (error) throw new Error("The posted buy rates could not be read, so the profit statement was not built.");
+    if (error) throw new Error("نرخ‌های ثبت‌شدهٔ خرید خوانده نشد؛ صورت سود محاسبه نشد.");
     const page = (data ?? []) as { date: string; buy_aud: number | string | null }[];
     for (const row of page) {
       const rate = Number(row.buy_aud ?? 0);
@@ -552,24 +552,24 @@ async function loadTreasuryData(
 export async function closeProfitMonth(payload: { month: string; rate: number; note?: string }): Promise<{ success: true } | { error: string }> {
   const admin = await requireAdmin();
   const month = String(payload.month ?? "");
-  if (!isProfitMonth(month)) return { error: "That month is not valid." };
+  if (!isProfitMonth(month)) return { error: "ماه نامعتبر است." };
   const rate = Number(payload.rate);
-  if (!Number.isFinite(rate) || rate <= 0) return { error: "The month-end rate must be a positive number." };
+  if (!Number.isFinite(rate) || rate <= 0) return { error: "نرخ پایان ماه باید عددی مثبت باشد." };
   const note = String(payload.note ?? "").trim() || null;
-  if (note && note.length > 500) return { error: "The note can be at most 500 characters." };
-  if (!canCloseMonth(month, sydneyToday())) return { error: "Only a month that has ended can be closed." };
+  if (note && note.length > 500) return { error: "یادداشت حداکثر ۵۰۰ نویسه است." };
+  if (!canCloseMonth(month, sydneyToday())) return { error: "فقط ماهی را که تمام شده می‌توان بست." };
 
   const db = makeServiceRoleClient();
   const closingDate = monthEnd(month);
   const data = await loadTreasuryData(db, { profitPeriod: month }, { date: closingDate, rate });
   const statement = data.profitStatement;
-  if (!statement || statement.period !== month) return { error: "The profit statement for this month could not be built, so the month was not closed." };
-  if (statement.monthClose?.status === "closed") return { error: "This month is already closed." };
+  if (!statement || statement.period !== month) return { error: "صورت سود این ماه ساخته نشد؛ ماه بسته نشد." };
+  if (statement.monthClose?.status === "closed") return { error: "این ماه قبلاً بسته شده است." };
   if (statement.monthClose?.status === "unavailable") {
-    return { error: "The month-close table does not exist in the database yet. Run its migration file first." };
+    return { error: "جدول بستن ماه هنوز در پایگاه داده ساخته نشده است. اول فایل مهاجرت مربوط را اجرا کنید." };
   }
   if (statement.monthClose?.status === "open" && statement.monthClose.closeFirst) {
-    return { error: `Months close in order. Close ${statement.monthClose.closeFirst.label} first.` };
+    return { error: `ماه‌ها به ترتیب بسته می‌شوند؛ اول ${statement.monthClose.closeFirst.label} را ببندید.` };
   }
   const suggestion = statement.monthClose?.status === "open" && statement.monthClose.suggestedRate > 0 ? statement.monthClose : null;
 
@@ -587,7 +587,7 @@ export async function closeProfitMonth(payload: { month: string; rate: number; n
     closed_by_email: admin.email ?? null,
   };
   const { error } = await db.from("profit_month_closes").insert(row);
-  if (error) return { error: error.code === "23505" ? "This month is already closed." : error.message };
+  if (error) return { error: error.code === "23505" ? "این ماه قبلاً بسته شده است." : error.message };
 
   await writeAuditLog({
     actorId: admin.id,
@@ -604,15 +604,15 @@ export async function closeProfitMonth(payload: { month: string; rate: number; n
 /** Reopens a closed month: its last day goes back to being valued from that day's purchases. */
 export async function reopenProfitMonth(month: string): Promise<{ success: true } | { error: string }> {
   const admin = await requireAdmin();
-  if (!isProfitMonth(String(month ?? ""))) return { error: "That month is not valid." };
+  if (!isProfitMonth(String(month ?? ""))) return { error: "ماه نامعتبر است." };
 
   const db = makeServiceRoleClient();
   const { data: before, error: readError } = await db.from("profit_month_closes").select("*").eq("month", month).maybeSingle();
   if (readError) return { error: readError.message };
-  if (!before) return { error: "This month is not closed." };
+  if (!before) return { error: "این ماه بسته نشده است." };
   const { closes } = await readMonthCloses(db);
   const { reopenFirst } = monthCloseOrder(month, closes.map(item => item.month), null, sydneyToday());
-  if (reopenFirst) return { error: `Months reopen from the latest back. Reopen ${reopenFirst.label} first.` };
+  if (reopenFirst) return { error: `ماه‌ها از آخر به اول باز می‌شوند؛ اول ${reopenFirst.label} را باز کنید.` };
   const { error } = await db.from("profit_month_closes").delete().eq("month", month);
   if (error) return { error: error.message };
 

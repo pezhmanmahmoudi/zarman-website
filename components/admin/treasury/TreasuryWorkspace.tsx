@@ -24,7 +24,7 @@ import s from "@/styles/admin/TreasuryWorkspace.module.css";
 import treasuryStyles from "@/styles/admin/Treasury.module.css";
 
 /** Views written in English; the others are still Persian, right to left. */
-const ENGLISH_VIEWS = new Set<TreasuryView>(["overview", "alerts", "profitability"]);
+const ENGLISH_VIEWS = new Set<TreasuryView>(["overview", "alerts"]);
 const GROUP_ICONS = { overview: LayoutDashboard, accounts: Landmark, expenses: ReceiptText, capital: BriefcaseBusiness, insights: BarChart3, settings: Settings2 };
 
 function TreasuryOverview({ data }: { data: TreasuryPageData }) {
