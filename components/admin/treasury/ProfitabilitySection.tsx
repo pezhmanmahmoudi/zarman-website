@@ -214,6 +214,8 @@ function IncomeStatement({ st }: { st: ProfitStatement }) {
 // ── Bridge (waterfall) ─────────────────────────────────────────────────────
 
 type Step = { label: string; value: number; kind: "up" | "down" | "total" };
+/** The least height, in chart units, a bar of the bridge is drawn with. */
+const MIN_BAR_HEIGHT = 8;
 
 function ProfitBridge({ st }: { st: ProfitStatement }) {
   const i = st.income;
@@ -254,17 +256,21 @@ function ProfitBridge({ st }: { st: ProfitStatement }) {
           <line className={s.bridgeAxis} x1={padX} x2={W - padX} y1={y(0)} y2={y(0)} />
           {bars.map((bar, index) => {
             const x = xOf(index);
-            const yTop = y(Math.max(bar.from, bar.to));
-            const height = Math.max(1.5, Math.abs(y(bar.from) - y(bar.to)));
+            const rises = bar.to >= bar.from;
+            // A small amount next to the revenue bar would be a hairline: it keeps a visible height,
+            // grown from where it starts in the direction it moves, and its label gives the amount.
+            const height = Math.max(MIN_BAR_HEIGHT, Math.abs(y(bar.from) - y(bar.to)));
+            const yTop = rises ? y(bar.from) - height : y(bar.from);
             const next = bars[index + 1];
-            const labelY = bar.to >= bar.from ? yTop - 6 : yTop + height + 13;
+            const labelY = rises ? yTop - 6 : yTop + height + 13;
+            const sign = bar.kind === "total" ? "" : bar.value >= 0 ? "+" : "";
             return (
               <g key={bar.label}>
-                <rect className={s.bridgeBar} x={x} y={yTop} width={barW} height={height} rx={4} fill={colour[bar.kind]}>
+                <rect className={s.bridgeBar} x={x} y={yTop} width={barW} height={height} rx={Math.min(4, height / 4)} fill={colour[bar.kind]}>
                   <title>{`${bar.label}: ${money(bar.value)} دلار`}</title>
                 </rect>
                 {next && <line className={s.bridgeConnector} x1={x} x2={xOf(index + 1) + barW} y1={y(bar.to)} y2={y(bar.to)} />}
-                <text className={s.bridgeValue} x={x + barW / 2} y={labelY} textAnchor="middle" direction="ltr">{plain(bar.value, Math.abs(bar.value) >= 1000 ? 0 : 2)}</text>
+                <text className={s.bridgeValue} x={x + barW / 2} y={labelY} textAnchor="middle" direction="ltr">{sign}{plain(bar.value, Math.abs(bar.value) >= 1000 ? 0 : 2)}</text>
                 <text className={s.bridgeLabel} x={x + barW / 2} y={H - 14} textAnchor="middle">{bar.label}</text>
               </g>
             );
