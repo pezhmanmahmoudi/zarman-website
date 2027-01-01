@@ -23,6 +23,6 @@ export async function ratesSaved(): Promise<Notice | null> {
     return ratesNotice(results, !warning);
   } catch (error) {
     console.error("[social posts] after saving the rates", error);
-    return { tone: "warning", text: "The social posts could not be updated. Open the Social posts tab to check." };
+    return { tone: "warning", text: "The social posts could not be updated. Open the Social tab to check." };
   }
 }

@@ -10,11 +10,11 @@ export function ratesNotice(results: PlaceResult[], storiesFollow = false): Noti
   const having = (...outcomes: PlaceResult["outcome"][]) => results.filter(({ outcome }) => outcomes.includes(outcome));
   const good: string[] = [], bad: string[] = [];
   const held = having("held"), closed = having("closed");
-  if (held.length) bad.push(`Not posted yet. ${held[0].detail} If it is right, post it from the Social posts tab.`);
+  if (held.length) bad.push(`Not posted yet. ${held[0].detail} If it is right, post it from the Social tab.`);
   if (closed.length) bad.push("Nothing posted: both directions are switched off.");
   for (const { place, detail } of having("failed")) bad.push(`${PLACE_NAME[place]} did not take the post: ${detail}`);
   const unclear = having("unconfirmed");
-  if (unclear.length) bad.push(`${names(unclear)} did not confirm the post. Look there, then open the Social posts tab.`);
+  if (unclear.length) bad.push(`${names(unclear)} did not confirm the post. Look there, then open the Social tab.`);
   const sent = having("sent"), updated = having("updated");
   if (sent.length) good.push(`Today's rates are posted on ${names(sent)}.`);
   if (updated.length) good.push(`The new rates are on ${names(updated)}.`);

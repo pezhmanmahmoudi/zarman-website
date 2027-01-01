@@ -7,7 +7,7 @@ import { renderRateImage, renderRateStory, renderSpecialImage, renderSpecialStor
 import { metaConnection } from "@/lib/social-posts/meta";
 import type { PlannedPost } from "@/lib/social-posts/planned";
 import { cancelPlannedPost, listPlannedPosts } from "@/lib/social-posts/planned-store";
-import { ratesKey, rateWarning, specialError, sydneyClock, type DayRates } from "@/lib/social-posts/rules";
+import { ratesKey, rateWarning, specialError, STICKER_HOUR, sydneyClock, type DayRates } from "@/lib/social-posts/rules";
 import { postSpecial, postSticker, syncRates, type ChannelPost, type Place, type PlaceResult, type Result } from "@/lib/social-posts/run";
 import { canPostFromHere, channelDb, channelDeps, dayRates, findPost, postSettings, removePost, setSiteSpecial, siteSpecials, stickersUntil, type SiteSpecials } from "@/lib/social-posts/store";
 import { channelConnection } from "@/lib/social-posts/telegram";
@@ -16,7 +16,7 @@ const PLACES: Place[] = ["telegram", "instagram", "facebook"];
 
 export type Preview = { image: string; caption: string; story: string };
 export type PostState = Pick<ChannelPost, "status" | "message_id" | "updated_at"> & { /** What the post shows is what is saved now. */ current: boolean; error: string | null };
-export type SpecialPost = { special: SpecialRate; at: string; places: { id: string; place: Place; messageId: string | null; status: ChannelPost["status"]; visible: boolean }[] };
+export type SpecialPost = { special: SpecialRate; date: string; at: string; places: { id: string; place: Place; messageId: string | null; status: ChannelPost["status"]; visible: boolean; /** Why it is not there. */ error: string | null }[] };
 export type SocialPostsState = {
   installed: boolean;
   /** Only the live site may post; test copies show previews. */
@@ -26,12 +26,13 @@ export type SocialPostsState = {
   switches: Record<Switch, boolean>;
   stickersUntil: string | null;
   today: string;
+  /** Its hour has come, so a sticker that is not there is late. */
+  stickerDue: boolean;
   sticker: PostState | null;
   rate: Record<Place, PostState | null>;
   rates: DayRates | null;
   ratesKey: string | null;
   warning: string | null;
-  preview: Preview | null;
   specials: SpecialPost[];
   /** What customers get on the website now. */
   site: SiteSpecials;
@@ -72,15 +73,17 @@ async function audit(admin: Awaited<ReturnType<typeof requireAdmin>>, action: st
 
 async function recentSpecials(): Promise<SpecialPost[]> {
   const { data, error } = await channelDb().from("channel_posts").select("id,post_date,place,message_id,status,updated_at,created_at,payload")
-    .eq("kind", "special").neq("status", "pending").order("created_at", { ascending: false }).limit(15);
+    .eq("kind", "special").neq("status", "removed").order("created_at", { ascending: false }).limit(15);
   if (error) throw error;
   const groups = new Map<string, SpecialPost>();
   for (const { id, post_date, place, message_id, status, created_at, payload } of data) {
     const special = payload?.special as SpecialRate | undefined;
     if (!special) continue;
-    const key = `${post_date}/${special.direction}/${special.rate}/${status === "removed"}`;
-    const group: SpecialPost = groups.get(key) ?? { special, at: created_at, places: [] };
-    group.places.push({ id, place, messageId: message_id, status, visible: status === "sent" && visible(place, created_at) });
+    const key = `${post_date}/${special.direction}/${special.rate}`;
+    const group: SpecialPost = groups.get(key) ?? { special, date: post_date, at: created_at, places: [] };
+    // A try that was refused matters only until a later one.
+    if (status === "pending" && group.places.some((post) => post.place === place)) continue;
+    group.places.push({ id, place, messageId: message_id, status, visible: status === "sent" && visible(place, created_at), error: payload.error ?? null });
     groups.set(key, group);
   }
   return [...groups.values()].slice(0, 5).map((group) => ({ ...group, places: group.places.sort((a, b) => PLACES.indexOf(a.place) - PLACES.indexOf(b.place)) }));
@@ -89,7 +92,7 @@ async function recentSpecials(): Promise<SpecialPost[]> {
 export async function getSocialPosts(): Promise<SocialPostsState | { error: string }> {
   await requireAdmin();
   try {
-    const { date } = sydneyClock(new Date());
+    const { date, hour } = sydneyClock(new Date());
     const settings = await postSettings();
     const [rates, telegram, meta, until, sticker, rate, specials, planned, site] = await Promise.all([
       dayRates(date), channelConnection(), metaConnection(), stickersUntil(),
@@ -101,10 +104,9 @@ export async function getSocialPosts(): Promise<SocialPostsState | { error: stri
     return {
       installed: settings.installed, live: canPostFromHere(), telegram, meta,
       switches: { sticker: settings.sticker_enabled, rates: settings.rates_enabled, stories: settings.stories_enabled },
-      stickersUntil: until, today: date, sticker: postState(sticker),
+      stickersUntil: until, today: date, stickerDue: hour >= STICKER_HOUR, sticker: postState(sticker),
       rate: { telegram: postState(rate[0], key), instagram: postState(rate[1], key), facebook: postState(rate[2], key) }, rates,
       ratesKey: key, warning: rates && rateWarning(rates),
-      preview: rates && await preview(renderRateImage(rates), renderRateStory(rates, date), rateCaption(rates)),
       specials, planned, site,
     };
   } catch (error) { return failure(error); }
@@ -158,6 +160,15 @@ export async function postStickerNow(input: { retry?: boolean } = {}): Promise<R
   } catch (error) { return failure(error); }
 }
 
+/** Today's rates as they look in the channel and in the stories. */
+export async function previewRates(): Promise<Preview | { error: string }> {
+  await requireAdmin();
+  try {
+    const { date } = sydneyClock(new Date()), rates = await dayRates(date);
+    return rates ? await preview(renderRateImage(rates), renderRateStory(rates, date), rateCaption(rates)) : { error: "No rates have been saved today yet." };
+  } catch (error) { return failure(error); }
+}
+
 export async function previewSpecial(direction: ChannelDirection, rate: number): Promise<Preview | { error: string }> {
   await requireAdmin();
   try {
@@ -185,6 +196,23 @@ export async function announceSpecial(direction: ChannelDirection, rate: number)
   } catch (error) { return failure(error); }
 }
 
+/** Posts a special rate again where it was refused, or where it was never confirmed and an admin has looked and says it is not there. */
+export async function resendSpecial(ids: string[]): Promise<PlaceResult[] | { error: string }> {
+  const admin = await requireAdmin();
+  try {
+    const { data, error } = await channelDb().from("channel_posts").select("id,place,status,payload,updated_at").in("id", ids.slice(0, 3)).eq("kind", "special").in("status", ["sending", "pending"]);
+    if (error) throw error;
+    const posts = data as Pick<ChannelPost, "id" | "place" | "status" | "payload" | "updated_at">[], special = posts[0]?.payload.special;
+    if (!special) return { error: "Nothing is waiting for an answer any more." };
+    if (posts.some(({ status, updated_at }) => status === "sending" && Date.now() - new Date(updated_at).getTime() < STUCK_AFTER_MS)) throw new Error("Still waiting for an answer. Try again in two minutes.");
+    if ((await siteSpecials())[special.direction] !== special.rate) return { error: "This special rate has ended on the website, so it was not posted again." };
+    for (const { id, place, status, payload } of posts) if (status === "sending") await channelDeps(place).update(id, { status: "pending", payload });
+    const results = await inEach(posts.map(({ place }) => place), (place) => postSpecial(channelDeps(place), special.direction, special.rate));
+    await audit(admin, "SOCIAL_SPECIAL_POSTED", { results, again: true, ...special });
+    return results;
+  } catch (error) { return failure(error); }
+}
+
 /** Ends a special rate on the website only; the posts about it stay. */
 export async function endSiteSpecial(direction: ChannelDirection): Promise<{ error?: string }> {
   const admin = await requireAdmin();
@@ -196,8 +224,8 @@ export async function endSiteSpecial(direction: ChannelDirection): Promise<{ err
   } catch (error) { return failure(error); }
 }
 
-/** Takes a special rate that has ended down everywhere it still shows, the website first. */
-export async function removeSpecial(ids: string[]): Promise<{ error?: string }> {
+/** Takes the posts about a special rate down everywhere they still show. `end`: the special rate itself ends too, on the website first. */
+export async function removeSpecial(ids: string[], end = false): Promise<{ error?: string }> {
   const admin = await requireAdmin();
   try {
     if (!canPostFromHere()) throw new Error("Only the live site can delete posts.");
@@ -205,7 +233,7 @@ export async function removeSpecial(ids: string[]): Promise<{ error?: string }> 
     if (error) throw error;
     const problems: string[] = [];
     const special = data[0]?.payload?.special as SpecialRate | undefined;
-    if (special && (await siteSpecials())[special.direction] === special.rate) await setSiteSpecial(special.direction, null);
+    if (end && special && (await siteSpecials())[special.direction] === special.rate) await setSiteSpecial(special.direction, null);
     for (const { id, place, message_id, created_at } of data as { id: string; place: Place; message_id: string; created_at: string }[]) {
       try {
         if (visible(place, created_at)) await removePost(place, message_id);

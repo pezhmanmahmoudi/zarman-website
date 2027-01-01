@@ -1267,7 +1267,7 @@ export async function updateSystemSettings(payload: any) {
   }).catch(() => {});
 
   // The day's rates on Telegram, Instagram and Facebook follow the saved ones (the switches in
-  // Settings > Social posts decide whether they may). Stories take a while, so they run afterwards.
+  // Settings > Social decide whether they may). Stories take a while, so they run afterwards.
   if (patch.buy_aud === undefined && patch.sell_aud === undefined) return { success: true };
   const { ratesSaved } = await import("@/lib/social-posts/saved");
   return { success: true, posts: await ratesSaved() };

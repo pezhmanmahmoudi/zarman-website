@@ -15,7 +15,6 @@ export function specialCaption({ direction, rate, daily }: SpecialRate) {
     "🔥 قیمت ویژهٔ دلار استرالیا", "",
     line(DIRECTION_LABEL[direction], `<b>${toFa(rate)} تومان</b>`),
     line("قیمت روز", `<s>${toFa(daily)}</s> تومان`), "",
-    "💬 برای استفاده از این قیمت، در سایت درخواست ثبت کنید یا به پشتیبانی پیام بدهید.", "",
     "🌐 Zarman.com.au",
   ].join("\n");
 }
