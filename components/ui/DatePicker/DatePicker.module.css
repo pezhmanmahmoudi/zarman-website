@@ -19,9 +19,9 @@
   padding-right: 2.5rem;
   box-sizing: border-box;
   font-size: var(--select-font-size, 0.875rem);
-  border: 1px solid var(--border-med);
+  border: 1px solid var(--field-border, var(--border-med));
   border-radius: var(--control-radius, 0.5rem);
-  background-color: var(--bg-card);
+  background-color: var(--field-bg, var(--bg-card));
   color: var(--text-main);
   cursor: pointer;
   transition: border-color 0.15s, box-shadow 0.15s;
@@ -29,9 +29,14 @@
   direction: ltr;
 }
 
+/* --field-* tokens come from the admin theme; elsewhere the fallbacks keep the old look. */
+.input:hover:not(:disabled, :focus, .inputActive) {
+  border-color: var(--field-border-hover, var(--border-med));
+}
+
 .input:focus, .inputActive {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb, 79, 70, 229), 0.15);
+  border-color: var(--field-border-focus, var(--accent));
+  box-shadow: var(--field-ring, 0 0 0 3px rgba(var(--accent-rgb, 79, 70, 229), 0.15));
   outline: none;
 }
 

@@ -4,6 +4,8 @@ export type ExchangeRates = {
   base: number | null;
   loyalty: number | null;
   applied: number | null;
+  /** The day's special rate, when it was used instead of the customer's own rate. */
+  special?: number | null;
   original?: boolean;
 };
 
@@ -14,6 +16,8 @@ const positiveRate = (value: number | undefined) =>
 export function quoteExchangeRates(quote: QuoteSnapshot): ExchangeRates {
   const base = positiveRate(quote.base_rate);
   const applied = positiveRate(quote.applied_rate);
+  const special = positiveRate(quote.special_rate);
+  if (special !== null) return { base, loyalty: null, applied, special, original: quote.admin_adjusted };
   const discount = quote.loyalty_rate_discount;
   const direction = quote.customer_request_type === "buy_aud" ? -1 : quote.customer_request_type === "sell_aud" ? 1 : null;
   let loyalty: number | null = null;

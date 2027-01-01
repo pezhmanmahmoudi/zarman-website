@@ -11,6 +11,7 @@ import cardStyles from "@/styles/admin/AdminCards.module.css";
 import { updateSystemSettings } from "@/app/actions/admin.actions";
 import { PromoCodeManager } from "@/components/admin/PromoCodeManager";
 import { useAdminRefresh } from "@/components/admin/ui/useAdminRefresh";
+import type { Notice } from "@/lib/social-posts/messages";
 import type { PromoCode } from "@/app/[locale]/dashboard/dashboard.types";
 
 // 🌟 اصلاح Type برای هماهنگی ۱۰۰ درصدی با ستون‌های دیتابیس
@@ -57,6 +58,7 @@ export function SystemSettingsForm({
   const refreshAdmin = useAdminRefresh();
   const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">("idle");
   const [saveError, setSaveError] = useState("");
+  const [posts, setPosts] = useState<Notice | null>(null);
 
   const handleSave = () => {
     const parsedBuy = buyRate.trim() ? parseFloat(buyRate) : null;
@@ -86,6 +88,7 @@ export function SystemSettingsForm({
     }
 
     setSaveStatus("idle");
+    setPosts(null);
     startTransition(async () => {
       // 🌟 ارسال داده‌ها با فرمت خطی و هماهنگ با بک‌اند
       const result = await updateSystemSettings({
@@ -107,6 +110,7 @@ export function SystemSettingsForm({
         setSaveStatus("error");
       } else {
         setSaveStatus("success");
+        setPosts(result.posts ?? null);
         // Reload the snapshot so everything that reads the saved rates (e.g. the promo preview) follows.
         refreshAdmin();
         setTimeout(() => setSaveStatus("idle"), 4000);
@@ -254,7 +258,11 @@ export function SystemSettingsForm({
         <div className={formStyles.actionBarMeta}>
           {saveStatus === "success" && <span className={`${formStyles.saveStatus} ${formStyles.saveStatusSuccess} ${formStyles.saveStatusStrong}`}><CheckCircle size={18} /> Live.</span>}
           {saveStatus === "error" && <span className={`${formStyles.saveStatus} ${formStyles.saveStatusError} ${formStyles.saveStatusStrong}`}><AlertTriangle size={18} /> {saveError}</span>}
-          {saveStatus === "idle" && <span className={formStyles.saveHint}>Ready to apply changes.</span>}
+          {saveStatus === "idle" && !posts && <span className={formStyles.saveHint}>Ready to apply changes.</span>}
+          {/* Stays until the next save: a held post needs someone to act on it. */}
+          {posts && <span role="status" className={`${formStyles.saveStatus} ${posts.tone === "success" ? formStyles.saveStatusSuccess : formStyles.saveStatusError}`}>
+            {posts.tone === "success" ? <CheckCircle size={16} /> : <AlertTriangle size={16} />} {posts.text} {posts.tone === "warning" && <a href="#social">Open</a>}
+          </span>}
         </div>
         <button type="button" className={`${formStyles.btnPrimary} ${formStyles.btnPrimaryWide}`} onClick={handleSave} disabled={isPending}>
           <Save size={18} /> {isPending ? "Applying..." : "Save Settings"}

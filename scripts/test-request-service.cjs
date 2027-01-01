@@ -22,6 +22,7 @@ function compile(path, imports = {}, env = {}, globals = {}) {
 }
 const pricing = compile("lib/pricing.ts");
 const serviceFees = compile("lib/service-fees.ts", { "@/lib/pricing": pricing, "@/lib/numbers": compile("lib/numbers.ts") });
+const specialRate = compile("lib/special-rate.ts", { "@/lib/numbers": compile("lib/numbers.ts") });
 const serviceKind = compile("lib/requests/service-kind.ts", { "@/lib/service-fees": serviceFees });
 const validation = compile("lib/requests/validation.ts", { "@/lib/service-fees": serviceFees });
 const upload = compile("lib/requests/receipt-upload.ts");
@@ -208,7 +209,7 @@ function harness(overrides = {}) {
     "@supabase/supabase-js": { createClient: () => db },
     "@/lib/supabase-server": { createSupabaseServerActionClient: async () => auth },
     "@/app/actions/admin.actions": { requireAdmin: async () => { if (!state.admin) throw new Error("Administrator required"); return state.user; } },
-    "@/lib/requests/quote-money": quoteMoney, "@/lib/service-fees": serviceFees, "@/lib/requests/service-kind": serviceKind,
+    "@/lib/requests/quote-money": quoteMoney, "@/lib/service-fees": serviceFees, "@/lib/special-rate": specialRate, "@/lib/requests/service-kind": serviceKind,
     "@/lib/admin-security/bank-change": { buildChangeLines: () => [], changedProtectedKeys: () => [], pickProtected: () => ({}),
       createPendingBankChange: async () => ({}), notifyAdminsOfBankChange: async () => {}, verifyAdminPassword: async () => {} },
     "@/lib/notifications/customer-telegram": { customerTelegramConfig: () => ({ enabled: false }), dispatchCustomerTelegramSafely: async () => {} },
@@ -276,6 +277,51 @@ test("priority is an additional collection line in both directions; recipient pr
   assert.equal(purchase.data.snapshot.recipient_amount, 1000);
   assert.equal(purchase.data.snapshot.funding_total, 53300000);
   assert.equal(purchase.data.snapshot.priority_fee_amount, 1300000);
+});
+
+test("a special rate prices the quote when it beats the customer's own rate, and never adds up with it", async () => {
+  const buying = { ...input, txType: "buy_aud" }, aud = { direction: "aud" };
+  const quote = async (overrides, changed) => {
+    const response = await harness(overrides).actions.createRequestQuote({ ...input, ...changed });
+    assert.equal(response.error, undefined);
+    return response.data.snapshot;
+  };
+  // Iran to Australia: 51,000 instead of 52,000.
+  const cheaper = await quote({ ...aud, rate: { special_sell_aud: 51000 } }, buying);
+  assert.deepEqual([cheaper.applied_rate, cheaper.special_rate, cheaper.base_rate, cheaper.funding_total, cheaper.recipient_amount], [51000, 51000, 52000, 51000000, 1000]);
+  // Australia to Iran: 50,500 instead of 50,000.
+  const more = await quote({ rate: { special_buy_aud: 50500 } });
+  assert.deepEqual([more.applied_rate, more.special_rate, more.base_rate, more.funding_total, more.recipient_amount], [50500, 50500, 50000, 1000, 50500000]);
+  // The other direction's special, one that is no better than the day's rate, and none at all change nothing.
+  for (const rate of [{ special_sell_aud: 51000 }, { special_buy_aud: 50000 }, { special_buy_aud: 49000 }, { special_buy_aud: null }, {}]) {
+    const plain = await quote({ rate });
+    assert.equal(plain.applied_rate, 50000); assert.equal(Object.hasOwn(plain, "special_rate"), false);
+  }
+  // A loyal customer keeps the better of the two.
+  const loyal = { ...aud, volume: [{ amount_aud: 1_000_000 }] };
+  const own = (await quote(loyal, buying)).applied_rate;
+  assert.ok(own < 52000);
+  const kept = await quote({ ...loyal, rate: { special_sell_aud: own + 1 } }, buying);
+  assert.equal(kept.applied_rate, own); assert.equal(Object.hasOwn(kept, "special_rate"), false);
+  const won = await quote({ ...loyal, rate: { special_sell_aud: own - 1 } }, buying);
+  assert.deepEqual([won.applied_rate, won.loyalty_rate_discount, won.promo_rate_discount], [own - 1, 0, 0]);
+  // A refund stays at the day's plain rate.
+  const refund = await quote({ rate: { special_buy_aud: 50500 } }, { serviceKind: "refund" });
+  assert.equal(refund.applied_rate, 50000); assert.equal(Object.hasOwn(refund, "special_rate"), false);
+});
+
+test("a promotion code is only used up when it beats the special rate", async () => {
+  const promo = { id: COMMAND, code: "TEST", active: true, discount_type: "fixed", discount_value: 300, applies_to: "both", used_count: 0, max_uses: 10 };
+  const run = async special => (await harness({ promo, rate: { special_buy_aud: special } }).actions.createRequestQuote({ ...input, promoCode: "test" }));
+  const plain = await run(null);
+  assert.equal(plain.error, undefined, plain.error);
+  const withCode = plain.data.snapshot;
+  assert.ok(withCode.applied_rate > 50000);
+  assert.equal(withCode.promo_code, "TEST");
+  assert.equal(JSON.stringify((await run(withCode.applied_rate)).data.snapshot), JSON.stringify(withCode));
+  const beaten = (await run(withCode.applied_rate + 100)).data.snapshot;
+  assert.equal(beaten.applied_rate, withCode.applied_rate + 100);
+  assert.equal(beaten.promo_code ?? null, null);
 });
 
 test("exam quotes resolve the reporting company on the server and never persist account passwords", async () => {

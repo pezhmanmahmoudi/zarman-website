@@ -305,7 +305,7 @@ test("transfer matches the identity stepper, clarifies all four controls and sco
     assert.ok(html.includes(locale==="fa"?"نرخ تبدیل":"Exchange rate"));
     assert.ok(html.includes(locale==="fa"?"نرخ وفاداری":"Loyalty rate"));
     assert.doesNotMatch(html,/هر دلار استرالیا|1 AUD =/);
-    assert.deepEqual(elements(tree,n=>n.type?.name==="RequestExchangeRates")[0].props.rates,{base:100000,loyalty:100000,applied:100000});
+    assert.deepEqual(elements(tree,n=>n.type?.name==="RequestExchangeRates")[0].props.rates,{base:100000,loyalty:100000,special:null,applied:100000});
     const header=elements(tree,n=>n.type==="header"&&String(n.props.className).includes("DashboardTransferFlow_header"))[0];
     assert.ok(header);
     assert.equal(elements(header,n=>n.props.name==="mobile-payment")[0].props.size,112);

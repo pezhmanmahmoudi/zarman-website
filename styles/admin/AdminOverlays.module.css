@@ -70,17 +70,23 @@
   width: 100%;
   min-height: 2.75rem;
   border-radius: 0.625rem;
-  border: 1px solid #d0d5dd;
-  background: #ffffff;
+  border: 1px solid var(--field-border);
+  background-color: var(--field-bg, #fff);
   color: #111827;
   font-size: 0.9rem;
   padding: 0.5rem 0.75rem;
   font-family: inherit;
+  transition: var(--field-transition);
+}
+
+.nativeSelect:hover:not(:focus, :disabled) {
+  border-color: var(--field-border-hover);
 }
 
 .nativeSelect:focus {
-  outline: 2px solid rgba(5, 150, 105, 0.2);
-  border-color: #059669;
+  outline: none;
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring);
 }
 
 .nativeSelect:disabled {

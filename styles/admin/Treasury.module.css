@@ -1134,17 +1134,29 @@
   height: var(--field-h, 2.625rem);
   padding: 0 0.85rem;
   box-sizing: border-box;
-  border: 1px solid var(--border-med, #d0d5dd);
+  border: 1px solid var(--field-border);
   border-radius: 0.62rem;
   font-size: 0.875rem;
-  background: var(--bg-card, #fff);
+  background: var(--field-bg, #fff);
   color: #111827;
   direction: rtl;
   font-family: var(--font-fa-stack, 'IRANSansX', 'Peyda', sans-serif);
   width: 100%;
   line-height: 1.45;
-  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+  transition: var(--field-transition);
   min-width: 0;
+}
+
+.formInput:hover:not(:focus, :disabled),
+.formSelect:hover:not(:focus, :disabled) {
+  border-color: var(--field-border-hover);
+}
+
+.formInput:disabled,
+.formSelect:disabled {
+  background: var(--field-bg-disabled);
+  color: var(--text-dim);
+  cursor: not-allowed;
 }
 
 .formInput::placeholder {
@@ -1154,8 +1166,8 @@
 .formInput:focus,
 .formSelect:focus {
   outline: none;
-  border-color: var(--accent, #4338ca);
-  box-shadow: 0 0 0 3px rgba(67, 56, 202, 0.12);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring);
   background: #fff;
 }
 

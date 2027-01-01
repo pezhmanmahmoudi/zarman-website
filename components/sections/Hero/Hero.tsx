@@ -21,7 +21,9 @@ import SilkWave from "@/components/ui/SilkWave/SilkWave";
 import WorldClocks from "./WorldClocks";
 import SleighTeam from "./SleighTeam";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
-import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
+import { RoutePill, SpecialPill } from "@/components/ui/RouteStatus/RouteStatus";
+import { useSpecialRates } from "@/hooks/useSpecialRates";
+import { specialSaving } from "@/lib/special-rate";
 import { useSummerNewYear } from "@/hooks/useSummerNewYear";
 import { SILK_SUMMER } from "@/lib/seasonal/summer-new-year";
 
@@ -103,6 +105,7 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
 
   const { currentRates, chartDataDaily, isLoading } = useRates();
   const routePolicy = useRoutePolicy();
+  const specials = useSpecialRates();
   const spark = useMemo(() => buildSpark(chartDataDaily, isEn), [chartDataDaily, isEn]);
 
   const whatsappUrl = buildWhatsAppUrl(isEn
@@ -260,8 +263,11 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
                       { key: "buy", label: isEn ? "Buy AUD" : "خرید دلار استرالیا", value: currentRates.buyAUD, route: "sell_aud" },
                     ] as const).map((r) => {
                       const closed = routePolicy ? !routePolicy[r.route].active : false;
+                      const special = specials[r.route];
+                      const shown = special ?? r.value;
+                      const toNumber = (rate: number) => isEn ? rate.toLocaleString("en-AU") : formatLocalizedNumber(rate, "fa");
                       return (
-                      <div key={r.key} className={styles.rateCol} data-route-closed={closed || undefined}>
+                      <div key={r.key} className={styles.rateCol} data-route-closed={closed || undefined} data-special={special !== null || undefined}>
                         <span className={styles.label}>
                           {spark && <span className={`${styles.labelMark} ${r.key === "buy" ? styles.labelMarkBuy : ""}`} aria-hidden="true" />}
                           {r.label}
@@ -269,16 +275,21 @@ export default function Hero({ summer: summerFromServer = false, renderedAt }: {
                         <strong className={styles.value}>
                           {isLoading ? (
                             <span className={styles.valueNote}>{isEn ? "Loading..." : "در حال دریافت..."}</span>
-                          ) : r.value ? (
-                            isEn ? r.value.toLocaleString("en-AU") : formatLocalizedNumber(r.value, "fa")
+                          ) : shown ? (
+                            <span className={styles.number}>{toNumber(shown)}</span>
                           ) : (
                             <span className={styles.valueNote}>{isEn ? "Contact us" : "تماس بگیرید"}</span>
                           )}
                         </strong>
                         {!isLoading && r.value ? (
-                          <span className={styles.currency}>{isEn ? "Toman" : "تومان"}</span>
+                          <span className={styles.currency}>
+                            {special !== null && <><span className="sr-only">{isEn ? "instead of today's rate of" : "به‌جای نرخ روز"}</span><s className={styles.daily}>{toNumber(r.value)}</s></>}
+                            {isEn ? "Toman" : "تومان"}
+                          </span>
                         ) : null}
-                        {routePolicy && <RoutePill active={!closed} variant="solid" locale={isEn ? "en" : "fa"} className={styles.routePill} />}
+                        {special !== null && r.value
+                          ? <><SpecialPill locale={isEn ? "en" : "fa"} className={styles.routePill} /><span className={styles.saving}>{specialSaving(special, r.value, locale)}</span></>
+                          : routePolicy && <RoutePill active={!closed} variant="solid" locale={isEn ? "en" : "fa"} className={styles.routePill} />}
                       </div>
                       );
                     })}

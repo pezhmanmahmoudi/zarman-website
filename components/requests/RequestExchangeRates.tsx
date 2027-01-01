@@ -12,12 +12,12 @@ type Props = {
 
 /** Shared definition-list rows for the estimate, accepted quote and invoice. */
 export function RequestExchangeRates({ rates, locale, rowClassName, labelClassName, valueClassName }: Props) {
-  const fa = locale === "fa";
+  const fa = locale === "fa", own = rates.special ?? rates.loyalty;
   const rows = [
     { key: "base", label: rates.original ? (fa ? "نرخ تبدیل اولیه" : "Original exchange rate") : (fa ? "نرخ تبدیل" : "Exchange rate"), value: rates.base },
-    { key: "loyalty", label: rates.original ? (fa ? "نرخ وفاداری اولیه" : "Original loyalty rate") : (fa ? "نرخ وفاداری" : "Loyalty rate"), value: rates.loyalty },
+    rates.special != null ? { key: "special", label: rates.original ? (fa ? "نرخ ویژهٔ اولیه" : "Original special rate") : (fa ? "نرخ ویژه" : "Special rate"), value: rates.special } : { key: "loyalty", label: rates.original ? (fa ? "نرخ وفاداری اولیه" : "Original loyalty rate") : (fa ? "نرخ وفاداری" : "Loyalty rate"), value: rates.loyalty },
   ];
-  if (rates.applied !== null && (rates.original || rates.loyalty === null || Math.abs(rates.applied - rates.loyalty) > 0.0000005)) {
+  if (rates.applied !== null && (rates.original || own === null || Math.abs(rates.applied - own) > 0.0000005)) {
     rows.push({ key: "applied", label: rates.original ? (fa ? "نرخ تبدیل اصلاح‌شده" : "Revised exchange rate") : (fa ? "نرخ نهایی" : "Final exchange rate"), value: rates.applied });
   }
   return <>{rows.map(({ key, label, value }) => <div key={key} className={rowClassName} data-exchange-rate={key}>

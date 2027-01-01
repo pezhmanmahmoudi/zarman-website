@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/*": [
       "./public/fonts/**/*.ttf",
+      "./public/fonts/IRANSansX-Medium.woff2",
+      "./lib/social-posts/assets/*.png",
       "./public/images/logo-email.png",
       "./public/images/brand/zarman-mark-on-white.png",
     ],

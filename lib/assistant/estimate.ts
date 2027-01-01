@@ -1,4 +1,5 @@
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
+import { activeSpecials } from "@/lib/special-rate";
 import type { EstimateDirection, TransferEstimate } from "./events";
 import type { LiveData } from "./live-facts";
 
@@ -45,7 +46,8 @@ const group = (value: number) => value.toLocaleString("en-US", { maximumFraction
 /** `result` is the JSON the model reads; `estimate` is what the window's card shows, missing when there is none. */
 export function runEstimate(input: EstimateInput, data: LiveData): { result: string; estimate?: TransferEstimate } {
   const txType = input.direction === "australia_to_iran" ? "sell_aud" : "buy_aud";
-  const rate = txType === "sell_aud" ? data.rates.buyAUD : data.rates.sellAUD;
+  const special = activeSpecials(data.rates, data.routes)[txType];
+  const rate = special ?? (txType === "sell_aud" ? data.rates.buyAUD : data.rates.sellAUD);
   if (!rate) return { result: JSON.stringify({ error: "The published rate is not available right now. Do not give a number; send the visitor to the rate page or support." }) };
   const amount = input.currency === "IRT" ? Math.round(input.amount) : round2(input.amount);
   const config = { ...data.finance, fee_threshold: Number(data.finance.fee_threshold), applied_fee: Number(data.finance.applied_fee),
@@ -54,7 +56,8 @@ export function runEstimate(input: EstimateInput, data: LiveData): { result: str
     const quote = calculateQuoteMoney({ amount, currency: input.currency, rate, txType, config });
     const route = data.routes?.[txType];
     const notes: string[] = [
-      "Estimate at the published rate. The final rate, fee and amount appear in the dashboard quote before the customer confirms; a loyalty rate can be better.",
+      special !== null ? "Estimate at today's special rate. It can end at any time; the final rate, fee and amount appear in the dashboard quote before the customer confirms."
+        : "Estimate at the published rate. The final rate, fee and amount appear in the dashboard quote before the customer confirms; a loyalty rate can be better.",
     ];
     const paused = Boolean(route && !route.active);
     const above = Boolean(route && quote.rawAmountAud > route.max_aud);

@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { getRatesSnapshot } from "@/lib/rates";
 import { getFinanceConfig } from "@/lib/finance-config";
+import { activeSpecials } from "@/lib/special-rate";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { DEFAULT_REQUEST_SETTINGS, normalizeRequestRoutes, publicRequestSettings } from "@/lib/requests/validation";
 import { getFeeChangeNotice } from "@/lib/fee-change-notice";
@@ -103,6 +104,7 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
   const thresholdIranToAu = Number(feeThresholdFor(finance, "buy_aud"));
   const fee = Number(finance.applied_fee);
   const { travelBooking: travel, refund } = SERVICE_FEES;
+  const specials = activeSpecials(rates, routes);
   const syd = sydneyNow(now);
   const lines: string[] = ["# Live facts (from Zarman's admin settings at the time of this question; they override any number in the knowledge base)"];
 
@@ -113,6 +115,8 @@ export function describeLiveFacts(data: LiveData, page: { path: string; title?: 
       `- Published rates, last updated ${rateTime(rates.lastUpdated)}:`,
       `  - Australia to Iran (customer pays AUD, recipient gets toman): 1 AUD = ${money(rates.buyAUD)} toman. On the rate board this is «خرید دلار استرالیا» / "Buy AUD" (Zarman buys the dollars).`,
       `  - Iran to Australia (customer pays toman, recipient gets AUD): 1 AUD = ${money(rates.sellAUD)} toman. On the rate board this is «فروش دلار استرالیا» / "Sell AUD" (Zarman sells the dollars).`,
+      ...([["sell_aud", "Australia to Iran"], ["buy_aud", "Iran to Australia"]] as const).filter(([way]) => specials[way] !== null).map(([way, name]) =>
+        `  - Special rate right now for ${name}: 1 AUD = ${money(specials[way] as number)} toman, better for the customer than the day's rate above. Quote this one for that direction; the calculator and the transfer form already use it. It can end at any time, so give no end time. It does not add up with the loyalty benefit or a promo code: the customer gets whichever rate is better. It does not apply to refunds from an institution.`),
       "  - These are the public rates. The final rate is fixed in the dashboard quote before the customer confirms; rates can change during the day.",
     );
   } else {

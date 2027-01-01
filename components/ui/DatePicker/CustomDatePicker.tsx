@@ -180,6 +180,7 @@ export default function CustomDatePicker({ value, onChange, placeholder = "dd/mm
           aria-label={value ? `Date: ${value}` : placeholder}
           aria-haspopup="dialog"
           aria-expanded={isOpen}
+          data-field=""
           aria-controls={isOpen ? calendarId : undefined}
           onClick={toggleCalendar}
           onKeyDown={event => {

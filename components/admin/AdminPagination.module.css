@@ -86,8 +86,8 @@
 .rowSelect [role="option"], .rowSelect [role="option"] span { white-space: nowrap; }
 .rowSelect [popover] { min-width: 5rem; }
 .rowSelect button { height: var(--control-h, 2.25rem); min-height: var(--control-h, 2.25rem); padding-inline: .75rem .625rem; border: 1px solid var(--border-med, #d2dae5); border-radius: var(--control-radius, .5rem); background-color: var(--bg-card, #fff); box-shadow: none; font-size: var(--control-font, .8125rem); }
-.rowSelect button:hover:not(:disabled) { border-color: var(--accent, #635bff); }
-.rowSelect button[aria-expanded="true"], .rowSelect button:focus-visible { border-color: var(--accent, #635bff); box-shadow: 0 0 0 3px rgba(99, 91, 255, .2); outline: none; }
+.rowSelect button:hover:not(:disabled) { border-color: var(--field-border-hover, var(--accent, #635bff)); }
+.rowSelect button[aria-expanded="true"], .rowSelect button:focus-visible { border-color: var(--field-border-focus, var(--accent, #635bff)); box-shadow: var(--field-ring, 0 0 0 1px var(--accent, #635bff)); outline: none; }
 
 /* Number field without OS spinners. */
 .pageInput {
@@ -110,8 +110,10 @@
 .goButton:hover:not(:disabled) { border-color: var(--accent-hover, #4338ca); background-color: var(--accent-hover, #4338ca); color: #fff; }
 /* One border + soft halo; the global outline is suppressed so the focus state is never doubled. */
 .footer .iconButton:focus-visible,
-.footer .goButton:focus-visible,
-.footer .pageInput:focus-visible { outline: none; border-color: var(--accent, #635bff); box-shadow: 0 0 0 3px rgba(99, 91, 255, .2); }
+.footer .goButton:focus-visible { outline: none; border-color: var(--accent, #635bff); box-shadow: 0 0 0 3px rgba(99, 91, 255, .2); }
+/* The page field is a text field: the same single accent line as every other field. */
+.footer .pageInput:focus { outline: none; border-color: var(--field-border-focus, var(--accent, #635bff)); box-shadow: var(--field-ring, 0 0 0 1px var(--accent, #635bff)); }
+.footer .pageInput[aria-invalid="true"]:focus { border-color: var(--field-border-invalid, #dc2626); box-shadow: var(--field-ring-invalid, 0 0 0 1px #dc2626); }
 .iconButton:disabled { opacity: 1; color: var(--text-dim, #94a3b8); border-color: var(--border-soft, #e3e8ef); background-color: var(--bg-soft, #f1f4f9); cursor: not-allowed; }
 .goButton:disabled,
 .pageInput:disabled { opacity: .45; cursor: not-allowed; }

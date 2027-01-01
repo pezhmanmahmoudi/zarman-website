@@ -5,6 +5,14 @@
   ],
   "crons": [
     {
+      "path": "/api/cron/telegram-channel",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/cron/telegram-channel",
+      "schedule": "0 23 * * *"
+    },
+    {
       "path": "/api/cron/auto-approval",
       "schedule": "0 19 * * *"
     },

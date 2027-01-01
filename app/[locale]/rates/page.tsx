@@ -15,6 +15,7 @@ import faqStyles from "@/components/sections/FAQSection/FAQSection.module.css";
 import AskAssistant from "@/components/assistant/AskAssistant";
 import styles from "@/styles/RatesPage.module.css";
 import { getRatesSnapshot } from "@/lib/rates";
+import { activeSpecials } from "@/lib/special-rate";
 import { getFinanceConfig } from "@/lib/finance-config";
 import { getRoutePolicy } from "@/lib/requests/route-policy-server";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
@@ -73,7 +74,10 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
   const isEn = locale === "en";
   const copy = pageCopy(locale);
   const [snapshot, financeConfig, routePolicy] = await Promise.all([getRatesSnapshot(), getFinanceConfig(), getRoutePolicy()]);
-  const { buyAUD, sellAUD, lastUpdated } = snapshot.currentRates;
+  const { lastUpdated } = snapshot.currentRates;
+  // Every amount on this page uses the special rate while there is one, as the calculator does.
+  const specials = activeSpecials(snapshot.currentRates, routePolicy);
+  const buyAUD = specials.sell_aud ?? snapshot.currentRates.buyAUD, sellAUD = specials.buy_aud ?? snapshot.currentRates.sellAUD;
 
   const num = (value: number, digits = 0) => formatLocalizedNumber(value, locale, { maximumFractionDigits: digits });
   const updatedText = lastUpdated
@@ -220,8 +224,9 @@ export default async function RatesPage({ params }: { params: Promise<{ locale: 
           <div className={styles.boardSlot}>
             <RateBoard
               locale={locale}
-              buyAUD={buyAUD}
-              sellAUD={sellAUD}
+              buyAUD={snapshot.currentRates.buyAUD}
+              sellAUD={snapshot.currentRates.sellAUD}
+              specials={specials}
               lastUpdated={lastUpdated}
               updatedText={updatedText ? `${updatedText}${isEn ? " (Sydney)" : " (سیدنی)"}` : null}
               history={snapshot.chartDataDaily}

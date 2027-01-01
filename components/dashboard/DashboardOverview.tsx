@@ -6,6 +6,7 @@ import { ArrowDownLeft, ArrowUpRight, BarChart3, CheckCircle2, type LucideIcon }
 import { useLocale } from "@/context/LocaleContext";
 import { dashboardCopy, dashboardHref } from "@/lib/dashboard/navigation";
 import { dashboardNumber } from "@/lib/dashboard/numbers";
+import type { SpecialRates } from "@/lib/special-rate";
 import type { DashboardTone } from "@/lib/dashboard/palette";
 import { filterDashboardRequests, requestNeedsAttention } from "@/lib/dashboard/activity";
 import { AuroraText } from "@/components/ui/aurora-text";
@@ -38,8 +39,8 @@ function OverviewMetricCard({ id, label, value, unit, Icon, tone, accent, ink, f
   </DashboardMagicCard>;
 }
 
-export function DashboardOverview({ volume, completedCount, baseBuyRate, baseSellRate, ...loyaltyRates }: DashboardLoyaltyRateProps & {
-  volume: number; completedCount: number; baseBuyRate: number | null; baseSellRate: number | null;
+export function DashboardOverview({ volume, completedCount, baseBuyRate, baseSellRate, specials, ...loyaltyRates }: DashboardLoyaltyRateProps & {
+  volume: number; completedCount: number; baseBuyRate: number | null; baseSellRate: number | null; specials?: SpecialRates;
 }) {
   const locale = useLocale(), fa = locale === "fa", copy = dashboardCopy[locale];
   const { profile, motionEnabled = true, takeInitialOverview } = useDashboard();
@@ -59,8 +60,8 @@ export function DashboardOverview({ volume, completedCount, baseBuyRate, baseSel
   const metrics: { id: string; label: string; value: string; unit?: string; tone: DashboardTone; accent: string; ink: string; fill: string; border: string; Icon: LucideIcon; href?: string; privateValue?: boolean }[] = [
     { id: "volume", label: fa ? "حجم تبادلات تأییدشده" : "Approved exchange volume", value: dashboardNumber(volume, locale, 2), unit: "AUD", tone: "sky", accent: "#4b64d8", ink: "#304b9f", fill: "linear-gradient(155deg,#f7faff 0%,#e3eaff 100%)", border: "#cad6ff", Icon: BarChart3, privateValue: true },
     { id: "completed", label: fa ? "تعداد تراکنش‌های موفق" : "Successful transfers", value: dashboardNumber(completedCount, locale), tone: "violet", accent: "#9b3fb2", ink: "#713385", fill: "linear-gradient(155deg,#fff8ff 0%,#f4e2f4 100%)", border: "#e8c3e8", Icon: CheckCircle2 },
-    { id: "buy-rate", label: fa ? "نرخ پایه خرید" : "Base buy rate", value: baseBuyRate != null && baseBuyRate > 0 ? dashboardNumber(baseBuyRate, locale) : "—", unit: baseBuyRate != null && baseBuyRate > 0 ? fa ? "تومان" : "Toman" : undefined, tone: "amber", accent: "#bd6c0b", ink: "#81500c", fill: "linear-gradient(155deg,#fffcf6 0%,#ffebcf 100%)", border: "#eccf9f", Icon: ArrowDownLeft, privateValue: true },
-    { id: "sell-rate", label: fa ? "نرخ پایه فروش" : "Base sell rate", value: baseSellRate != null && baseSellRate > 0 ? dashboardNumber(baseSellRate, locale) : "—", unit: baseSellRate != null && baseSellRate > 0 ? fa ? "تومان" : "Toman" : undefined, tone: "rose", accent: "#be4a68", ink: "#95344f", fill: "linear-gradient(155deg,#fff9f9 0%,#fbe3e8 100%)", border: "#eebcc8", Icon: ArrowUpRight, privateValue: true },
+    { id: "buy-rate", label: specials?.sell_aud ? fa ? "نرخ ویژه خرید" : "Special buy rate" : fa ? "نرخ پایه خرید" : "Base buy rate", value: baseBuyRate != null && baseBuyRate > 0 ? dashboardNumber(specials?.sell_aud ?? baseBuyRate, locale) : "—", unit: baseBuyRate != null && baseBuyRate > 0 ? fa ? "تومان" : "Toman" : undefined, tone: "amber", accent: "#bd6c0b", ink: "#81500c", fill: "linear-gradient(155deg,#fffcf6 0%,#ffebcf 100%)", border: "#eccf9f", Icon: ArrowDownLeft, privateValue: true },
+    { id: "sell-rate", label: specials?.buy_aud ? fa ? "نرخ ویژه فروش" : "Special sell rate" : fa ? "نرخ پایه فروش" : "Base sell rate", value: baseSellRate != null && baseSellRate > 0 ? dashboardNumber(specials?.buy_aud ?? baseSellRate, locale) : "—", unit: baseSellRate != null && baseSellRate > 0 ? fa ? "تومان" : "Toman" : undefined, tone: "rose", accent: "#be4a68", ink: "#95344f", fill: "linear-gradient(155deg,#fff9f9 0%,#fbe3e8 100%)", border: "#eebcc8", Icon: ArrowUpRight, privateValue: true },
   ];
   const customerName = profile?.first_name?.trim();
   return <div className="min-w-0 space-y-6 sm:space-y-7">

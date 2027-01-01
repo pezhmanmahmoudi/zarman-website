@@ -7,6 +7,7 @@ import Frame from "@/components/ui/Frame/Frame";
 import { useLive, useOnScreen } from "@/components/ui/Live/useLive";
 import shared from "@/components/ui/Section/Section.module.css";
 import { useRates } from "@/context/RateContext";
+import { useSpecialRates } from "@/hooks/useSpecialRates";
 import { formatLocalizedNumber } from "@/lib/numbers";
 import styles from "./HowItWorks.module.css";
 
@@ -72,7 +73,7 @@ const stepsEn = [
 function useAmounts(isEn: boolean) {
   const { currentRates } = useRates();
   const locale = isEn ? "en" : "fa";
-  const rate = currentRates.buyAUD ?? 0;
+  const rate = useSpecialRates().sell_aud ?? currentRates.buyAUD ?? 0;
   const n = (v: number) => (v > 0 ? formatLocalizedNumber(v, locale, { maximumFractionDigits: 0 }) : "—");
   return { sent: n(3000), received: n(rate * 3000), aud: isEn ? "AUD" : "دلار استرالیا", toman: isEn ? "Toman" : "تومان" };
 }

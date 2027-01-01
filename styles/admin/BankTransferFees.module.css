@@ -30,18 +30,22 @@
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  border: 1px solid var(--border-med, #d0d5dd);
+  border: 1px solid var(--field-border);
   border-radius: 0.62rem;
-  background: var(--bg-card, #fff);
+  background: var(--field-bg, #fff);
   color: var(--text-main, #111827);
   padding: 0 0.8rem;
   font: inherit;
   font-size: 0.85rem;
+  transition: var(--field-transition);
 }
+.input:hover:not(:focus, :disabled, [aria-invalid='true']) { border-color: var(--field-border-hover); }
+.input:focus { outline: none; border-color: var(--field-border-focus); box-shadow: var(--field-ring); }
 .input[dir='ltr'] { font-family: var(--font-en-stack, 'Inter', sans-serif); text-align: left; }
-.input:disabled { background: var(--bg-soft, #f4f6f8); color: var(--text-dim, #6b7280); }
-.input[aria-invalid='true'] { border-color: #dc2626; }
-.input:focus-visible, .primaryButton:focus-visible, .secondaryButton:focus-visible, .accountSelector input:focus-visible {
+.input:disabled { background: var(--field-bg-disabled); color: var(--text-dim, #6b7280); }
+.input[aria-invalid='true'] { border-color: var(--field-border-invalid); background-color: var(--field-bg-invalid); }
+.input[aria-invalid='true']:focus { box-shadow: var(--field-ring-invalid); }
+.primaryButton:focus-visible, .secondaryButton:focus-visible, .accountSelector input:focus-visible {
   outline: 2px solid var(--accent, #4338ca);
   outline-offset: 3px;
 }

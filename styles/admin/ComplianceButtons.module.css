@@ -72,18 +72,23 @@
 .methodSelect {
   min-width: 245px;
   height: var(--control-h, 2.25rem);
-  border-radius: 0.45rem;
-  border: 1px solid var(--border-soft);
-  background: #fff;
+  border-radius: var(--control-radius, 0.5rem);
+  border: 1px solid var(--field-border);
+  background: var(--field-bg, #fff);
   color: var(--text-main);
   padding: 0 0.55rem;
   font-size: 0.8rem;
+  transition: var(--field-transition);
+}
+
+.methodSelect:hover:not(:focus, :disabled) {
+  border-color: var(--field-border-hover);
 }
 
 .methodSelect:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.12);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring);
 }
 
 /* ── Alternative identity/address documents (manual DVS, no AU licence/passport) ── */
@@ -251,19 +256,25 @@
 .textInput,
 .noteInput {
   width: 100%;
-  border: 1px solid var(--border-soft);
+  border: 1px solid var(--field-border);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--field-bg, #fff);
   color: var(--text-main);
   padding: 0.5rem 0.6rem;
   font-size: 0.83rem;
+  transition: var(--field-transition);
+}
+
+.textInput:hover:not(:focus, :disabled),
+.noteInput:hover:not(:focus, :disabled) {
+  border-color: var(--field-border-hover);
 }
 
 .textInput:focus,
 .noteInput:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.1);
+  border-color: var(--field-border-focus);
+  box-shadow: var(--field-ring);
 }
 
 .noteInput {
