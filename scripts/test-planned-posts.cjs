@@ -191,6 +191,16 @@ test("Instagram gets a reel with its cover and song, and a photo with its captio
   assert.deepEqual(m.last().fields, { image_url: "https://x.test/a.jpg", caption: "متن" });
 });
 
+test("the song search reads Meta's answer, and an unknown answer is not taken for a missing song", async () => {
+  const song = { title: "The Return", artist: "The K Club" };
+  // Meta's documented shape: the list is under "audio". The two words together may find nothing.
+  const m = meta((method, path, fields) => path === "ig_audio" ? { audio: fields.search_query === "The Return" ? [{ audio_id: "7", title: "The Return", display_artist: "The K Club" }] : [] } : undefined);
+  assert.equal((await m.findSong(song)).id, "7");
+  assert.deepEqual(m.last().fields, { audio_type: "music", user_id: "ig", search_query: "The Return" });
+  const other = meta((method, path) => path === "ig_audio" ? { data: [] } : undefined);
+  await assert.rejects(other.findSong(song), error => !(error instanceof NotSent));
+});
+
 test("a refused question about a file is asked again; only a bad file ends the post", async () => {
   const limited = meta((method, path) => path === "c1" ? { error: { message: "Too many calls." } } : undefined);
   await assert.rejects(limited.instagramPublisher.prepared(reel), error => !(error instanceof NotSent));

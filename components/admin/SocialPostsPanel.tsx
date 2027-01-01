@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle, Clock3, Eye, Send, Sparkles, Trash2 } from "lucide-react";
 import {
-  announceSpecial, cancelPlanned, getSocialPosts, postRatesNow, postStickerNow, previewSpecial, removeSpecial, setSocialPostSwitch,
+  announceSpecial, cancelPlanned, endSiteSpecial, getSocialPosts, postRatesNow, postStickerNow, previewSpecial, removeSpecial, setSocialPostSwitch,
   type PostState, type Preview, type SocialPostsState, type SpecialPost, type Switch,
 } from "@/app/actions/social-posts.actions";
 import { AdminConfirmDialog } from "@/components/admin/ui/AdminConfirmDialog";
@@ -153,9 +153,14 @@ export function SocialPostsPanel() {
     }
     await load();
   });
-  const takeDown = ({ places }: SpecialPost) => confirm({
+  const endOnSite = (way: Direction) => start(async () => {
+    const result = await endSiteSpecial(way);
+    if (result.error) failed(result.error); else showToast({ type: "success", message: "The website is back to the day's rate. The posts about it stay until you delete them." });
+    await load();
+  });
+  const takeDown = ({ places, special: ended }: SpecialPost) => confirm({
     title: "Delete this special rate?",
-    message: `It disappears from ${new Intl.ListFormat("en-AU").format(places.filter((post) => post.visible).map((post) => PLACE_NAME[post.place]))} for everyone. This cannot be undone.`,
+    message: `It disappears from ${new Intl.ListFormat("en-AU").format(places.filter((post) => post.visible).map((post) => PLACE_NAME[post.place]))} for everyone${state.site[ended.direction] === ended.rate ? ", and the website goes back to the day's rate" : ""}. This cannot be undone.`,
     confirmLabel: "Delete", variant: "danger",
     onConfirm: async () => {
       const result = await removeSpecial(places.map(({ id }) => id));
@@ -249,10 +254,18 @@ export function SocialPostsPanel() {
           <div className={`${cardStyles.panelHeader} ${cardStyles.panelHeaderTight}`}>
             <div>
               <h3 id="social-special" className={`${cardStyles.panelTitle} ${cardStyles.panelTitleAccent}`}><Sparkles size={18} aria-hidden="true" />Special rate</h3>
-              <p className={cardStyles.panelSubtitle}>A separate post with its own look{switches.stories ? ", on Telegram and as a story" : " on Telegram"}. The website keeps showing the day&apos;s rate.</p>
+              <p className={cardStyles.panelSubtitle}>Goes on the website (rate board, calculator and transfer form) and out as a post{switches.stories ? " and a story" : ""}. It ends when you end it, or when you save the next day&apos;s rates.</p>
             </div>
           </div>
           <div className={`${cardStyles.panelBody} ${styles.stack}`}>
+            {!state.site.installed && <State tone="warning">The database update for special rates on the website (migration 87) is not installed yet.</State>}
+            {DIRECTIONS.map(({ value, label }) => {
+              const active = state.site[value];
+              return active !== null && <div key={value} className={styles.onSite}>
+                <State tone="success">On the website now: {label}, {toman(active)}.</State>
+                {state.live && <button type="button" className={formStyles.btnSecondaryCompact} onClick={() => endOnSite(value)} disabled={pending}>End it</button>}
+              </div>;
+            })}
             <form className={styles.stack} onSubmit={showSpecial}>
               <fieldset className={styles.directions} aria-label="Direction">
                 {DIRECTIONS.map(({ value, label }) => {
@@ -275,7 +288,7 @@ export function SocialPostsPanel() {
             {special && <>
               <PreviewCard preview={special.preview} alt="The special rate" />
               <div className={styles.actions}>
-                <button type="button" className={formStyles.btnPrimary} onClick={sendSpecial} disabled={pending || !canPost.telegram}><Send size={16} aria-hidden="true" />{pending ? "Posting…" : switches.stories ? "Post everywhere" : "Post on Telegram"}</button>
+                <button type="button" className={formStyles.btnPrimary} onClick={sendSpecial} disabled={pending || !canPost.telegram || !state.site.installed}><Send size={16} aria-hidden="true" />{pending ? "Posting…" : switches.stories ? "Start it and post everywhere" : "Start it and post on Telegram"}</button>
                 <button type="button" className={formStyles.btnSecondary} onClick={() => setSpecial(null)} disabled={pending}>Cancel</button>
               </div>
             </>}

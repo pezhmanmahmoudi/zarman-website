@@ -9,12 +9,13 @@ import styles from "./ConverterFa.module.css";
 import Button from "@/components/ui/Button/Button";
 import { ArrowLeft, ArrowRight, ArrowUpDown, Info, UserCircle, AlertTriangle } from "lucide-react";
 import { useRates } from "@/context/RateContext";
+import { useSpecialRates } from "@/hooks/useSpecialRates";
 import { useFinanceConfig } from "@/context/FinanceConfigContext";
 import { SelectBox } from "@/components/ui/SelectBox/SelectBox";
 import { feeThresholdFor, type CustomerRequestType } from "@/lib/pricing";
 import { calculateQuoteMoney } from "@/lib/requests/quote-money";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
-import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
+import { RoutePill, SpecialPill } from "@/components/ui/RouteStatus/RouteStatus";
 import { routeLimitText } from "@/lib/requests/route-copy";
 import { routeIssueMessage, transferRouteName } from "@/lib/requests/validation";
 
@@ -68,7 +69,10 @@ export default function ConverterFa({ onDirectionChange }: Props) {
   const route = routePolicy?.[direction] ?? null;
   const routeClosed = route ? !route.active : false;
 
-  const rawRate = from === "AUD" ? currentRates.buyAUD : currentRates.sellAUD;
+  const dailyRate = from === "AUD" ? currentRates.buyAUD : currentRates.sellAUD;
+  const specials = useSpecialRates();
+  const special = specials[direction];
+  const rawRate = special ?? dailyRate;
   const safeRate = rawRate && Number.isFinite(rawRate) && rawRate > 0 ? rawRate : 0;
   const to: Currency = from === "AUD" ? "IRT" : "AUD";
   const amountNum = getRawNumber(amountText);
@@ -156,6 +160,11 @@ export default function ConverterFa({ onDirectionChange }: Props) {
               ? (isEn ? "Loading rate..." : "در حال دریافت نرخ...")
               : safeRate === 0
                 ? (isEn ? "Rate unavailable. Please contact support." : "نرخ در دسترس نیست؛ با پشتیبانی تماس بگیرید.")
+              : special !== null
+                ? <>
+                    {isEn ? <>Special rate: 1 AUD = <b>{formatNumberByLocale(special, true, true)}</b> Toman </> : <>نرخ ویژه: ۱ دلار استرالیا = <b>{formatNumberFa(special, true)}</b> تومان </>}
+                    <small><span className="sr-only">{isEn ? "instead of today's rate of" : "به‌جای نرخ روز"} </span><s>{formatNumberByLocale(dailyRate ?? 0, isEn, true)}</s></small>
+                  </>
               : isEn
                 ? `Current rate: 1 AUD = ${safeRate.toLocaleString("en-AU")} Toman`
                 : `نرخ فعلی: ۱ دلار استرالیا = ${formatNumberFa(safeRate, true)} تومان`}
@@ -171,7 +180,7 @@ export default function ConverterFa({ onDirectionChange }: Props) {
                   onClick={() => { if (direction !== key) handleCurrencyChange(key === "sell_aud" ? "AUD" : "IRT"); }}>
                   <span className={styles.routeTop}>
                     <span className={styles.routeName}>{transferRouteName(key, isEn ? "en" : "fa")}</span>
-                    <RoutePill active={state.active} locale={isEn ? "en" : "fa"} />
+                    {specials[key] !== null ? <SpecialPill locale={locale} /> : <RoutePill active={state.active} locale={isEn ? "en" : "fa"} />}
                   </span>
                   <span className={styles.routeLimit}>{state.active ? routeLimitText(state, isEn ? "en" : "fa") : (isEn ? "Not taking new transfers" : "فعلاً انتقال جدید ثبت نمی‌شود")}</span>
                 </button>
@@ -180,7 +189,7 @@ export default function ConverterFa({ onDirectionChange }: Props) {
           </div>
         )}
         {/* A closed route is said right under the routes, before any amount is typed. */}
-        {routeClosedText && <p id="converter-route-problem" className={styles.routeProblem} role="status">{routeClosedText}</p>}
+        {routeClosedText && <p id="converter-route-problem" className={styles.routeProblem} data-paused role="status">{routeClosedText}</p>}
       </div>
 
       <div className={styles.converterBody}>

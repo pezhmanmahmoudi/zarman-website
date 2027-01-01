@@ -25,15 +25,15 @@ export function ratesNotice(results: PlaceResult[], storiesFollow = false): Noti
   return text ? { tone: bad.length ? "warning" : "success", text } : null;
 }
 
-/** What happened to a special rate in each place. */
+/** What happened to a special rate in each place, once it is on the website. */
 export function specialNotice(results: PlaceResult[]): Notice {
   const having = (outcome: PlaceResult["outcome"]) => results.filter((result) => result.outcome === outcome);
-  const good: string[] = [], bad: string[] = [];
+  const good = ["The website now uses the special rate."], bad: string[] = [];
   const sent = having("sent"), there = having("unchanged"), unclear = having("unconfirmed");
-  if (sent.length) good.push(`The special rate is on ${names(sent)}.`);
-  if (there.length) (sent.length ? good : bad).push(`It was already announced on ${names(there)} today.`);
+  if (sent.length) good.push(`It is announced on ${names(sent)}.`);
+  if (there.length) good.push(`It was already announced on ${names(there)} today.`);
   for (const { place, detail } of having("failed")) bad.push(`${PLACE_NAME[place]} did not take it: ${detail}`);
   if (unclear.length) bad.push(`${names(unclear)} did not confirm it. Look there before trying again.`);
   if (having("no_rate").length) bad.push("Save today's rates first.");
-  return { tone: bad.length ? "warning" : "success", text: [...good, ...bad].join(" ") || "Nothing was posted." };
+  return { tone: bad.length ? "warning" : "success", text: [...good, ...bad].join(" ") };
 }

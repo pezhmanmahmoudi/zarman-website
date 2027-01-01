@@ -104,6 +104,8 @@ export type QuoteSnapshot = {
   rounding_adjustment_toman?: number;
   base_rate?: number;
   loyalty_rate_discount?: number;
+  /** Set when the quote uses the day's special rate instead of the customer's own. */
+  special_rate?: number;
   promo_rate_discount?: number;
   admin_adjusted?: boolean;
   service_kind?: ServiceKind | null;

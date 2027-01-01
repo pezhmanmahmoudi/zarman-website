@@ -41,6 +41,7 @@ const numbers = compile("lib/numbers.ts", require);
 const serviceFees = compile("lib/service-fees.ts", id => id === "@/lib/pricing" ? pricing : id === "@/lib/numbers" ? numbers : require(id));
 const quoteMoney = compile("lib/requests/quote-money.ts", id => id === "@/lib/service-fees" ? serviceFees : id === "@/lib/pricing" ? pricing : require(id));
 const validation = compile("lib/requests/validation.ts", id => id === "@/lib/service-fees" ? serviceFees : require(id));
+const specialRate = compile("lib/special-rate.ts", id => id === "@/lib/numbers" ? numbers : require(id));
 const routeCopy = compile("lib/requests/route-copy.ts", id => id === "./validation" ? validation : require(id));
 const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id) => {
   if (id === "react") return {
@@ -60,7 +61,8 @@ const Converter = compile("components/sections/RateSection/ConverterFa.tsx", (id
   if (id === "@/lib/requests/validation") return validation;
   if (id === "@/lib/requests/route-copy") return routeCopy;
   if (id === "@/context/RoutePolicyContext") return { useRoutePolicy: () => routePolicy };
-  if (id === "@/components/ui/RouteStatus/RouteStatus") return { RoutePill: ({ active }) => React.createElement("span", { "data-route-pill": String(active) }, active ? "open" : "paused") };
+  if (id === "@/hooks/useSpecialRates") return { useSpecialRates: () => specialRate.activeSpecials(currentRates, routePolicy) };
+  if (id === "@/components/ui/RouteStatus/RouteStatus") return { RoutePill: ({ active }) => React.createElement("span", { "data-route-pill": String(active) }, active ? "open" : "paused"), SpecialPill: () => React.createElement("span", { "data-special-pill": "" }) };
   if (id === "@/lib/constants/contact") return { buildWhatsAppUrl: () => "" };
   if (id === "@/components/ui/SelectBox/SelectBox") return { SelectBox: () => null };
   if (id === "@/components/ui/FeeChangeNotice/FeeChangeNotice") return { __esModule: true, default: () => null };
@@ -332,6 +334,30 @@ for (locale of ["fa", "en"]) {
   assertions += 12;
 }
 routePolicy = null;
+
+// A special rate: its own direction is counted with it and shows the day's rate struck through.
+currentRates = { buyAUD: 50000, sellAUD: 52000, specialSellAUD: 51000 };
+const openRoutes = active => ({ sell_aud: { active: true, min_aud: 0, max_aud: 20000 }, buy_aud: { active, min_aud: 0, max_aud: 20000 } });
+for (locale of ["fa", "en"]) {
+  routePolicy = openRoutes(true);
+  const special = render(51000000, "IRT"), other = render(1000, "AUD");
+  assert.equal(special.amount, 1000);
+  assert.match(special.html, locale === "fa" ? /نرخ ویژه[\s\S]*۵۱٬۰۰۰[\s\S]*<s>[^<]*۵۲٬۰۰۰/ : /Special rate[\s\S]*51,000[\s\S]*<s>[^<]*52,000/);
+  assert.equal(special.html.match(/data-special-pill/g).length, 1);
+  assert.equal(other.amount, 50000000);
+  assert.ok(!other.html.includes("<s>"));
+  // Closed, or no longer better than the day's rate, it is gone.
+  routePolicy = openRoutes(false);
+  assert.ok(!render(51000000, "IRT").html.includes("data-special-pill"));
+  routePolicy = openRoutes(true);
+  currentRates.specialSellAUD = 52000;
+  assert.equal(render(52000000, "IRT").amount, 1000);
+  assert.ok(!render(52000000, "IRT").html.includes("<s>"));
+  currentRates.specialSellAUD = 51000;
+  assertions += 8;
+}
+routePolicy = null;
+currentRates = { buyAUD: 50000, sellAUD: 50000 };
 assert.ok(!render(3000, "IRT").html.includes("converter-route-problem"));
 assertions++;
 

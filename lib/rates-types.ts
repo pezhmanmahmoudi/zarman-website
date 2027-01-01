@@ -2,6 +2,9 @@ export type CurrentRates = {
   sellAUD: number | null;
   buyAUD: number | null;
   lastUpdated: string | null;
+  /** As stored; lib/special-rate.ts decides whether they count now. */
+  specialSellAUD?: number | null;
+  specialBuyAUD?: number | null;
 };
 
 export type ChartDataPoint = {

@@ -268,5 +268,6 @@ test("the person who saves is told what happened, and only when there is somethi
   assert.match(held.text, /^Not posted yet\. The sell rate moved 90%\. If it is right, post it/);
   assert.doesNotMatch(held.text, /follow/);
   const mixed = specialNotice([{ place: "telegram", outcome: "unchanged" }, { place: "instagram", outcome: "sent" }, { place: "facebook", outcome: "failed", detail: "No permission." }]);
-  assert.deepEqual(mixed, { tone: "warning", text: "The special rate is on Instagram. It was already announced on Telegram today. Facebook did not take it: No permission." });
+  assert.deepEqual(mixed, { tone: "warning", text: "The website now uses the special rate. It is announced on Instagram. It was already announced on Telegram today. Facebook did not take it: No permission." });
+  assert.deepEqual(specialNotice([{ place: "telegram", outcome: "sent" }]), { tone: "success", text: "The website now uses the special rate. It is announced on Telegram." });
 });

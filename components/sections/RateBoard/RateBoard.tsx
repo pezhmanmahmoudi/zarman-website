@@ -4,7 +4,8 @@ import { formatLocalizedNumber } from "@/lib/numbers";
 import type { ChartDataPoint } from "@/lib/rates-types";
 import type { RoutePolicy, RouteState } from "@/lib/requests/route-policy";
 import { routeLimitText } from "@/lib/requests/route-copy";
-import { RoutePill } from "@/components/ui/RouteStatus/RouteStatus";
+import { specialSaving, type SpecialRates } from "@/lib/special-rate";
+import { RoutePill, SpecialPill } from "@/components/ui/RouteStatus/RouteStatus";
 import styles from "./RateBoard.module.css";
 
 type Props = {
@@ -15,6 +16,7 @@ type Props = {
   updatedText: string | null;
   history: ChartDataPoint[];
   routePolicy?: RoutePolicy | null;
+  specials?: SpecialRates;
 };
 
 const SPARK_DAYS = 30;
@@ -45,8 +47,8 @@ function change(values: number[]) {
 }
 
 function RateRow({
-  id, label, hint, value, values, locale, route,
-}: { id: string; label: string; hint: string; value: number | null; values: number[]; locale: string; route?: RouteState }) {
+  id, label, hint, value, special = null, values, locale, route,
+}: { id: string; label: string; hint: string; value: number | null; special?: number | null; values: number[]; locale: string; route?: RouteState }) {
   const isEn = locale === "en";
   const num = (v: number, d = 0) => formatLocalizedNumber(v, locale, { maximumFractionDigits: d });
   const spark = sparkline(values);
@@ -69,14 +71,16 @@ function RateRow({
       <span className={styles.hint}>{hint}</span>
       {route && (
         <span className={styles.routeStatus}>
-          <RoutePill active={route.active} locale={locale} />
+          {special !== null ? <SpecialPill locale={locale} /> : <RoutePill active={route.active} locale={locale} />}
           {route.active && <span>{routeLimitText(route, locale)}</span>}
         </span>
       )}
-      <strong className={styles.value}>
-        {value ? num(value) : (isEn ? "Contact us" : "تماس بگیرید")}
+      <strong className={styles.value} data-special={special !== null || undefined}>
+        {value ? <span>{num(special ?? value)}</span> : (isEn ? "Contact us" : "تماس بگیرید")}
         {value ? <span className={styles.currency}>{isEn ? "toman" : "تومان"}</span> : null}
+        {value && special !== null ? <span className={styles.currency}><span className="sr-only">{isEn ? "instead of today's rate of" : "به‌جای نرخ روز"} </span><s>{num(value)}</s></span> : null}
       </strong>
+      {value && special !== null ? <span className={styles.saving}>{specialSaving(special, value, locale)}</span> : null}
       {spark && (
         <div className={styles.sparkWrap}>
           <div className={styles.sparkBox} dir="ltr">
@@ -112,7 +116,7 @@ function RateRow({
   );
 }
 
-export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, updatedText, history, routePolicy }: Props) {
+export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, updatedText, history, routePolicy, specials }: Props) {
   const isEn = locale === "en";
   const recent = history.slice(-SPARK_DAYS);
 
@@ -136,6 +140,7 @@ export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, update
             label={isEn ? "Sell AUD" : "فروش دلار استرالیا"}
             hint={isEn ? "For transfers Iran → Australia" : "برای حواله ایران ← استرالیا"}
             value={sellAUD}
+            special={specials?.buy_aud}
             values={recent.map((p) => p.sell_aud)}
             route={routePolicy?.buy_aud}
           />
@@ -146,6 +151,7 @@ export default function RateBoard({ locale, buyAUD, sellAUD, lastUpdated, update
             label={isEn ? "Buy AUD" : "خرید دلار استرالیا"}
             hint={isEn ? "For transfers Australia → Iran" : "برای حواله استرالیا ← ایران"}
             value={buyAUD}
+            special={specials?.sell_aud}
             values={recent.map((p) => p.buy_aud)}
             route={routePolicy?.sell_aud}
           />
