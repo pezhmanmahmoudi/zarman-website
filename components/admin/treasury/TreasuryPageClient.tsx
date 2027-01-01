@@ -12,8 +12,13 @@ import { AdminRefreshButton } from "@/components/admin/ui/AdminRefreshButton";
 import shellStyles from "@/styles/admin/AdminShell.module.css";
 import s from "@/styles/admin/TreasuryWorkspace.module.css";
 
-export function TreasuryPageClient({ initialData, view, profitPeriod }: { initialData: TreasuryPageData; view: TreasuryView; profitPeriod?: string }) {
-  const load = useCallback(() => getTreasuryFullData({ profitPeriod }), [profitPeriod]);
+export function TreasuryPageClient({ initialData, view, profitPeriod, monthStart }: {
+  initialData: TreasuryPageData; view: TreasuryView; profitPeriod?: string; monthStart?: string;
+}) {
+  const load = useCallback(
+    () => getTreasuryFullData({ profitPeriod, profitRange: monthStart ? { start: monthStart } : undefined }),
+    [profitPeriod, monthStart],
+  );
   const { data, refresh, refreshing, refreshError } = useAdminSnapshot(initialData, load);
   const criticalCount = data.strategy?.criticalAlertCount ?? 0;
 

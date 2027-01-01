@@ -3,10 +3,11 @@ import { getTreasuryFullData } from "@/app/actions/treasury.actions";
 import type { AdminLedgerFilters } from "@/app/actions/admin.actions";
 import LedgerBusinessSnapshot from "./LedgerBusinessSnapshot";
 import LedgerCharts from "./LazyLedgerCharts";
-import Link from "next/link";
-import BusinessValueCards, { type BusinessValueSnapshot } from "@/components/admin/treasury/BusinessValueCards";
+import BusinessValueCards from "@/components/admin/treasury/BusinessValueCards";
+import ProfitSummaryCards from "@/components/admin/treasury/ProfitSummaryCards";
 import { readAllFinancialRows } from "@/lib/financial-reads";
-import { calcFeeIncomeToman, calcPrincipalToman } from "@/lib/pricing";
+import { calcPrincipalToman } from "@/lib/pricing";
+import { profitSummary } from "@/lib/profit-summary";
 import styles from "@/styles/admin/LedgerWorkspace.module.css";
 
 const fmtAUD = (value: number) => value.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,7 +21,6 @@ type InventoryFact = {
   trading: boolean;
   inventory_before: number;
   inventory: number;
-  realized_profit: number;
 };
 
 /** Only rendered by the Insights view; record browsing does not load this data. */
@@ -44,7 +44,7 @@ export default async function LedgerInsights({ filters }: { filters: AdminLedger
     .order("created_at", { ascending: true }).order("id").range(from, to)),
     readAllFinancialRows<InventoryFact>(async (from, to) => {
       const { data, error } = await db.rpc("get_accounting_inventory_facts")
-        .select("id:event_id,ledger_id,day,seq,quantity,trading,inventory_before,inventory,realized_profit")
+        .select("id:event_id,ledger_id,day,seq,quantity,trading,inventory_before,inventory")
         .order("seq").range(from, to);
       return { data: Array.isArray(data) ? data : null, error };
     }),
@@ -58,8 +58,6 @@ export default async function LedgerInsights({ filters }: { filters: AdminLedger
 
   let count = 0;
   let periodFeesAud = 0;
-  let periodFeesIrt = 0;
-  let periodTradingProfit = 0;
 
   // Separation of volumes to prevent diluted averages
   let periodBuyAud = 0;
@@ -104,7 +102,6 @@ export default async function LedgerInsights({ filters }: { filters: AdminLedger
       if (isValidTrade) {
         count += 1;
         periodFeesAud += feeAud;
-        periodFeesIrt += calcFeeIncomeToman(feeAud, rowRate);
       }
 
       if (isValidTrade && type === "buy_aud") {
@@ -124,8 +121,6 @@ export default async function LedgerInsights({ filters }: { filters: AdminLedger
     }
   });
   const hasRecordFilter = Boolean(filterType || filterSearch || filterAccount);
-  periodTradingProfit = factsInPeriod.filter(f => !hasRecordFilter || selectedLedgerIds.has(String(f.ledger_id)))
-    .reduce((sum, f) => sum + Number(f.realized_profit), 0);
 
   // Calculate isolated and accurate averages
   const periodAvgBuy = periodBuyAud > 0 ? periodBuyIrt / periodBuyAud : 0;
@@ -141,34 +136,29 @@ export default async function LedgerInsights({ filters }: { filters: AdminLedger
   ].filter(item => item.value > 0);
 
 
-  // Expenses belong to the period, not to individual ledger rows, so an operating
-  // profit exists only when the selection is a pure date range.
-  const periodExpensesIrt = statement ? -statement.lines.expenses.irt : null;
-  const periodOperatingProfit = !hasRecordFilter && periodExpensesIrt !== null
-    ? periodTradingProfit + periodFeesIrt - periodExpensesIrt : null;
-  const businessValues: BusinessValueSnapshot = statement ? {
-    currentBuyRate: statement.closingRate,
-    netAssetsAUD: statement.owner.closingNetAssets.aud,
-    netProfitAUD: statement.net.aud,
-    retainedProfitAUD: statement.owner.retained.aud,
-    totalExpensesAUD: -statement.lines.expenses.aud,
-    incomeBeforeExpensesAUD: statement.net.aud - statement.lines.expenses.aud,
-  } : accounting;
+  // Revenue is earned per transaction, so it follows every filter. Expenses belong
+  // to the period, not to ledger rows, so operating profit needs a pure date range.
+  const summary = statement ? profitSummary(statement) : null;
+  const matching = statement?.income.transactions.filter(row => !hasRecordFilter || selectedLedgerIds.has(row.id)) ?? [];
+  const periodMargin = matching.reduce((sum, row) => sum + row.marginAUD, 0);
+  const periodFees = matching.reduce((sum, row) => sum + row.feeAUD, 0)
+    + (hasRecordFilter || !statement ? 0 : statement.income.revenue.services);
+  const periodCosts = summary && !hasRecordFilter ? summary.costs : null;
+  const periodOperatingProfit = summary && !hasRecordFilter ? summary.operatingProfit : null;
+  const fmtMoney = (value: number) => value.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   return <div className={styles.insights}>
-    <BusinessValueCards accounting={businessValues} periodLabel={statement?.periodLabel} />
-    <p className={styles.insightNote} dir="rtl">
-      سود خالص دلاری (کارت بالا) معیار اصلی است و کاهش ارزش دارایی‌های تومانی با رشد نرخ را هم کسر می‌کند؛
-      «سود عملیاتی تومانی» در بخش پایین فقط کارایی معاملات را نشان می‌دهد و برای همین اگر به دلار تبدیل شود بزرگ‌تر است.
-      {" "}سودها و هزینه‌ها برای بازه تاریخ انتخاب‌شده‌اند؛ موجودی و نقدینگی، مانده امروز کل صرافی است.
-      {hasRecordFilter && " فیلتر نوع، حساب یا جستجو فقط روی حجم و سود معاملات اثر دارد."}
-      {" "}<Link href="/admin/treasury?view=profitability" prefetch={false}>ریز سود در خزانه › سودآوری</Link>
-    </p>
+    {summary ? (
+      <ProfitSummaryCards summary={summary} note={hasRecordFilter
+        ? `فیلتر نوع، حساب و جست‌وجو سود را تغییر نمی‌دهد؛ سود برای کل بازهٔ تاریخ است. ${matching.length.toLocaleString("en-AU")} معاملهٔ پیداشده \u2066${fmtMoney(periodMargin + periodFees)}\u2069 دلار درآمد داشتند.`
+        : "مانده‌ها و موجودی پایین صفحه مربوط به امروز و کل کسب‌وکار است."} />
+    ) : <BusinessValueCards accounting={accounting} />}
         <LedgerBusinessSnapshot
           operatingProfit={periodOperatingProfit}
-          periodExpenses={periodExpensesIrt}
-          periodTradingProfit={periodTradingProfit}
-          periodFeeIncome={periodFeesIrt}
+          periodCosts={periodCosts}
+          periodRevenue={periodMargin + periodFees}
+          periodMargin={periodMargin}
+          periodFees={periodFees}
           audInventory={accounting.audInventory}
           irtLiquidity={treasury.totalIranLiquidityIRT}
           netBusinessValue={accounting.netBusinessValueIRT}

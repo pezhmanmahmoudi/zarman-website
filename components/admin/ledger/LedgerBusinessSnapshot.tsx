@@ -14,12 +14,14 @@ import {
 import styles from "@/styles/admin/LedgerOverview.module.css";
 
 type LedgerBusinessSnapshotProps = {
-  /** Null when record filters make expenses unassignable. */
+  /** AUD, from the profit statement; null when record filters make expenses unassignable. */
   operatingProfit: number | null;
-  /** Paid expenses and transfer fees of the date range; null without a valid rate. */
-  periodExpenses: number | null;
-  periodTradingProfit: number;
-  periodFeeIncome: number;
+  /** Expenses and bank transfer fees of the date range, AUD; null with record filters or without a statement. */
+  periodCosts: number | null;
+  /** Revenue of the selected transactions (exchange margin plus fees), AUD. */
+  periodRevenue: number;
+  periodMargin: number;
+  periodFees: number;
   audInventory: number;
   irtLiquidity: number;
   netBusinessValue: number;
@@ -48,8 +50,6 @@ function Value({ value, currency }: { value: number | null; currency: "IRT" | "A
 }
 
 export default function LedgerBusinessSnapshot(props: LedgerBusinessSnapshotProps) {
-  const periodGrossProfit = props.periodTradingProfit + props.periodFeeIncome;
-
   return (
     <section className={styles.snapshot} dir="rtl" aria-labelledby="ledger-snapshot-title">
       <header className={styles.header}>
@@ -78,24 +78,24 @@ export default function LedgerBusinessSnapshot(props: LedgerBusinessSnapshotProp
             <TrendingUp size={20} />
           </span>
           <div>
-            <span className={styles.label}>سود عملیاتی دوره (تومانی)</span>
-            <Value value={props.operatingProfit} currency="IRT" />
+            <span className={styles.label}>سود عملیاتی دوره</span>
+            <Value value={props.operatingProfit} currency="AUD" />
             <small className={styles.description}>
               {props.operatingProfit === null
                 ? "با فیلتر نوع، حساب یا جستجو محاسبه نمی‌شود؛ هزینه‌ها به سطر خاصی تعلق ندارند"
-                : "سود ناخالص منهای هزینه‌های دوره؛ بر پایه بهای خرید، بدون اثر رشد نرخ"}
+                : "درآمد منهای هزینه‌های دوره؛ همان عدد خزانه و گزارش‌ها"}
             </small>
           </div>
         </article>
 
         <article className={styles.primaryMetric}>
-          <span className={`${styles.icon} ${periodGrossProfit >= 0 ? styles.iconPositive : styles.iconNegative}`}>
+          <span className={`${styles.icon} ${props.periodRevenue >= 0 ? styles.iconPositive : styles.iconNegative}`}>
             <CircleDollarSign size={20} />
           </span>
           <div>
-            <span className={styles.label}>سود ناخالص دوره</span>
-            <Value value={periodGrossProfit} currency="IRT" />
-            <small className={styles.description}>سود معامله به‌علاوه درآمد کارمزد دوره</small>
+            <span className={styles.label}>درآمد دوره</span>
+            <Value value={props.periodRevenue} currency="AUD" />
+            <small className={styles.description}>اختلاف نرخ و کارمزد معاملات، با نرخ خرید روز هر معامله</small>
           </div>
         </article>
 
@@ -129,16 +129,16 @@ export default function LedgerBusinessSnapshot(props: LedgerBusinessSnapshotProp
 
       <div className={styles.detailGrid}>
         <div className={styles.detailItem}>
-          <span><TrendingUp size={15} /> سود معاملات دوره</span>
-          <Value value={props.periodTradingProfit} currency="IRT" />
+          <span><TrendingUp size={15} /> درآمد از اختلاف نرخ</span>
+          <Value value={props.periodMargin} currency="AUD" />
         </div>
         <div className={styles.detailItem}>
-          <span><Banknote size={15} /> درآمد کارمزد دوره</span>
-          <Value value={props.periodFeeIncome} currency="IRT" />
+          <span><Banknote size={15} /> درآمد کارمزد</span>
+          <Value value={props.periodFees} currency="AUD" />
         </div>
         <div className={styles.detailItem}>
           <span><ReceiptText size={15} /> هزینه‌های دوره</span>
-          <Value value={props.periodExpenses === null ? null : -props.periodExpenses} currency="IRT" />
+          <Value value={props.periodCosts === null ? null : -props.periodCosts} currency="AUD" />
         </div>
         <div className={styles.detailItem}>
           <span><ArrowDownLeft size={15} /> میانگین نرخ خرید</span>

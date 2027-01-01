@@ -13,14 +13,22 @@ import {
   transferFeeAUD,
   type AccountingSnapshot,
   type AccountMeta,
-  type DollarRealized,
   type ExpenseRowInput,
   type LedgerRowInput,
   type OwnerLoanRowInput,
 } from "@/lib/accounting-engine";
+import { tradeAmountMismatch } from "@/lib/trade-amount-check";
+import { buildIncomeBreakdown, type IncomeBreakdown } from "@/lib/income-statement";
 
 export type MoneyLine = { aud: number; irt: number };
-export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null };
+export type ProfitStatementLedgerRow = LedgerRowInput & { date_jalali?: string | null; notes?: string | null; sender?: string | null; transaction_id?: string | null };
+/** A trade whose Toman amount does not fit its AUD amount and rate: almost always a typo. */
+export type SuspectTrade = {
+  id: string; date: string; dateGregorian: string; sender: string | null;
+  aud: number; toman: number; expectedToman: number;
+  /** How much the gap moves this period's profit, in AUD at the closing rate. */
+  effectAUD: number;
+};
 export type ProfitPeriodRange = { period: string; from: string | null; to: string; openingDate: string | null };
 /** Where a valuation rate came from: a confirmed month-end close, that day's AUD purchases, or the buy rate in Settings. */
 export type RateSource = "closed" | "trades" | "settings";
@@ -61,18 +69,16 @@ export type ProfitStatement = {
   rateSources: { opening: RateSource | null; closing: RateSource };
   monthClose: MonthCloseState | null;
   net: MoneyLine;
-  /** Locked in: closed trades, fees, expenses and corrections. Does not move with the rate. */
+  /** Earned from customers and spent on the business: operating profit plus balance corrections. Does not move with the rate. */
   realized: MoneyLine;
-  /** Not locked in: the change in what the toman still held is worth above its AUD cost. */
+  /** Currency revaluation: what the Toman we hold gained or lost in AUD because the rate moved. */
   paper: MoneyLine;
+  /** The period as an FX company reports it: revenue per transaction, costs, operating profit, revaluation. In AUD. */
+  income: IncomeBreakdown;
   /** The toman held at the end of the period, its AUD value at the closing rate and its AUD cost. */
   heldToman: { irt: number; valueAUD: number; costAUD: number };
   /** Change in AUD profit if the closing buy rate were 1,000 toman higher. */
   rateSensitivityAUD: number;
-  lines: {
-    trading: MoneyLine; fees: MoneyLine; expenses: MoneyLine; operating: MoneyLine; ownerFx: MoneyLine;
-    unpaidExpenses: MoneyLine; adjustments: MoneyLine;
-  };
   owner: { openingNetAssets: MoneyLine; contributed: MoneyLine; withdrawn: MoneyLine; retained: MoneyLine; closingNetAssets: MoneyLine };
   balances: { audBanks: MoneyLine; irtBanks: MoneyLine; transit: MoneyLine; customers: MoneyLine; ownerLoan: MoneyLine; unpaid: MoneyLine; freeAUD: number };
   expenses: {
@@ -81,6 +87,7 @@ export type ProfitStatement = {
     months: (MoneyLine & { month: string; label: string })[];
   };
   adjustmentRows: { id: string; date: string; account: string; aud: number; irt: number; notes: string | null }[];
+  suspectTrades: SuspectTrade[];
   checks: { balancesDifferenceAUD: number; stockDifferenceAUD: number; splitDifferenceAUD: number };
 };
 
@@ -106,6 +113,12 @@ type ProfitStatementInput = {
   closedMonths?: string[];
   serviceFeeIncomeIRT: number;
   pendingServiceFeeLiabilityIRT: number;
+  /**
+   * The buy rate each day is valued at (month close, that day's purchases, else
+   * the Settings rate of that day). A transaction's revenue is measured at it.
+   * Defaults to that day's purchases, else the closing rate.
+   */
+  referenceRate?: (date: string) => number;
 };
 
 const MONTHS_FA = ["ژانویه", "فوریه", "مارس", "آوریل", "مه", "ژوئن", "ژوئیه", "اوت", "سپتامبر", "اکتبر", "نوامبر", "دسامبر"];
@@ -240,6 +253,8 @@ export function dateRangePeriod(start?: string | null, end?: string | null): Pro
 function rangeLabel(range: ProfitPeriodRange): string {
   if (range.period === "all") return "کل دوره";
   if (/^\d{4}-\d{2}$/.test(range.period)) return monthLabel(range.period);
+  const month = range.from?.slice(0, 7);
+  if (month && range.from === `${month}-01` && range.to === monthEnd(month)) return monthLabel(month);
   if (range.from && range.to !== "9999-12-31") return `${range.from} تا ${range.to}`;
   return range.from ? `از ${range.from}` : `تا ${range.to}`;
 }
@@ -290,6 +305,13 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
   const signedLeg = (row: LedgerRowInput, currency: "AUD" | "IRT", amount: number) =>
     (currencies.get(row.receiver_account_id ?? "") === currency ? amount : 0) - (currencies.get(row.payer_account_id ?? "") === currency ? amount : 0);
 
+  // Every AUD amount of the period is valued at the rate of its own day, the same
+  // rate the balances are valued at: the period's last day at the closing rate.
+  const baseReference = input.referenceRate ?? ((date: string) => tradedBuyRateOn(ledgerRows, date) || rate);
+  const referenceRate = (date: string) => date === range.to ? rate
+    : range.openingDate && date === range.openingDate && openingRate > 0 ? openingRate
+    : baseReference(date) || rate;
+
   // ── Expenses ─────────────────────────────────────────────────────────────
   const expenseIRT = (expense: ExpenseRowInput) => expense.currency === "AUD"
     ? Number(expense.amount) * (Number(expense.exchange_rate) > 0 ? Number(expense.exchange_rate) : rate)
@@ -298,25 +320,12 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
   const feeIRT = (row: LedgerRowInput, fee: number) => fee * (executionRate(row) || rate);
   const paid = expenses.filter(expense => expense.status === "paid");
 
-  // AUD is the dollar cost (a toman expense costs what that toman cost in AUD);
-  // toman is what was actually paid.
-  const realizedChange = (pick: (realized: DollarRealized) => number) =>
-    pick(closing.dollarRealized) - (opening ? pick(opening.dollarRealized) : 0);
-  const byCategory = new Map<string, MoneyLine>();
-  for (const expense of paid.filter(item => inPeriod(item.date))) {
-    byCategory.set(expense.category, sumLines(byCategory.get(expense.category) ?? { aud: 0, irt: 0 }, { aud: 0, irt: expenseIRT(expense) }));
-  }
-  for (const category of new Set([...byCategory.keys(), ...Object.keys(closing.dollarRealized.expensesByCategory)])) {
-    const aud = -realizedChange(realized => realized.expensesByCategory[category] ?? 0);
-    if (!byCategory.has(category) && Math.abs(aud) < 0.005) continue;
-    byCategory.set(category, { aud, irt: byCategory.get(category)?.irt ?? 0 });
-  }
-  const transferFees = { aud: -realizedChange(realized => realized.transferFees), irt: change(a => a.transferFeesIRT) };
+  const transferFees = fromAUD(feeRows.filter(item => inPeriod(item.row.date_gregorian)).reduce((sum, item) => sum + item.fee, 0));
 
   const lastMonth = (range.to < input.today ? range.to : input.today).slice(0, 7);
   const firstMonth = input.firstDate?.slice(0, 7) ?? lastMonth;
   const monthExpenses = (month: string) => sumLines(
-    ...paid.filter(e => e.date.slice(0, 7) === month).map(e => ({ aud: expenseCostAUD(e, currencies, rate), irt: expenseIRT(e) })),
+    ...paid.filter(e => e.date.slice(0, 7) === month).map(e => ({ aud: expenseCostAUD(e, currencies, referenceRate(e.date)), irt: expenseIRT(e) })),
     ...feeRows.filter(item => item.row.date_gregorian.slice(0, 7) === month).map(item => ({ aud: item.fee, irt: feeIRT(item.row, item.fee) })),
   );
   const trend = Array.from({ length: EXPENSE_TREND_MONTHS }, (_, index) => shiftMonth(lastMonth, -index))
@@ -324,20 +333,19 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     .map(month => ({ month, label: monthLabel(month), ...monthExpenses(month) }));
 
   // ── Statement ────────────────────────────────────────────────────────────
-  // Profit is measured in AUD, so only toman can gain or lose against it.
-  // Realized lines come from the dollar book and do not move with the rate;
-  // the paper line is the toman still held, valued at the period's rates.
-  const trading = fromAUD(realizedChange(realized => realized.trading));
-  const fees = fromAUD(realizedChange(realized => realized.fees));
-  const expenseLine = fromAUD(realizedChange(realized => realized.expenses + realized.transferFees));
-  const operating = sumLines(trading, fees, expenseLine);
-  const ownerFx = fromAUD(realizedChange(realized => realized.owner));
-  const unpaidExpenses = fromAUD(realizedChange(realized => realized.unpaidExpenses));
-  const adjustments = fromAUD(realizedChange(realized => realized.adjustments));
+  // Revenue is earned on each transaction at the rate of its day; costs come
+  // off it; the rest of the change in net assets is currency revaluation.
   const net = fromAUD(change(a => a.netProfitAUD));
-  const paper = fromAUD(change(a => a.tomanUnrealizedAUD));
+  const tomanIn = (snapshot: AccountingSnapshot | null) => snapshot
+    ? Object.values(snapshot.drawerBalances).filter(d => d.currency === "IRT").reduce((sum, d) => sum + d.balance, 0) : 0;
+  const income = buildIncomeBreakdown({
+    rows: ledgerRows.filter(row => row.date_gregorian <= range.to),
+    expenses, ownerLoans, accounts, inPeriod, referenceRate,
+    closingRate: rate, openingRate: opening ? openingRate : null,
+    openingTomanIRT: tomanIn(opening), netAUD: net.aud,
+  });
+  const paper = fromAUD(income.revaluation.total);
   const realized = minusLine(net, paper);
-  const splitDifferenceAUD = realized.aud - sumLines(operating, ownerFx, unpaidExpenses, adjustments).aud;
 
   // ── Owner and balances ───────────────────────────────────────────────────
   const contributed = fromAUD(change(a => a.ownerCapitalContributedAUD));
@@ -373,7 +381,7 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     net, realized, paper,
     heldToman: { irt: closing.tomanPositionIRT, valueAUD: closing.tomanPositionIRT / rate, costAUD: closing.tomanCostAUD },
     rateSensitivityAUD: (snapshotThrough(range.to, rate + 1000).netProfitAUD ?? 0) - closing.netProfitAUD,
-    lines: { trading, fees, expenses: expenseLine, operating, ownerFx, unpaidExpenses, adjustments },
+    income,
     owner: {
       openingNetAssets: fromAUD(opening?.netAssetsAUD ?? 0),
       contributed, withdrawn,
@@ -382,7 +390,7 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
     },
     balances: { ...balances, freeAUD: closing.audInventory },
     expenses: {
-      categories: [...byCategory.entries()].map(([category, line]) => ({ category, ...line })).sort((a, b) => b.aud - a.aud),
+      categories: income.expenses.categories,
       transferFees,
       months: trend,
     },
@@ -398,10 +406,20 @@ export function buildProfitStatement(input: ProfitStatementInput): ProfitStateme
         notes: r.notes ?? null,
       }))
       .filter(r => r.aud !== 0 || r.irt !== 0),
+    suspectTrades: ledgerRows
+      .filter(r => (r.entry_type ?? "trade") === "trade" && !r.request_fee_entry_id && inPeriod(r.date_gregorian))
+      .flatMap(r => {
+        const mismatch = tradeAmountMismatch({ aud: Number(r.amount_aud), toman: Number(r.amount_toman), rate: Number(r.exchange_rate), feeAUD: Number(r.fee_aud) });
+        return mismatch ? [{
+          id: r.id, date: r.date_jalali || r.date_gregorian, dateGregorian: r.date_gregorian, sender: r.sender ?? null,
+          aud: Number(r.amount_aud), toman: Number(r.amount_toman), expectedToman: mismatch.expectedToman,
+          effectAUD: signedLeg(r, "IRT", Number(r.amount_toman) - mismatch.expectedToman) / rate,
+        }] : [];
+      }),
     checks: {
       balancesDifferenceAUD: sumLines(...Object.values(balances)).aud - closing.netAssetsAUD,
       stockDifferenceAUD: closing.audInventory - (audDrawers - outsideStockAUD),
-      splitDifferenceAUD,
+      splitDifferenceAUD: income.revenue.total - income.directCosts - income.expenses.total + income.adjustments + income.revaluation.total - net.aud,
     },
   };
 }
@@ -413,12 +431,24 @@ export type ProfitTrendPoint = {
   partial: boolean;
   /** Net profit earned in the month, AUD (closing minus opening snapshot). */
   netAUD: number;
+  /** Revenue from customers (spread, fees, service fees), AUD. */
+  revenueAUD: number;
+  /** Revenue less direct costs and operating expenses, AUD. */
+  operatingAUD: number;
+  /** Currency revaluation and balance corrections: net minus operating, AUD. */
+  revaluationAUD: number;
+  /** Balance corrections (reconciliation rows); net = operating + revaluation + corrections. */
+  adjustmentsAUD: number;
+  transactions: number;
+  volumeAUD: number;
   /** Net profit since the first recorded day, AUD, at the month-end rate. */
   cumulativeAUD: number;
   netAssetsAUD: number;
 };
 
-type ProfitTrendInput = Omit<ProfitStatementInput, "range" | "closingRate" | "openingRate"> & {
+type ProfitTrendInput = Omit<ProfitStatementInput, "range" | "closingRate" | "openingRate" | "referenceRate"> & {
+  /** The rate each day is valued at; defaults to that day's purchases, else the month-end rate. */
+  referenceRate?: (date: string) => number;
   /** Buy rate in force on a date; month ends use the rate recorded on or before that day. */
   rateAt: (date: string) => number;
 };
@@ -437,6 +467,9 @@ export function buildProfitTrend(input: ProfitTrendInput): ProfitTrendPoint[] {
   const months = activityMonths(input.firstDate, input.today).reverse();
   const points: ProfitTrendPoint[] = [];
   let previous = 0;
+  let previousSnapshot: AccountingSnapshot | null = null;
+  let previousRate = 0;
+  let previousEnd = "";
   for (const month of months) {
     const end = monthEnd(month);
     const partial = end >= input.today;
@@ -449,13 +482,34 @@ export function buildProfitTrend(input: ProfitTrendInput): ProfitTrendPoint[] {
       input.accounts, rate, input.serviceFeeIncomeIRT, input.pendingServiceFeeLiabilityIRT,
     );
     if (snapshot.netProfitAUD === null || snapshot.netAssetsAUD === null) return [];
+    const from = `${month}-01`;
+    const dayRate = (date: string) => date === end || (partial && date === input.today) ? rate
+      : date === previousEnd && previousRate > 0 ? previousRate
+      : (input.referenceRate?.(date) || tradedBuyRateOn(input.ledgerRows, date) || rate);
+    const income = buildIncomeBreakdown({
+      rows: input.ledgerRows.filter(row => row.date_gregorian <= end),
+      expenses: input.expenses, ownerLoans: input.ownerLoans, accounts: input.accounts,
+      inPeriod: date => date >= from && date <= end, referenceRate: dayRate,
+      closingRate: rate, openingRate: previousSnapshot ? previousRate : null,
+      openingTomanIRT: previousSnapshot ? Object.values(previousSnapshot.drawerBalances).filter(d => d.currency === "IRT").reduce((sum, d) => sum + d.balance, 0) : 0,
+      netAUD: snapshot.netProfitAUD - previous,
+    });
     points.push({
       month, label: monthLabel(month), partial,
+      revenueAUD: income.revenue.total,
+      operatingAUD: income.operatingProfit,
+      revaluationAUD: income.revaluation.total,
+      adjustmentsAUD: income.adjustments,
+      transactions: income.kpis.transactions,
+      volumeAUD: income.kpis.volumeAUD,
       netAUD: snapshot.netProfitAUD - previous,
       cumulativeAUD: snapshot.netProfitAUD,
       netAssetsAUD: snapshot.netAssetsAUD,
     });
     previous = snapshot.netProfitAUD;
+    previousSnapshot = snapshot;
+    previousRate = rate;
+    previousEnd = end;
   }
   return points;
 }

@@ -31,6 +31,7 @@ import { complianceDb, isComplianceUnavailable } from "@/lib/compliance/screenin
 import { customerRequest, FINISHED_REQUEST_STATUSES, readOverviewRequests } from "@/lib/dashboard/overview-read";
 import { computeMatchLegs, isPrefunded, matchIneligibility, matchSide, matchWaitMinutesLeft, mergedLeg, recipientAccountForMatch, recipientRemaining, sameAccountGroups, suggestMatches, type MatchLeg, type MatchLimit } from "@/lib/requests/matching";
 import { receiptsMissing, stillPaying, withMissingReceipts } from "@/lib/requests/match-receipts";
+import { requestTradeSides, tradeAmountMismatch } from "@/lib/trade-amount-check";
 
 const REQUEST_DELIVERY_COLUMNS = "id,event_id,request_id,audience,recipient_email,locale,status,attempts,last_error,created_at,first_attempt_at,lease_expires_at,provider_id";
 
@@ -453,6 +454,16 @@ async function mutate(input: RequestMutationInput, admin: boolean): Promise<Exch
     p_actor_id: actor.id, p_request_id: input.requestId, p_expected_version: input.expectedVersion,
     p_command_key: input.commandKey, p_payload: payload,
   };
+  // A mistyped deposit (one digit too many or too few) would go straight into the ledger and the profit.
+  if (admin && input.action === "finalize_funds" && !direct) {
+    const current = await db.from("exchange_requests").select("quote").eq("id", input.requestId).single();
+    if (current.error || !current.data) throw new Error("The request could not be loaded. Refresh the page.");
+    const quote = current.data.quote as ExchangeRequest["quote"] | null;
+    const sides = quote && requestTradeSides({ amount: Number(payload.final_funding_total ?? quote.funding_total), currency: quote.funding_currency },
+      { amount: Number(payload.final_recipient_amount ?? quote.recipient_amount), currency: quote.recipient_currency });
+    const mismatch = sides && tradeAmountMismatch({ ...sides, rate: Number(payload.accounting_rate), feeAUD: Number(payload.accounting_fee_aud) });
+    if (mismatch) throw new Error(`The Toman amount does not fit the AUD amount and rate. It should be about ${mismatch.expectedToman.toLocaleString("en-US")} Toman. Nothing was saved.`);
+  }
   // The money never reaches our bank, so the two checks are kept on record before it counts as paid.
   if (direct && input.action === "finalize_funds") {
     const { error: auditError } = await db.from("audit_logs").insert([{ actor_id: actor.id, actor_email: actor.email ?? "", action: "DIRECT_SETTLEMENT_PAYMENT_CHECKED",

@@ -12,7 +12,7 @@ export const TREASURY_VIEWS = {
   strategy: { group: "insights", label: "Strategy", title: "Treasury strategy", description: "Review the health score, recommendations, and pricing guidance." },
   inventory: { group: "insights", label: "Inventory", title: "Market & inventory", description: "Understand AUD holdings, target levels, and inventory forecasts." },
   exposure: { group: "insights", label: "Exposure", title: "Currency exposure", description: "Review your currency allocation against the configured risk thresholds." },
-  profitability: { group: "insights", label: "Profitability", title: "Profitability", description: "Review net assets and profit in AUD, with operating results, inventory gains, and currency translation shown separately." },
+  profitability: { group: "insights", label: "Profitability", title: "Profitability", description: "Revenue, costs and profit in AUD, reported the way FX companies do, with currency revaluation shown separately." },
   settings: { group: "settings", label: "Settings", title: "Treasury settings", description: "Set the targets and thresholds used by treasury monitoring." },
 } as const;
 

@@ -1,4 +1,5 @@
 import type { BusinessValueSnapshot } from "@/components/admin/treasury/BusinessValueCards";
+import type { ProfitSummary } from "@/lib/profit-summary";
 
 export type ReportPreset = "this-month" | "last-month" | "quarter" | "year" | "custom";
 
@@ -156,6 +157,9 @@ export type ReportCustomerSummary = {
 
 export type EnterpriseReportData = {
   businessValues: BusinessValueSnapshot;
+  /** Profit of the period and the one before, from the Treasury profit statement (AUD). */
+  profit: ProfitSummary | null;
+  profitPrevious: ProfitSummary | null;
   dashboard: ReportDashboard;
   accounts: ReportAccountSummary[];
   topCustomers: ReportCustomerSummary[];

@@ -3,6 +3,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { requireAdmin } from "@/app/actions/admin.actions";
 import { getTreasuryFullData } from "@/app/actions/treasury.actions";
+import { profitSummary } from "@/lib/profit-summary";
+import { withStatementProfit } from "@/lib/reporting/statement-profit";
 import { resolveReportPeriod } from "@/lib/reporting/date-range";
 import { buildReportDashboard } from "@/lib/reporting/report-engine";
 import {
@@ -145,17 +147,22 @@ export async function getEnterpriseReportData(input: {
     loadAccountSummaries(db, period.start, period.end),
     loadTopCustomers(db, period.start, period.end),
     Promise.resolve(refreshState),
-    getTreasuryFullData(),
+    getTreasuryFullData({
+      profitRange: { start: period.start, end: period.end },
+      profitPreviousRange: { start: period.previousStart, end: period.previousEnd },
+    }),
   ]);
   if (currentResult.error) throw new Error(currentResult.error.message);
   if (previousResult.error) throw new Error(previousResult.error.message);
   if (refreshResult.error) throw new Error(refreshResult.error.message);
 
-  const dashboard = buildReportDashboard(
+  const profit = treasuryData.profitStatement ? profitSummary(treasuryData.profitStatement) : null;
+  const profitPrevious = treasuryData.profitStatementPrevious ? profitSummary(treasuryData.profitStatementPrevious) : null;
+  const dashboard = withStatementProfit(buildReportDashboard(
     period,
     (currentResult.data ?? []).map((row) => normalizeDailyRow(row as unknown as Record<string, unknown>)),
     (previousResult.data ?? []).map((row) => normalizeDailyRow(row as unknown as Record<string, unknown>)),
-  );
+  ), profit, profitPrevious);
   const refresh = refreshResult.data;
   const a = treasuryData.accounting;
   return {
@@ -164,6 +171,8 @@ export async function getEnterpriseReportData(input: {
       netProfitAUD: a.netProfitAUD, retainedProfitAUD: a.retainedProfitAUD,
       incomeBeforeExpensesAUD: a.incomeBeforeExpensesAUD, totalExpensesAUD: a.totalExpensesAUD,
     },
+    profit,
+    profitPrevious,
     dashboard,
     accounts,
     topCustomers,

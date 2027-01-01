@@ -28,6 +28,7 @@ import {
   profitPeriodRange, profitTrendRateDates, valuationRate,
   type MonthClose, type ProfitStatement, type ProfitStatementLedgerRow, type ProfitTrendPoint, type RateSource,
 } from "@/lib/profit-statement";
+import { bookSettlementTradesWhenFunded, type FundedSettlementTrade } from "@/lib/direct-settlement-trades";
 
 // ── Private helpers ────────────────────────────────────────────────────────
 
@@ -47,6 +48,35 @@ async function buyRateAsOf(db: ReturnType<typeof makeServiceRoleClient>, date: s
   const first = await db.from("rates_history").select("buy_aud").order("date", { ascending: true }).limit(1).maybeSingle();
   if (first.error) throw new Error("نرخ پایان دوره دریافت نشد؛ صورت سود محاسبه نشد.");
   return Number(first.data?.buy_aud ?? 0);
+}
+
+/**
+ * Every posted buy rate up to today, oldest first, as a lookup that gives the
+ * rate in force on any date (dates before the first rate use that first rate).
+ */
+async function readPostedBuyRates(db: ReturnType<typeof makeServiceRoleClient>, today: string): Promise<(date: string) => number> {
+  const dates: string[] = [];
+  const rates: number[] = [];
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db.from("rates_history").select("date, buy_aud").lte("date", today)
+      .order("date", { ascending: true }).range(from, from + PAGE - 1);
+    if (error) throw new Error("نرخ‌های ثبت‌شدهٔ خرید خوانده نشد؛ صورت سود محاسبه نشد.");
+    const page = (data ?? []) as { date: string; buy_aud: number | string | null }[];
+    for (const row of page) {
+      const rate = Number(row.buy_aud ?? 0);
+      if (rate > 0) { dates.push(String(row.date).slice(0, 10)); rates.push(rate); }
+    }
+    if (page.length < PAGE) break;
+  }
+  return (date: string) => {
+    let low = 0, high = dates.length - 1, found = -1;
+    while (low <= high) {
+      const mid = (low + high) >> 1;
+      if (dates[mid] <= date) { found = mid; low = mid + 1; } else high = mid - 1;
+    }
+    return found >= 0 ? rates[found] : rates[0] ?? 0;
+  };
 }
 
 const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
@@ -81,6 +111,79 @@ async function readMonthCloses(db: ReturnType<typeof makeServiceRoleClient>): Pr
     throw new Error("بستن‌های ماهانه دریافت نشد؛ صورت سود با نرخ ناقص محاسبه نشد.");
   }
   return { closes: (data ?? []).map(row => toMonthClose(row as MonthCloseRow)), available: true };
+}
+
+/**
+ * Matched customers whose payment went into a direct-settlement account and was
+ * confirmed, with the amounts agreed on their transaction. The profit page books
+ * their trade on that day (see bookSettlementTradesWhenFunded).
+ */
+type SettlementMemberRow = { match_id: string; request_id: string; funded_at: string; released?: boolean | null };
+type SettlementRequestRow = {
+  id: string; reference_code: string | null; status: string; transaction_id: string | null;
+  quote: { funding_currency?: string; recipient_currency?: string; company_trade_type?: string; sender_snapshot?: { name?: string | null } | null } | null;
+};
+
+async function readFundedSettlementTrades(
+  db: ReturnType<typeof makeServiceRoleClient>,
+  accounts: { id: unknown; currency: unknown; direct_settlement?: unknown }[],
+): Promise<FundedSettlementTrade[]> {
+  const settlementAccounts = new Map<string, string>();
+  for (const account of accounts) if (account.direct_settlement === true) settlementAccounts.set(String(account.currency), String(account.id));
+  if (!settlementAccounts.has("AUD") || !settlementAccounts.has("IRT")) return [];
+  const failed = "پرداخت‌های تسویهٔ مستقیم دریافت نشد؛ صورت سود با داده ناقص محاسبه نشد.";
+  const members = await db.from("exchange_request_match_members").select("*").not("funded_at", "is", null);
+  if (members.error) {
+    if (MISSING_TABLE_CODES.includes(members.error.code ?? "")) return [];
+    throw new Error(failed);
+  }
+  const funded = ((members.data ?? []) as SettlementMemberRow[]).filter(member => member.released !== true);
+  if (!funded.length) return [];
+  const requestIds = [...new Set(funded.map(member => String(member.request_id)))];
+  const matchIds = [...new Set(funded.map(member => String(member.match_id)))];
+  const [matches, requests, payments] = await Promise.all([
+    db.from("exchange_request_matches").select("id, status").in("id", matchIds),
+    db.from("exchange_requests").select("id, reference_code, status, transaction_id, quote").in("id", requestIds),
+    db.from("exchange_request_current_payments").select("request_id, account_id, excluded").in("request_id", requestIds),
+  ]);
+  if (matches.error || requests.error || payments.error) throw new Error(failed);
+  const liveMatches = new Set((matches.data ?? []).filter(match => match.status === "active" || match.status === "settled").map(match => String(match.id)));
+  const paidIntoSettlement = new Set((payments.data ?? [])
+    .filter(payment => !payment.excluded && [...settlementAccounts.values()].includes(String(payment.account_id)))
+    .map(payment => String(payment.request_id)));
+  const requestById = new Map(((requests.data ?? []) as SettlementRequestRow[]).map(request => [String(request.id), request]));
+  const candidates = funded.flatMap(member => {
+    const request = requestById.get(String(member.request_id));
+    if (!request?.transaction_id || !liveMatches.has(String(member.match_id)) || !paidIntoSettlement.has(String(request.id))) return [];
+    if (["cancelled", "expired", "rejected", "refunded"].includes(String(request.status))) return [];
+    const collection = settlementAccounts.get(String(request.quote?.funding_currency));
+    const payout = settlementAccounts.get(String(request.quote?.recipient_currency));
+    return collection && payout && collection !== payout ? [{ member, request, collection, payout }] : [];
+  });
+  if (!candidates.length) return [];
+  const transactions = await db.from("transactions")
+    .select("id, type, amount_aud, equivalent_toman, applied_rate, ledger_fee_aud")
+    .in("id", candidates.map(item => String(item.request.transaction_id)));
+  if (transactions.error) throw new Error(failed);
+  const transactionById = new Map((transactions.data ?? []).map(row => [String(row.id), row]));
+  return candidates.flatMap(({ member, request, collection, payout }) => {
+    const transaction = transactionById.get(String(request.transaction_id));
+    const type = transaction?.type ?? request.quote?.company_trade_type;
+    if (!transaction || (type !== "buy_aud" && type !== "sell_aud")) return [];
+    return [{
+      transactionId: String(request.transaction_id),
+      reference: String(request.reference_code ?? ""),
+      fundedAt: String(member.funded_at),
+      type,
+      amountAUD: Number(transaction.amount_aud),
+      amountToman: Number(transaction.equivalent_toman),
+      rate: Number(transaction.applied_rate),
+      feeAUD: Number(transaction.ledger_fee_aud ?? 0),
+      collectionAccountId: collection,
+      payoutAccountId: payout,
+      sender: request.quote?.sender_snapshot?.name ?? null,
+    }];
+  });
 }
 
 async function writeAuditLog(args: {
@@ -148,6 +251,8 @@ export type TreasuryPageData = {
   profitStatement?: ProfitStatement | null;
   /** Month-by-month net profit; only loaded for the profitability workspace. */
   profitTrend?: ProfitTrendPoint[];
+  /** The statement of `profitPreviousRange`, for period comparisons (Reports). */
+  profitStatementPrevious?: ProfitStatement | null;
 };
 
 export type TreasuryDataOptions = {
@@ -155,6 +260,8 @@ export type TreasuryDataOptions = {
   profitPeriod?: string;
   /** A free date range, e.g. the ledger's filters; loads the statement only. */
   profitRange?: { start?: string; end?: string };
+  /** A second date range built from the same data, e.g. the period before `profitRange`. */
+  profitPreviousRange?: { start?: string; end?: string };
 };
 
 // ── Server Actions ─────────────────────────────────────────────────────────
@@ -252,6 +359,8 @@ async function loadTreasuryData(
     id: String(r.id),
     date_jalali: r.date_jalali as string | null,
     notes: r.notes as string | null,
+    sender: r.sender as string | null,
+    transaction_id: r.transaction_id as string | null,
     type: r.type as string,
     entry_type: r.entry_type as string | null,
     amount_aud: Number(r.amount_aud ?? 0),
@@ -341,8 +450,9 @@ async function loadTreasuryData(
   const strategy = generateStrategyOutput(treasury, accounting);
 
   let profitStatement: ProfitStatement | null = null;
+  let profitStatementPrevious: ProfitStatement | null = null;
   let profitTrend: ProfitTrendPoint[] | undefined;
-  if (options.profitPeriod || options.profitRange) {
+  if (options.profitPeriod || options.profitRange || options.profitPreviousRange) {
     const today = sydneyToday();
     const firstDate = firstActivityDate(ledgerRows, expenseInputs, loanInputs);
     const range = options.profitPeriod
@@ -359,28 +469,49 @@ async function loadTreasuryData(
         ?? { rate: await buyRateAsOf(db, date), source: "settings" };
     const close = closes.find(item => item.month === range.period) ?? null;
     const trendDates = options.profitPeriod ? profitTrendRateDates(firstDate, today) : [];
-    const [closing, opening, trendRates, suggestion] = await Promise.all([
+    const [closing, opening, trendRates, suggestion, postedRateOn] = await Promise.all([
       rateOn(range.to),
       range.openingDate ? rateOn(range.openingDate) : null,
       Promise.all(trendDates.map(date => rateOn(date))),
       // What a close of this month would start from, ignoring any close already saved.
       canCloseMonth(range.period, today) && !close ? rateOn(range.to, new Map()) : null,
+      readPostedBuyRates(db, today),
     ]);
+    // Each transaction's revenue is measured against the rate its day is valued at,
+    // the same rate as the balances, so revenue and revaluation never overlap.
+    const referenceRate = (date: string) =>
+      valuationRate(date, { today, currentBuyRate, ledgerRows, closedRates })?.rate ?? postedRateOn(date);
+    // An unpaid direct-settlement payout is owed in its own currency at the agreed
+    // amount from the day the customer's payment was confirmed.
+    const statementRows = bookSettlementTradesWhenFunded(ledgerRows, await readFundedSettlementTrades(db, allAccounts));
     const statementInput = {
-      firstDate, today, ledgerRows, expenses: expenseInputs, ownerLoans: loanInputs, accounts: accountsMeta,
+      firstDate, today, ledgerRows: statementRows, expenses: expenseInputs, ownerLoans: loanInputs, accounts: accountsMeta,
       serviceFeeIncomeIRT: Number(serviceFeeRes.data ?? 0),
       pendingServiceFeeLiabilityIRT,
     };
     profitStatement = buildProfitStatement({
-      ...statementInput, range,
+      ...statementInput, range, referenceRate,
       closingRate: closing.rate, closingRateSource: closing.source,
       openingRate: opening?.rate ?? 0, openingRateSource: opening?.source,
       close, closesAvailable, closedMonths: closes.map(item => item.month),
       closeSuggestion: suggestion && suggestion.source !== "closed" ? { rate: suggestion.rate, source: suggestion.source } : null,
     });
+    if (options.profitPreviousRange) {
+      const previousRange = dateRangePeriod(options.profitPreviousRange.start, options.profitPreviousRange.end);
+      const [previousClosing, previousOpening] = await Promise.all([
+        rateOn(previousRange.to),
+        previousRange.openingDate ? rateOn(previousRange.openingDate) : null,
+      ]);
+      profitStatementPrevious = buildProfitStatement({
+        ...statementInput, range: previousRange, referenceRate,
+        closingRate: previousClosing.rate, closingRateSource: previousClosing.source,
+        openingRate: previousOpening?.rate ?? 0, openingRateSource: previousOpening?.source,
+        close: null, closesAvailable, closedMonths: closes.map(item => item.month), closeSuggestion: null,
+      });
+    }
     if (options.profitPeriod) {
       const rates = new Map(trendDates.map((date, index) => [date, trendRates[index].rate]));
-      profitTrend = buildProfitTrend({ ...statementInput, rateAt: date => rates.get(date) ?? 0 });
+      profitTrend = buildProfitTrend({ ...statementInput, referenceRate, rateAt: date => rates.get(date) ?? 0 });
     }
   }
 
@@ -409,6 +540,7 @@ async function loadTreasuryData(
     settings,
     profitStatement,
     profitTrend,
+    profitStatementPrevious,
   };
 }
 

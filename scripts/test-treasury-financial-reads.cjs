@@ -34,6 +34,8 @@ function harness({ tables = {}, errors = {}, enabled = false, rpcError = null, p
         order() { return query; },
         eq() { return query; },
         lte() { return query; },
+        in() { return query; },
+        not() { return query; },
         limit(amount) { to = amount - 1; return query; },
         range(start, end) { from = start; to = end; return query; },
         maybeSingle() { single = true; return query; },
@@ -59,12 +61,17 @@ function harness({ tables = {}, errors = {}, enabled = false, rpcError = null, p
     '@/lib/reconciliation-engine': {},
     '@/lib/financial-reads': financialReads,
     '@/lib/owner-funding': ownerFunding,
+    '@/lib/direct-settlement-trades': loadTypeScript('lib/direct-settlement-trades.ts'),
     '@/lib/profit-statement': {
       firstActivityDate: () => '2026-01-05',
       profitPeriodRange: period => (period === 'all'
         ? { period, from: null, to: '9999-12-31', openingDate: null }
         : { period, from: `${period}-01`, to: `${period}-31`, openingDate: '2026-02-28' }),
       buildProfitStatement: input => { captured.profitStatement = input; return { period: input.range.period }; },
+      buildProfitTrend: () => [],
+      profitTrendRateDates: () => [],
+      canCloseMonth: () => false,
+      valuationRate: () => null,
     },
   });
   return { ...actions, captured };
@@ -138,4 +145,46 @@ test('missing fee sources are tolerated only for a disabled unused workflow', as
   await assert.rejects(harness({ errors, enabled: true }).getTreasuryFullData());
   await assert.rejects(harness({ errors, tables: { ledger: [{ id: 'ledger', request_fee_entry_id: 'fee' }] } }).getTreasuryFullData());
   await assert.rejects(harness({ errors: { ...errors, exchange_request_settings: { code: '42501', message: 'Denied' } } }).getTreasuryFullData());
+});
+
+test('the profit page books an unpaid direct-settlement payout on the day the payment was confirmed', async () => {
+  const tables = (overrides = {}) => ({
+    bank_accounts: [
+      { id: 'bank', currency: 'AUD', account_type: 'bank', account_name: 'Bank', is_active: true },
+      { id: 'dsA', currency: 'AUD', account_type: 'transit', account_name: 'Direct settlement (AUD)', is_active: true, direct_settlement: true },
+      { id: 'dsI', currency: 'IRT', account_type: 'transit', account_name: 'Direct settlement (IRT)', is_active: true, direct_settlement: true },
+    ],
+    exchange_request_match_members: [{ match_id: 'm1', request_id: 'r1', role: 'anchor', funded_at: '2026-12-26T10:18:20Z', released: false }],
+    exchange_request_matches: [{ id: 'm1', status: 'active' }],
+    exchange_requests: [{ id: 'r1', reference_code: 'ZE40702', status: 'ready', transaction_id: 't1',
+      quote: { funding_currency: 'IRT', recipient_currency: 'AUD', company_trade_type: 'sell_aud', sender_snapshot: { name: 'Test Customer' } } }],
+    exchange_request_current_payments: [{ request_id: 'r1', account_id: 'dsI', excluded: false }],
+    transactions: [{ id: 't1', type: 'sell_aud', amount_aud: '1500', equivalent_toman: '281865000', applied_rate: '187910', ledger_fee_aud: '0' }],
+    ...overrides,
+  });
+  const owed = harness({ tables: tables() });
+  await owed.getTreasuryFullData({ profitPeriod: '2026-12' });
+  const booked = owed.captured.profitStatement.ledgerRows.filter(row => row.transaction_id === 't1');
+  assert.equal(booked.length, 1);
+  assert.equal(booked[0].date_gregorian, '2026-12-26');
+  assert.equal(booked[0].type, 'sell_aud');
+  assert.equal(booked[0].amount_aud, 1500);
+  assert.equal(booked[0].amount_toman, 281865000);
+  assert.equal(booked[0].payer_account_id, 'dsA');
+  assert.equal(booked[0].receiver_account_id, 'dsI');
+  assert.equal(owed.captured.accounting[0].length, 0, 'the ledger and the other treasury cards are unchanged');
+
+  for (const overrides of [
+    { exchange_request_matches: [{ id: 'm1', status: 'released' }] },
+    { exchange_request_match_members: [{ match_id: 'm1', request_id: 'r1', role: 'anchor', funded_at: '2026-12-26T10:18:20Z', released: true }] },
+    { exchange_request_current_payments: [{ request_id: 'r1', account_id: 'bank', excluded: false }] },
+  ]) {
+    const none = harness({ tables: tables(overrides) });
+    await none.getTreasuryFullData({ profitPeriod: '2026-12' });
+    assert.equal(none.captured.profitStatement.ledgerRows.length, 0);
+  }
+  await assert.rejects(harness({ tables: tables(), errors: { transactions: { code: '57014', message: 'Timed out' } } }).getTreasuryFullData({ profitPeriod: '2026-12' }));
+  const before = harness({ tables: tables(), errors: { exchange_request_match_members: { code: '42P01', message: 'missing' } } });
+  await before.getTreasuryFullData({ profitPeriod: '2026-12' });
+  assert.equal(before.captured.profitStatement.ledgerRows.length, 0);
 });

@@ -5,7 +5,7 @@ import {
 } from "lucide-react";
 import type { TreasuryPageData } from "@/app/actions/treasury.actions";
 import { fmtAUD, fmtIRT } from "@/lib/accounting-engine";
-import { TREASURY_GROUPS, TREASURY_VIEWS, treasuryViewHref, type TreasuryView } from "@/lib/treasury-navigation";
+import { TREASURY_GROUPS, TREASURY_VIEWS, profitPeriodHref, treasuryViewHref, type TreasuryView } from "@/lib/treasury-navigation";
 import AlertsSection from "@/components/admin/treasury/AlertsSection";
 import StrategyCenter from "@/components/admin/treasury/StrategyCenter";
 import MarketInventory from "@/components/admin/treasury/MarketInventory";
@@ -23,6 +23,8 @@ import TreasurySettings from "@/components/admin/treasury/TreasurySettings";
 import s from "@/styles/admin/TreasuryWorkspace.module.css";
 import treasuryStyles from "@/styles/admin/Treasury.module.css";
 
+/** Views written in English; the others are still Persian, right to left. */
+const ENGLISH_VIEWS = new Set<TreasuryView>(["overview", "alerts"]);
 const GROUP_ICONS = { overview: LayoutDashboard, accounts: Landmark, expenses: ReceiptText, capital: BriefcaseBusiness, insights: BarChart3, settings: Settings2 };
 
 function TreasuryOverview({ data }: { data: TreasuryPageData }) {
@@ -31,10 +33,15 @@ function TreasuryOverview({ data }: { data: TreasuryPageData }) {
   const criticalCount = strategy.criticalAlertCount ?? 0;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
   const dueRecurring = (data.recurringExpenses ?? []).filter(item => item.is_active && item.next_due_date <= today);
-  const metrics: { label: string; value: string; hint: string; view: TreasuryView; negative?: boolean }[] = [
+  const month = data.profitStatement;
+  const monthKey = today.slice(0, 7);
+  const metrics: { label: string; value: string; hint: string; view: TreasuryView; href?: string; negative?: boolean }[] = [
     { label: "AUD inventory", value: fmtAUD(treasury.audInventory), hint: "AUD · View inventory", view: "inventory" },
     { label: "Iran liquidity", value: fmtIRT(treasury.totalIranLiquidityIRT), hint: "IRT · View liquidity", view: "accounts", negative: treasury.totalIranLiquidityIRT < 0 },
-    { label: "Operating profit", value: fmtIRT(accounting.operatingProfit), hint: "IRT · View profitability", view: "profitability", negative: accounting.operatingProfit < 0 },
+    month
+      ? { label: "Net profit this month", value: fmtAUD(month.net.aud), view: "profitability", href: profitPeriodHref(monthKey), negative: month.net.aud < 0,
+        hint: `AUD · ${fmtAUD(month.income.operatingProfit)} operating, ${fmtAUD(month.income.revaluation.total)} revaluation` }
+      : { label: "Net profit", value: "—", hint: "AUD · View profitability", view: "profitability" },
     { label: "Owner loan balance", value: fmtIRT(accounting.ownerLoanBalanceIRT), hint: "IRT · View capital", view: "capital" },
   ];
   const actions: { title: string; description: string; view: TreasuryView; icon: typeof Wallet }[] = [
@@ -51,7 +58,7 @@ function TreasuryOverview({ data }: { data: TreasuryPageData }) {
     <div className={s.overview}>
       <div className={s.metrics} aria-label="Treasury balances">
         {metrics.map(metric => (
-          <Link key={metric.view} href={treasuryViewHref(metric.view)} className={s.metric} prefetch={false}>
+          <Link key={metric.view} href={metric.href ?? treasuryViewHref(metric.view)} className={s.metric} prefetch={false}>
             <span className={s.metricLabel}>{metric.label}</span>
             <strong className={`${s.metricValue} ${metric.negative ? s.negative : ""}`} dir="ltr">{metric.value}</strong>
             <span className={s.metricHint}>{metric.hint}<ArrowRight size={12} aria-hidden="true" /></span>
@@ -184,7 +191,7 @@ export default function TreasuryWorkspace({ view, data }: { view: TreasuryView; 
             {sections.map(section => <Link key={section} href={treasuryViewHref(section)} prefetch={false} aria-current={section === view ? "page" : undefined} className={`${s.sublink} ${section === view ? s.sublinkActive : ""}`}>{TREASURY_VIEWS[section].label}{section === "alerts" && alertCount > 0 && <span className={s.count}>{alertCount}</span>}</Link>)}
           </nav>
         )}
-        <div key={view} className={`${s.content} ${view !== "overview" && view !== "alerts" ? treasuryStyles.treasuryPage : ""}`} lang={view !== "overview" && view !== "alerts" ? "fa" : undefined}>
+        <div key={view} className={`${s.content} ${!ENGLISH_VIEWS.has(view) ? treasuryStyles.treasuryPage : ""}`} lang={!ENGLISH_VIEWS.has(view) ? "fa" : undefined}>
           <TreasuryContent view={view} data={data} />
         </div>
       </section>

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { tradeAmountMismatch } from "@/lib/trade-amount-check";
 import { updateLedgerEntry, addManualLedgerEntry, deleteLedgerEntry } from "@/app/actions/admin.actions";
 import { AdminDataTable, AdminBadge, AdminTableRow, AdminTableCell, AdminTableIdentity, AdminTableDate } from "@/components/admin/ui/AdminDataTable";
 import { AdminRecordDrawer } from "@/components/admin/ui/AdminRecordDrawer";
@@ -88,6 +89,8 @@ export function LedgerEntriesTable({ rows, bankAccounts, titleSlot }: { rows: Le
     if ([aud, toman, rate, fee].some(value => value === null)) { setError("Enter valid amounts, such as 1,250 or 1250.50."); return; }
     if (aud! <= 0 && toman! <= 0) { setError("Enter an AUD or Toman amount greater than zero."); return; }
     if (draft.type !== "transfer" && (aud! <= 0 || toman! <= 0)) { setError("Trades require both AUD and Toman amounts."); return; }
+    const mismatch = draft.type !== "transfer" ? tradeAmountMismatch({ aud: aud!, toman: toman!, rate: rate!, feeAUD: fee! }) : null;
+    if (mismatch) { setError(`The Toman amount does not fit the AUD amount and rate. It should be about ${mismatch.expectedToman.toLocaleString("en-US")} Toman. Check for a missing or extra digit.`); return; }
     const entryDate = new Date(draft.date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date) || Number.isNaN(entryDate.getTime()) || entryDate.toISOString().slice(0, 10) !== draft.date) { setError("Choose a valid entry date."); return; }
     if (draft.type === "transfer" && (!draft.payer_account_id || !draft.receiver_account_id || draft.payer_account_id === draft.receiver_account_id)) {

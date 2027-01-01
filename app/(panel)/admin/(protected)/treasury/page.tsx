@@ -8,6 +8,8 @@ export default async function TreasuryPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const view = resolveTreasuryView(params.view);
   const profitPeriod = view === "profitability" ? resolveProfitPeriod(params.period) : undefined;
-  const data = await getTreasuryFullData({ profitPeriod });
-  return <TreasuryPageClient view={view} profitPeriod={profitPeriod} initialData={data} />;
+  // The overview shows this month's profit from the same statement as Profitability.
+  const monthStart = view === "overview" ? `${new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()).slice(0, 7)}-01` : undefined;
+  const data = await getTreasuryFullData({ profitPeriod, profitRange: monthStart ? { start: monthStart } : undefined });
+  return <TreasuryPageClient view={view} profitPeriod={profitPeriod} monthStart={monthStart} initialData={data} />;
 }

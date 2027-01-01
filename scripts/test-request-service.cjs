@@ -36,6 +36,7 @@ const paging = compile("lib/dashboard/paging.ts");
 const conflicts = compile("lib/requests/conflicts.ts");
 const matching = compile("lib/requests/matching.ts");
 const matchReceipts = compile("lib/requests/match-receipts.ts", { "./matching": matching });
+const tradeAmountCheck = compile("lib/trade-amount-check.ts");
 
 test("reopen: admin server action uses the atomic RPC, rejects customers and requires a reason", async () => {
   const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 2, action: "reopen", sendEmail: false,
@@ -219,6 +220,7 @@ function harness(overrides = {}) {
     "@/lib/requests/conflicts": conflicts,
     "@/lib/requests/matching": matching,
     "@/lib/requests/match-receipts": matchReceipts,
+    "@/lib/trade-amount-check": tradeAmountCheck,
     "@/lib/compliance/request-compliance": { COMPLIANCE_GATED_COMMANDS: ["await_funds", "resume_funded_request", "finalize_funds", "start_processing", "reconcile_complete", "complete"],
       complianceGateError: async (_db, requestId) => { state.gateChecks = (state.gateChecks || []).concat([requestId]); if (state.gateThrows) throw state.gateThrows; return state.gateBlock ?? null; } },
     "@/lib/compliance/screening": { complianceDb: () => db, isComplianceUnavailable: error => error?.code === "42P01" },
@@ -1005,6 +1007,20 @@ test("final amounts: admin replacement uses one RPC and never submits another de
   assert.ok((await actions.mutateAdminRequest({ ...input, payload: { ...input.payload, final_funding_total: -1 } })).error);
 });
 
+
+test("final amounts: a Toman amount with a digit too many is refused before anything is saved", async () => {
+  // ZE43731 (1 Jan 2027): 366.50 AUD + 10 AUD fee at 196,000 was confirmed as 733,794,000 Toman instead of 73,794,000.
+  const quote = { funding_currency: "IRT", recipient_currency: "AUD", funding_total: 73794000, recipient_amount: 366.5 };
+  const { actions, state } = harness({ admin: true, request: { quote } });
+  const input = { requestId: REQUEST, commandKey: COMMAND, expectedVersion: 2, action: "finalize_funds", sendEmail: false,
+    payload: { final_funding_total: 733794000, final_recipient_amount: 366.5, receiver_account_id: ACCOUNT, accounting_fee_aud: 10, accounting_rate: 196000 } };
+  const refused = await actions.mutateAdminRequest(input);
+  assert.match(refused.error, /does not fit the AUD amount and rate/); assert.match(refused.error, /73,794,000/);
+  assert.equal(state.calls.filter(call => call.rpc).length, 0); assert.equal(state.inserts.length, 0);
+  const fixed = await actions.mutateAdminRequest({ ...input, payload: { ...input.payload, final_funding_total: 73794000 } });
+  assert.equal(fixed.error, undefined);
+  assert.equal(state.calls.filter(call => call.rpc).length, 1);
+});
 
 test("final amounts: an incomplete schema returns a repair instruction without retrying or adding deposits", async () => {
   const { actions, state } = harness({ admin: true, rpc: async () => ({ data: null, error: { code: "42703", message: 'record r has no field original_quote' } }) });
