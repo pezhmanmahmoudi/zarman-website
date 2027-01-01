@@ -4,10 +4,10 @@ import { join } from "node:path";
 import sharp from "sharp";
 
 /**
- * The images posted to the Telegram channel. Everything that never changes (wave, title, logo,
+ * The images posted to the Telegram channel and as Instagram and Facebook stories. Everything that never changes (wave, title, logo,
  * address) is a ready-made picture in ./assets; only the day's numbers and labels are drawn here,
  * as outlines from the site's own font files, so no browser or installed font is needed.
- * All positions are in the design's 1080 x 1080 space.
+ * All positions are in the design's own space: 1080 x 1080, or 1080 x 1920 for a story.
  */
 export type ChannelRoute = { rate: number; previous: number | null; open: boolean };
 /** ir_au: Iran to Australia (customer buys AUD, lower is better). au_ir: Australia to Iran (higher is better). */
@@ -69,11 +69,33 @@ function draw(text: string, { font, size, y, fill, left, right, maxWidth }: Text
   return { svg: `<path fill="${fill}" transform="translate(${start.toFixed(2)} ${y.toFixed(2)}) scale(${scale.toFixed(6)} ${(-scale).toFixed(6)})" d="${outline}"/>`, left: start, width, size: fitted };
 }
 
+const asset = (name: string) => readFile(join(process.cwd(), "lib/social-posts/assets", `${name}.png`));
+
 async function compose(background: "rates" | "special", body: string) {
   const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1080 1080">${body}</svg>`;
-  return sharp(await readFile(join(process.cwd(), "lib/telegram-channel/assets", `${background}.png`)))
-    .composite([{ input: Buffer.from(overlay) }]).png().toBuffer();
+  return sharp(await asset(background)).composite([{ input: Buffer.from(overlay) }]).png().toBuffer();
 }
+
+/** Stories are JPEG: the only format Instagram takes. */
+async function composeStory(background: "story-rates" | "story-special", body: string) {
+  const overlay = `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920">${body}</svg>`;
+  return sharp(await asset(background)).composite([{ input: Buffer.from(overlay) }]).jpeg({ quality: 93, chromaSubsampling: "4:4:4" }).toBuffer();
+}
+
+/** Open directions first. */
+export const inOrder = (rates: ChannelRates) =>
+  (["ir_au", "au_ir"] as const).slice().sort((a, b) => Number(rates[b].open) - Number(rates[a].open));
+
+/** A number's colours run from the sending side's to the receiving side's; Iran is warm, Australia cool. */
+function numberGradient(id: string, direction: ChannelDirection, number: Drawn, font: Font) {
+  const [from, to] = direction === "ir_au" ? [COOL, WARM] : [WARM, COOL];
+  // The gradient is in the outline's own units, so it always spans exactly the number.
+  const span = (number.width * font.unitsPerEm) / number.size;
+  return `<defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${span.toFixed(0)}" y2="0"><stop offset=".02" stop-color="${from}"/><stop offset=".5" stop-color="${MID}"/><stop offset=".98" stop-color="${to}"/></linearGradient></defs>`;
+}
+
+const arrow = (up: boolean, x: number, y: number, size: number, colour: string) =>
+  `<path transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size / 24})" d="${up ? "M12 20V4M5 11l7-7 7 7" : "M12 4v16M5 13l7 7 7-7"}" fill="none" stroke="${colour}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
 
 /** "1,000 Toman cheaper than yesterday", with whether it is good news for the customer. */
 export function changeNote(direction: ChannelDirection, route: ChannelRoute) {
@@ -88,18 +110,13 @@ export function changeNote(direction: ChannelDirection, route: ChannelRoute) {
 /** The day's rates: the open route first, a closed one greyed with an orange label. */
 export async function renderRateImage(rates: ChannelRates): Promise<Buffer> {
   const { bold, medium } = await loadFonts();
-  const order = (["ir_au", "au_ir"] as const).slice().sort((a, b) => Number(rates[b].open) - Number(rates[a].open));
-  const body = order.map((direction, index) => {
+  const body = inOrder(rates).map((direction, index) => {
     const route = rates[direction], top = 372 + index * 279;
     const note = route.open ? changeNote(direction, route) : null;
     const parts: string[] = [];
-    // Each number runs from the sending side's colour to the receiving side's; Iran is warm, Australia cool.
     const unit = draw("تومان", { font: medium, size: 38, left: 64, y: top + 171.5, fill: route.open ? MUTED : OFF });
     const number = draw(toFa(route.rate), { font: bold, size: 128, left: 175.7, y: top + 171.5, fill: route.open ? `url(#n${index})` : OFF, maxWidth: 425 });
-    const [from, to] = direction === "ir_au" ? [COOL, WARM] : [WARM, COOL];
-    // The gradient is in the outline's own units, so it always spans exactly the number.
-    const span = (number.width * bold.unitsPerEm) / number.size;
-    parts.push(`<defs><linearGradient id="n${index}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${span.toFixed(0)}" y2="0"><stop offset=".02" stop-color="${from}"/><stop offset=".5" stop-color="${MID}"/><stop offset=".98" stop-color="${to}"/></linearGradient></defs>`);
+    parts.push(numberGradient(`n${index}`, direction, number, bold));
     parts.push(unit.svg, number.svg);
     const wayY = top + (route.open ? (note ? 126.2 : 158) : 116.7);
     parts.push(draw(DIRECTION_LABEL[direction], { font: bold, size: 58, right: 1016, y: wayY, fill: route.open ? INK : OFF }).svg);
@@ -108,9 +125,9 @@ export async function renderRateImage(rates: ChannelRates): Promise<Buffer> {
       const left = label.left - 24;
       parts.push(`<rect x="${left.toFixed(1)}" y="${top + 154.8}" width="${(1016 - left).toFixed(1)}" height="62.5" rx="31.25" fill="#EA580C"/><circle cx="985" cy="${top + 186.1}" r="7" fill="#fff"/>`, label.svg);
     } else if (note) {
-      const fill = note.good ? GOOD : MUTED, arrow = note.up !== null;
-      parts.push(draw(note.text, { font: medium, size: 33, right: arrow ? 978 : 1016, y: top + 190.3, fill, maxWidth: arrow ? 354 : 392 }).svg);
-      if (arrow) parts.push(`<path transform="translate(990 ${top + 170.1}) scale(${26 / 24})" d="${note.up ? "M12 20V4M5 11l7-7 7 7" : "M12 4v16M5 13l7 7 7-7"}" fill="none" stroke="${fill}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+      const fill = note.good ? GOOD : MUTED, moved = note.up !== null;
+      parts.push(draw(note.text, { font: medium, size: 33, right: moved ? 978 : 1016, y: top + 190.3, fill, maxWidth: moved ? 354 : 392 }).svg);
+      if (note.up !== null) parts.push(arrow(note.up, 990, top + 170.1, 26, fill));
     }
     return parts.join("");
   }).join("");
@@ -131,5 +148,56 @@ export async function renderSpecialImage({ direction, rate, daily }: SpecialRate
     word.svg, was.svg,
     `<rect x="${(was.left - 2).toFixed(1)}" y="703" width="${(was.width + 4).toFixed(1)}" height="4" fill="${WARM}"/>`,
     draw(saving, { font: bold, size: 46, right: was.left - 28, y: 719, fill: GOOD, maxWidth: was.left - 28 - 144 }).svg,
+  ].join(""));
+}
+
+/** The day a story is about, in the Persian calendar: "Friday 11 Dey 1405". */
+export function persianDate(date: string) {
+  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    .formatToParts(new Date(`${date}T00:00:00Z`));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("weekday")} ${part("day")} ${part("month")} ${part("year")}`;
+}
+
+/** The day's rates as a story. It carries the date, since a story has no date sticker beside it. */
+export async function renderRateStory(rates: ChannelRates, date: string): Promise<Buffer> {
+  const { bold, medium } = await loadFonts();
+  const rows = inOrder(rates).map((direction, index) => {
+    const route = rates[direction], down = index * 372;
+    const note = route.open ? changeNote(direction, route) : null;
+    const number = draw(toFa(route.rate), { font: bold, size: 190, right: 996.4, y: 1112.4 + down, fill: route.open ? `url(#s${index})` : OFF, maxWidth: 780 });
+    const parts = [
+      numberGradient(`s${index}`, direction, number, bold), number.svg,
+      draw("تومان", { font: medium, size: 50, right: number.left - 31.6, y: 1112.4 + down, fill: route.open ? MUTED : OFF }).svg,
+      draw(DIRECTION_LABEL[direction], { font: bold, size: 66, right: 1004, y: 894 + down, fill: route.open ? INK : OFF }).svg,
+    ];
+    if (!route.open) {
+      const label = draw("موقتاً غیرفعال", { font: bold, size: 35, left: 102, y: 886.7 + down, fill: "#fff" });
+      parts.push(`<rect x="76" y="${843.9 + down}" width="${(label.width + 80).toFixed(1)}" height="68.5" rx="34.25" fill="#EA580C"/><circle cx="${(122.5 + label.width).toFixed(1)}" cy="${878.2 + down}" r="7.5" fill="#fff"/>`, label.svg);
+    } else if (note) {
+      const fill = note.good ? GOOD : MUTED;
+      const text = draw(note.text, { font: medium, size: 37, left: 76, y: 886.3 + down, fill, maxWidth: 440 });
+      parts.push(text.svg);
+      if (note.up !== null) parts.push(arrow(note.up, 88 + text.width, 863.2 + down, 30, fill));
+    }
+    return parts.join("");
+  });
+  return composeStory("story-rates", [draw(persianDate(date), { font: medium, size: 46, right: 1000, y: 715, fill: MUTED }).svg, ...rows].join(""));
+}
+
+/** A special rate as a story. */
+export async function renderSpecialStory({ direction, rate, daily }: SpecialRate): Promise<Buffer> {
+  const { bold, medium } = await loadFonts();
+  const number = draw(toFa(rate), { font: bold, size: 192, right: 930, y: 980.4, fill: INK, maxWidth: 664 });
+  const word = draw("قیمت روز ", { font: medium, size: 46, right: 934, y: 1140, fill: MUTED });
+  const was = draw(toFa(daily), { font: medium, size: 46, right: word.left, y: 1140, fill: MUTED });
+  const saving = `${toFa(Math.abs(daily - rate))} تومان ${direction === "ir_au" ? "ارزان‌تر" : "بیشتر"}`;
+  return composeStory("story-special", [
+    draw(DIRECTION_LABEL[direction], { font: bold, size: 76, right: 934, y: 760, fill: INK }).svg,
+    number.svg,
+    draw("تومان", { font: medium, size: 46, right: number.left - 24, y: 980.4, fill: MUTED }).svg,
+    word.svg, was.svg,
+    `<rect x="${(was.left - 2).toFixed(1)}" y="1123" width="${(was.width + 4).toFixed(1)}" height="4" fill="${WARM}"/>`,
+    draw(saving, { font: bold, size: 54, left: 146, y: 1140, fill: GOOD, maxWidth: was.left - 28 - 146 }).svg,
   ].join(""));
 }

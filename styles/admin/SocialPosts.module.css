@@ -6,7 +6,10 @@
 .state[data-tone="warning"] { color: #87500c; }
 .state[data-tone="danger"] { color: #9e3349; }
 .state a { color: inherit; font-weight: 600; }
-.preview { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.preview { display: grid; grid-template-columns: minmax(0, 16fr) minmax(0, 9fr); gap: 1rem; align-items: start; max-width: 420px; }
+.preview figure { margin: 0; }
+.preview figcaption { margin-top: .4rem; color: var(--text-soft); font-size: .75rem; }
+.caption { grid-column: 1 / -1; }
 .preview img { display: block; width: 100%; height: auto; border: 1px solid var(--border-soft); border-radius: .75rem; }
 .caption { margin: 0; color: var(--text-main); font-family: var(--font-primary); font-size: .8125rem; line-height: 1.9; white-space: pre-line; direction: rtl; text-align: right; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .625rem; }
@@ -22,4 +25,3 @@
 .list a { margin-inline-start: .35rem; color: var(--accent); font-weight: 600; }
 .delete { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; white-space: nowrap; }
 .list small { display: block; color: var(--text-soft); font-size: .75rem; }
-@media (max-width: 480px) { .preview { grid-template-columns: 1fr; } }

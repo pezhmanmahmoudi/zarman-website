@@ -1,12 +1,11 @@
-import { DIRECTION_LABEL, toFa, type ChannelRates, type SpecialRate } from "./images";
+import { DIRECTION_LABEL, inOrder, toFa, type ChannelRates, type SpecialRate } from "./images";
 
 const line = (label: string, value: string) => `▫️ ${label}: ${value}`;
 
 export function rateCaption(rates: ChannelRates) {
-  const order = (["ir_au", "au_ir"] as const).slice().sort((a, b) => Number(rates[b].open) - Number(rates[a].open));
   return [
     "💵 قیمت امروز دلار استرالیا", "",
-    ...order.map((direction) => line(DIRECTION_LABEL[direction], rates[direction].open ? `<b>${toFa(rates[direction].rate)} تومان</b>` : "موقتاً غیرفعال")),
+    ...inOrder(rates).map((direction) => line(DIRECTION_LABEL[direction], rates[direction].open ? `<b>${toFa(rates[direction].rate)} تومان</b>` : "موقتاً غیرفعال")),
     "", "🌐 Zarman.com.au",
   ].join("\n");
 }

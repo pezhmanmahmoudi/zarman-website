@@ -1266,11 +1266,11 @@ export async function updateSystemSettings(payload: any) {
     newValue: patch,
   }).catch(() => {});
 
-  // The Telegram channel's rate post follows the saved rates (its own switch decides whether it may).
+  // The day's rates on Telegram, Instagram and Facebook follow the saved ones (the switches in
+  // Settings > Social posts decide whether they may). Stories take a while, so they run afterwards.
   if (patch.buy_aud === undefined && patch.sell_aud === undefined) return { success: true };
-  const { syncRatesSafely } = await import("@/lib/telegram-channel/store");
-  const { ratesNotice } = await import("@/lib/telegram-channel/messages");
-  return { success: true, telegram: ratesNotice(await syncRatesSafely()) };
+  const { ratesSaved } = await import("@/lib/social-posts/saved");
+  return { success: true, posts: await ratesSaved() };
 }
 
 // ===========================================================================

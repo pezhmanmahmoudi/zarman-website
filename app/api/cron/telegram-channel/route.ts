@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { morningRun } from "@/lib/telegram-channel/run";
-import { channelDeps } from "@/lib/telegram-channel/store";
+import { morningRun } from "@/lib/social-posts/run";
+import { channelDeps } from "@/lib/social-posts/store";
 
 // The Telegram channel's morning call: the date sticker at 9:00 Sydney, then any rates saved
 // before it. The database calls it at 9:00 sharp (migration 85); the two Vercel cron jobs in
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 export async function GET() {
   try {
-    const { sticker, rates } = await morningRun(channelDeps());
+    const { sticker, rates } = await morningRun(channelDeps("telegram"));
     console.info("[telegram channel morning]", sticker, rates);
     return NextResponse.json({ sticker: sticker.outcome, rates: rates.outcome }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
