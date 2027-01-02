@@ -22,10 +22,11 @@ import {
   Star,
   Sun,
   Users,
+  WifiOff,
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { stripListSince, stripMessagesAt } from "./messages";
+import { PINNED_MESSAGE, stripListSince, stripMessagesAt } from "./messages";
 import type { StripIconType, StripMessage } from "./messages";
 import { useRoutePolicy } from "@/context/RoutePolicyContext";
 import { routeNotice } from "@/lib/requests/route-copy";
@@ -43,6 +44,7 @@ const ICON_MAP: Record<StripIconType, LucideIcon> = {
   calendar: CalendarClock,
   pause: PauseCircle,
   sun: Sun,
+  wifiOff: WifiOff,
 };
 
 const INTERVAL_MS = 6000;
@@ -69,9 +71,11 @@ export default function MessageStrip({ variant = "dark", renderedAt }: { variant
     () => stripListSince(Date.now()),
     () => stripListSince(renderedAt ?? Date.now()),
   );
-  // While a transfer route is closed, that news leads the strip.
+  // While a transfer route is closed, that news leads the strip. A pinned notice
+  // (the internet outage in Iran) replaces the whole list and stops the rotation.
   const routePolicy = useRoutePolicy();
   const messages = useMemo<StripMessage[]>(() => {
+    if (PINNED_MESSAGE) return [PINNED_MESSAGE];
     const dated = stripMessagesAt(listSince);
     const fa = routeNotice(routePolicy, "fa"), en = routeNotice(routePolicy, "en");
     return fa && en ? [{ id: 200, fa: fa.short, en: en.short, icon: "pause" }, ...dated] : dated;
@@ -158,6 +162,7 @@ export default function MessageStrip({ variant = "dark", renderedAt }: { variant
         aria-roledescription={isEn ? "carousel" : "نمایشگر پیام"}
         aria-label={isEn ? "Key messages from Zarman" : "پیام‌های کلیدی زرمان"}
         data-playing={playing}
+        data-single={COUNT === 1 || undefined}
         style={{ "--duration": `${INTERVAL_MS}ms` } as CSSProperties}
         onPointerEnter={(e) => {
           if (e.pointerType === "mouse") setHovered(true);
@@ -191,12 +196,20 @@ export default function MessageStrip({ variant = "dark", renderedAt }: { variant
                 >
                   <Icon size={17} strokeWidth={1.9} />
                 </span>
-                <p className={styles.text}>{isEn ? msg.en : msg.fa}</p>
+                {msg.faSub && msg.enSub ? (
+                  <div className={styles.lines}>
+                    <p className={styles.text}>{isEn ? msg.en : msg.fa}</p>
+                    <p className={styles.sub}>{isEn ? msg.enSub : msg.faSub}</p>
+                  </div>
+                ) : (
+                  <p className={styles.text}>{isEn ? msg.en : msg.fa}</p>
+                )}
               </div>
             );
           })}
         </div>
 
+        {COUNT > 1 && (
         <div className={styles.controls}>
           <div
             className={styles.dots}
@@ -239,6 +252,7 @@ export default function MessageStrip({ variant = "dark", renderedAt }: { variant
             )}
           </button>
         </div>
+        )}
       </div>
     </div>
   );

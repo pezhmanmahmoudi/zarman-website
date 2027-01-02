@@ -36,6 +36,7 @@
 .tone_calendar { --tone: #fbbf24; }
 .tone_pause    { --tone: #fb923c; }
 .tone_sun      { --tone: #fb923c; }
+.tone_wifiOff  { --tone: #fb923c; }
 
 /* ── Card ──────────────────────────────────────────────────── */
 .card {
@@ -171,6 +172,43 @@
 .card[dir="rtl"] .text {
   line-height: 1.8;
   letter-spacing: 0;
+}
+
+/* A message with a second line (the internet outage notice): the notice,
+   then a quieter wish under it in the silk's colours. */
+.lines {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sub {
+  justify-self: start;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.55;
+  letter-spacing: -0.006em;
+  text-wrap: pretty;
+  background: var(--silk-ink);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.card[dir="rtl"] .sub {
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+/* A lone message has no dots or pause button under it. */
+.card[data-single] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: 14px;
+}
+
+.card[data-single] .slide {
+  align-items: flex-start;
 }
 
 /* ── Controls ──────────────────────────────────────────────── */
@@ -396,6 +434,8 @@
 }
 @media (max-width: 640px) {
   .light .card { padding: 16px 16px 6px; border-radius: 22px; }
+  .card[data-single],
+  .light .card[data-single] { padding: 16px; }
 }
 
 .light .icon {
@@ -428,3 +468,4 @@
 .light .tone_calendar { --tone: #d97706; }
 .light .tone_pause    { --tone: #c2410c; }
 .light .tone_sun      { --tone: #c2410c; }
+.light .tone_wifiOff  { --tone: #c2410c; }
