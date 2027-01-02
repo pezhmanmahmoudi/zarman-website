@@ -1,4 +1,5 @@
 import { EFFECTIVE_AT, SHOW_UNTIL, getFeeChangeNotice } from "@/lib/fee-change-notice";
+import { IRAN_INTERNET_NOTICE, IRAN_INTERNET_OUTAGE } from "@/lib/iran-internet-notice";
 import {
   NEW_YEAR_MIDNIGHT,
   SUMMER_NEW_YEAR_ENDS,
@@ -15,7 +16,9 @@ import {
  *  • `icon` Visual icon: "shield" | "zap" | "star" | "percent" | "lock" | "users" | "check" | "calendar"
  *    ("calendar" is for dated announcements, such as a fee change;
  *    "pause" is the live route notice the strip adds while a transfer route is closed;
- *    "sun" is the summer New Year greeting)
+ *    "sun" is the summer New Year greeting;
+ *    "wifiOff" is the notice about the internet outage in Iran)
+ *  • `faSub` / `enSub` (optional) a second, quieter line under the text
  *
  * The card grows to fit the longest message, so nothing is truncated; keeping
  * each string under ~90 characters keeps it to one line on desktop.
@@ -32,13 +35,16 @@ export type StripIconType =
   | "check"
   | "calendar"
   | "pause"
-  | "sun";
+  | "sun"
+  | "wifiOff";
 
 export interface StripMessage {
   id: number;
   fa: string;
   en: string;
   icon: StripIconType;
+  faSub?: string;
+  enSub?: string;
 }
 
 const REGULAR_MESSAGES: StripMessage[] = [
@@ -119,6 +125,19 @@ function newYearMessage(now: number): StripMessage | null {
         icon: "sun",
       };
 }
+
+// While the internet is cut off in Iran (lib/iran-internet-notice.ts), the strip shows
+// only this notice, in two lines, and does not rotate.
+export const PINNED_MESSAGE: StripMessage | null = IRAN_INTERNET_OUTAGE
+  ? {
+      id: 400,
+      fa: IRAN_INTERNET_NOTICE.fa.text,
+      faSub: IRAN_INTERNET_NOTICE.fa.sub,
+      en: IRAN_INTERNET_NOTICE.en.text,
+      enSub: IRAN_INTERNET_NOTICE.en.sub,
+      icon: "wifiOff",
+    }
+  : null;
 
 /** The strip's messages at a given moment, dated ones first. */
 export function stripMessagesAt(now: number): StripMessage[] {
